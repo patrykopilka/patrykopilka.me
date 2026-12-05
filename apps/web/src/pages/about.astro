@@ -8,4 +8,16 @@ import AboutContent from "../components/AboutContent.astro";
   description="About Patryk Opilka, a Computer Engineering graduate student @ NJIT interested in computer architecture, hardware bring-up, and the systems between hardware and software."
 >
   <AboutContent />
+  <p class="logo-credit" id="logo-credit">
+    Header artwork:
+    <a href="https://commons.wikimedia.org/wiki/File:Trefoil_knot_conways_game_of_life.gif">Trefoil knot Conway’s Game of Life</a>
+    by Raphaelaugusto, cropped by Bürgerentscheid, licensed under
+    <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.
+    Resized, sampled and made transparent for the header.
+  </p>
 </BaseLayout>
+
+<style>
+  .logo-credit { margin: 2rem 0 0; font-size: .875rem; color: var(--muted); }
+  .logo-credit a { color: inherit; text-decoration: underline; }
+</style>

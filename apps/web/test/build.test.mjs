@@ -92,18 +92,27 @@ test("only the homepage opts into the full-width hero with a separate content co
     assert.doesNotMatch(read(path), /<main[^>]*container--full-bleed/);
 });
 
-test("Green Console plus a single reduced-motion-aware phosphor echo is homepage-only", () => {
+test("Portfolio pages share the Green Console header while Journal output keeps its own header", () => {
   const home = read("index.html");
-  const header = home.match(/<header[^>]*data-green-console[^>]*>[\s\S]*?<\/header>/)?.[0];
-  assert.ok(header, "homepage renders the Green Console header");
-  assert.match(header, /class="console-effects" aria-hidden="true"/);
-  assert.match(header, /aria-label="Patryk Opilka, home"/);
-  assert.equal((header.match(/class="console-wordmark"/g) || []).length, 1);
-  for (const href of ["/blog/", "/projects/", "/resume/", "/about/"])
-    assert.ok(header.includes(`href="${href}"`));
-  for (const path of files.filter((p) => p !== "index.html")) {
-    assert.match(read(path), /<header class="site-header"/);
-    assert.doesNotMatch(read(path), /data-green-console/);
+  for (const path of files) {
+    const html = read(path);
+    if (path.startsWith("blog/")) {
+      assert.match(html, /<header class="site-header"/, path);
+      assert.match(html, /aria-label="Patryk Opilka journal"/, path);
+      assert.doesNotMatch(html, /data-green-console/, path);
+      continue;
+    }
+    const header = html.match(/<header[^>]*data-green-console[^>]*>[\s\S]*?<\/header>/)?.[0];
+    assert.ok(header, path);
+    assert.match(header, /class="console-effects" aria-hidden="true"/);
+    assert.match(header, /aria-label="Patryk Opilka, home"/);
+    assert.equal((header.match(/class="console-wordmark"/g) || []).length, 1);
+    const current = path.match(/^(about|projects|resume)\/index\.html$/)?.[1];
+    for (const href of ["/blog/", "/projects/", "/resume/", "/about/"]) {
+      const link = [...header.matchAll(/<a [^>]*>/g)].map(([tag]) => tag).find(tag => tag.includes(`href="${href}"`));
+      assert.ok(link, `${path}: ${href}`);
+      assert.equal(link.includes('aria-current="page"'), href === `/${current}/`, path);
+    }
   }
   const styles = [...home.matchAll(/<link rel="stylesheet" href="\/([^"]+)"/g)]
     .map((m) => read(m[1])).join("\n");
@@ -320,7 +329,7 @@ test("the top-level 404 has useful links, no canonical, and cannot enter the sit
   assert.match(html, /<title>Page not found — Patryk Opilka<\/title>/);
   assert.match(html, /<h1[^>]*>Page not found\.<\/h1>/);
   assert.match(html, /<meta name="robots" content="noindex"/);
-  assert.doesNotMatch(html, /rel="canonical"|http-equiv="refresh"|data-green-console/);
+  assert.doesNotMatch(html, /rel="canonical"|http-equiv="refresh"/);
   const main = html.match(/<main[^>]+>[\s\S]*?<\/main>/)?.[0];
   assert.ok(main);
   for (const href of ["/", "/blog/"]) assert.ok(main.includes(`href="${href}"`), href);

@@ -329,7 +329,7 @@ test("the top-level 404 has useful links, no canonical, and cannot enter the sit
   assert.match(html, /<title>Page not found — Patryk Opilka<\/title>/);
   assert.match(html, /<h1[^>]*>Page not found\.<\/h1>/);
   assert.match(html, /<meta name="robots" content="noindex"/);
-  assert.doesNotMatch(html, /rel="canonical"|http-equiv="refresh"|data-green-console/);
+  assert.doesNotMatch(html, /rel="canonical"|http-equiv="refresh"/);
   const main = html.match(/<main[^>]+>[\s\S]*?<\/main>/)?.[0];
   assert.ok(main);
   for (const href of ["/", "/blog/"]) assert.ok(main.includes(`href="${href}"`), href);

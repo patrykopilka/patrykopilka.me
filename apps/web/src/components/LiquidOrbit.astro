@@ -28,11 +28,33 @@ const destinations = Array.from(new Set([
 </script>
 <style>
 #stage{width:min(100%,960px);height:clamp(375px,48vw,500px);margin:0 auto;position:relative;isolation:isolate;touch-action:pan-y}.orbit-path{position:absolute;width:100%;height:100%;overflow:visible;pointer-events:none;fill:none;stroke:#47745e;stroke-width:1;opacity:.58}.orbit-path ellipse:nth-of-type(2){stroke-dasharray:3 10;opacity:.56}.orbit-path path{stroke-dasharray:1 11;opacity:.53}.chamber{width:51%;aspect-ratio:1.18;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);display:grid;place-items:center;pointer-events:none}.chamber:before{content:"";position:absolute;inset:8%;background:radial-gradient(ellipse,#12291e 0%,#071610b0 48%,transparent 70%);z-index:-1}#core{width:100%;height:100%;position:absolute;inset:0}
-#planet-group{position:absolute;inset:0;z-index:2;pointer-events:none}#planet-group .planet-link{position:absolute;left:var(--x);top:var(--y);transform:translate(-50%,-50%);pointer-events:auto;display:grid;justify-items:center;gap:.12rem;min-width:7.2rem;background:transparent;border:1px solid transparent;border-radius:.48rem;color:#e2f4e7;text-decoration:none;padding:.32rem .45rem .42rem;line-height:1.15}#planet-group .planet-link:hover,#planet-group .planet-link[aria-expanded=true]{background:#0b2218ed;border-color:#609381}#planet-group strong{font-size:.93rem}#planet-group small{color:#b3d4bf;font:.68rem/1.2 var(--mono);letter-spacing:.06em;white-space:nowrap}.sphere{position:relative;display:block;width:clamp(52px,7.4vw,88px);aspect-ratio:1;border-radius:50%;isolation:isolate}.sphere img{width:100%;height:100%;display:block;object-fit:contain;filter:saturate(.61) contrast(1.12) brightness(.84) drop-shadow(0 0 .45rem var(--planetglow));border-radius:50%}.sphere:after{content:"";border-radius:50%;position:absolute;inset:6%;box-shadow:inset 1px 1px 9px #53d39b46,inset -4px -5px 9px #05130b9e;mix-blend-mode:screen;pointer-events:none}.saturn img{border-radius:0;transform:scale(1.18)}.saturn:after{inset:26%}.sphere:before{content:"";position:absolute;inset:-11%;border-radius:50%;background:radial-gradient(var(--planetglow),transparent 66%);opacity:.16;z-index:-1}
+#planet-group{position:absolute;inset:0;z-index:2;pointer-events:none}#planet-group .planet-link{position:absolute;left:var(--x);top:var(--y);transform:translate(-50%,-50%);pointer-events:auto;display:grid;justify-items:center;gap:.12rem;min-width:7.2rem;background:transparent;border:1px solid transparent;border-radius:.48rem;color:#e2f4e7;text-decoration:none;padding:.32rem .45rem .42rem;line-height:1.15}#planet-group strong{font-size:.93rem}#planet-group small{color:#b3d4bf;font:.68rem/1.2 var(--mono);letter-spacing:.06em;white-space:nowrap}.sphere{position:relative;display:block;width:clamp(52px,7.4vw,88px);aspect-ratio:1;border-radius:50%;isolation:isolate}.sphere img{width:100%;height:100%;display:block;object-fit:contain;filter:saturate(.61) contrast(1.12) brightness(.84) drop-shadow(0 0 .45rem var(--planetglow));border-radius:50%}.sphere:after{content:"";border-radius:50%;position:absolute;inset:6%;box-shadow:inset 1px 1px 9px #53d39b46,inset -4px -5px 9px #05130b9e;mix-blend-mode:screen;pointer-events:none}.saturn img{border-radius:0;transform:scale(1.18)}.saturn:after{inset:26%}.sphere:before{content:"";position:absolute;inset:-11%;border-radius:50%;background:radial-gradient(var(--planetglow),transparent 66%);opacity:.16;z-index:-1}
 .reveal[hidden]{display:none}.reveal{position:absolute;width:min(67%,285px);padding:1rem 1.3rem 1rem .85rem;border:1px solid #9ce5bd;background:#0b1c15fa;box-shadow:0 0 28px #69e8a23f;color:#e7faec;z-index:3;pointer-events:auto;animation:arrive .25s ease-out}.reveal .eyebrow{font-size:.72rem;margin-bottom:.28rem}.reveal h3{font-size:1.38rem;line-height:1.16;margin:0}.reveal p:not(.eyebrow){font-size:.9rem;line-height:1.38;color:#c8e1d2;margin:.4rem 0 .58rem}.reveal a{font-size:.88rem;font-weight:650}.reveal #close{position:absolute;right:.25rem;top:.25rem;background:none;border:0;color:#c8e9d5;width:1.55rem;padding:.05rem 0}@keyframes arrive{from{opacity:0;transform:scale(.97)}to{opacity:1;transform:scale(1)}}
 @media(max-width:650px){#stage{height:407px}.chamber{width:100%;max-width:410px;top:50%;height:64%;aspect-ratio:auto}.reveal{width:min(62%,265px)}.orbit-path{width:100%;height:100%}#planet-group .planet-link{min-width:5.2rem;padding:.2rem .23rem}#planet-group small{font-size:.6rem}#planet-group strong{font-size:.86rem}.sphere{width:48px}}
 @media(prefers-reduced-motion:reduce){.reveal{animation:none}}#stage[data-motion=paused] .reveal{animation:none}
 .sphere img{object-fit:cover;object-position:51% 50%}.sphere:after{inset:0;background:radial-gradient(ellipse at 33% 25%,#92fde82e,transparent 28%,#071a1130 57%,#020b08bd 100%);box-shadow:inset 1px 1px 5px #8affc74d;mix-blend-mode:normal}.sphere.saturn:before{opacity:.75;inset:36% -24%;transform:rotate(-22deg);background:none;border:3px solid #aca082;box-shadow:0 0 0 1px #354c3e,inset 0 0 0 1px #5c5740;z-index:0}.sphere.saturn img{transform:scale(.88);border-radius:50%}.sphere.saturn:after{inset:6%}.chamber{z-index:3}
+/* Keep the padded interaction target invisible; light the artwork's contour instead. */
+.planet-link:focus-visible { outline: none; }
+.planet-link:is(:hover,:focus-visible,[aria-expanded=true]) .sphere {
+  --lit-rim: color-mix(in srgb, var(--planetglow), #f1fff7 34%);
+  --rim-glow: color-mix(in srgb, var(--planetglow), transparent 38%);
+}
+.planet-link:focus-visible .sphere {
+  --lit-rim: #eafff1;
+}
+.planet-link:is(:hover,:focus-visible,[aria-expanded=true]) .sphere:not(.saturn) {
+  box-shadow: 0 0 0 1.5px var(--lit-rim), 0 0 16px 2px var(--rim-glow);
+}
+.planet-link:is(:hover,:focus-visible,[aria-expanded=true]) .sphere.saturn::before {
+  border-color: var(--lit-rim);
+  box-shadow: 0 0 13px var(--rim-glow), inset 0 0 4px var(--rim-glow);
+}
+.planet-link:is(:hover,:focus-visible,[aria-expanded=true]) .sphere.saturn::after {
+  box-shadow: 0 0 0 1.5px var(--lit-rim), 0 0 13px var(--rim-glow), inset 1px 1px 5px #8affc74d;
+}
+@media (forced-colors: active) {
+  .planet-link:focus-visible .sphere { outline: 2px solid Highlight; outline-offset: 2px; }
+}
 #stage .reveal{animation:none;opacity:0;visibility:hidden;transform:translateY(5px) scale(.985);transition:opacity .21s cubic-bezier(.27,0,.44,1),transform .23s cubic-bezier(.2,.8,.26,1),visibility 0s linear .23s;pointer-events:none}
 #stage[data-card-ready=true] .reveal{opacity:1;visibility:visible;transform:none;pointer-events:auto;transition-delay:0s}
 @media(prefers-reduced-motion:reduce){#stage .reveal{transition:none}}
@@ -63,5 +85,5 @@ const destinations = Array.from(new Set([
 .orbit-caption{display:flex;justify-content:space-between;align-items:center;gap:1rem;margin:0 auto;width:min(100%,810px);font:.78rem/1.4 var(--mono,monospace);color:#b9dfc9}
 .orbit-caption a,.reveal a{color:#bdffd5}
 .orbit-caption button{border:1px solid #557e65;padding:.44rem .6rem;background:#10261a;color:#d2eadb;font:inherit}
-.planet-link:focus-visible,.orbit-caption button:focus-visible,.reveal :focus-visible{outline:2px solid #c8ffdc;outline-offset:3px}
+.orbit-caption button:focus-visible,.reveal :focus-visible{outline:2px solid #c8ffdc;outline-offset:3px}
 </style>

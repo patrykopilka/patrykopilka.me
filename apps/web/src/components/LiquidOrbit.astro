@@ -1,0 +1,57 @@
+<section id="stage" aria-label="Orbit and liquid Core" data-orbit-scene data-motion="paused" data-reveal="closed" data-card-ready="false" data-liquid-orbit>
+<svg class="orbit-path" viewBox="0 0 900 470" preserveAspectRatio="none" aria-hidden="true"><ellipse cx="450" cy="235" rx="344" ry="170"/><ellipse cx="450" cy="235" rx="369" ry="189"/><path d="M450 37v396M61 235h778"/></svg>
+<div id="planet-group" role="group" aria-label="Choose a planet">
+<a class="planet-link" href="/blog/" data-planet="neptune" aria-controls="reveal-card" aria-expanded="false" style="--x:78%;--y:24%;--planetglow:#80cbb4"><span class="sphere"><img src="/images/solar-planets/neptune.webp" alt="" width="76" height="76"></span><strong>Writing</strong><small>01 / FIELD NOTES</small></a>
+<a class="planet-link" href="/resume/" data-planet="saturn" aria-controls="reveal-card" aria-expanded="false" style="--x:77%;--y:76%;--planetglow:#dbbd83"><span class="sphere saturn"><img src="/images/solar-planets/saturn.webp" alt="" width="76" height="76"></span><strong>Résumé</strong><small>02 / EXPERIENCE</small></a>
+<a class="planet-link" href="/about/" data-planet="earth" aria-controls="reveal-card" aria-expanded="false" style="--x:22%;--y:24%;--planetglow:#81da92"><span class="sphere"><img src="/images/solar-planets/earth.webp" alt="" width="76" height="76"></span><strong>About</strong><small>03 / BACKGROUND</small></a>
+<a class="planet-link" href="/projects/" data-planet="jupiter" aria-controls="reveal-card" aria-expanded="false" style="--x:23%;--y:76%;--planetglow:#d2b291"><span class="sphere"><img src="/images/solar-planets/jupiter.webp" alt="" width="76" height="76"></span><strong>Projects</strong><small>04 / WORKBENCH</small></a>
+</div>
+<div class="chamber"><svg class="core-fallback" viewBox="0 0 160 160" aria-hidden="true"><path d="m80 24 47 28v55l-47 28-47-28V52z M33 52l47 28 47-28 M80 80v55 M80 24v56"/></svg><canvas id="core" width="620" height="530" aria-hidden="true"></canvas>
+<button type="button" id="cube-trigger" hidden aria-label="Surprise me with a page on patrykopilka.me"></button>
+<span id="journey-status" class="sr-only" role="status"></span>
+<div id="reveal-card" class="reveal" hidden inert><p id="card-index" class="eyebrow"></p><h3 id="card-title"></h3><p id="card-copy"></p><a id="card-link" href="/blog/"></a><button id="close" type="button" aria-label="Close preview">×</button></div>
+</div></section>
+<div class="orbit-caption"><span><a href="/licenses/solar-orbits.txt">Planet credits</a></span><button id="motion" type="button" aria-pressed="true" hidden>Resume motion</button></div>
+
+<script>
+  import "../scripts/liquid-orbit/app.mjs";
+</script>
+<style>
+#stage{width:min(100%,960px);height:clamp(375px,48vw,500px);margin:0 auto;position:relative;isolation:isolate;touch-action:pan-y}.orbit-path{position:absolute;width:100%;height:100%;overflow:visible;pointer-events:none;fill:none;stroke:#47745e;stroke-width:1;opacity:.58}.orbit-path ellipse:nth-of-type(2){stroke-dasharray:3 10;opacity:.56}.orbit-path path{stroke-dasharray:1 11;opacity:.53}.chamber{width:51%;aspect-ratio:1.18;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);display:grid;place-items:center;pointer-events:none}.chamber:before{content:"";position:absolute;inset:8%;background:radial-gradient(ellipse,#12291e 0%,#071610b0 48%,transparent 70%);z-index:-1}#core{width:100%;height:100%;position:absolute;inset:0}
+#planet-group{position:absolute;inset:0;z-index:2;pointer-events:none}#planet-group .planet-link{position:absolute;left:var(--x);top:var(--y);transform:translate(-50%,-50%);pointer-events:auto;display:grid;justify-items:center;gap:.12rem;min-width:7.2rem;background:transparent;border:1px solid transparent;border-radius:.48rem;color:#e2f4e7;text-decoration:none;padding:.32rem .45rem .42rem;line-height:1.15}#planet-group .planet-link:hover,#planet-group .planet-link[aria-expanded=true]{background:#0b2218ed;border-color:#609381}#planet-group strong{font-size:.93rem}#planet-group small{color:#b3d4bf;font:.68rem/1.2 var(--mono);letter-spacing:.06em;white-space:nowrap}.sphere{position:relative;display:block;width:clamp(52px,7.4vw,88px);aspect-ratio:1;border-radius:50%;isolation:isolate}.sphere img{width:100%;height:100%;display:block;object-fit:contain;filter:saturate(.61) contrast(1.12) brightness(.84) drop-shadow(0 0 .45rem var(--planetglow));border-radius:50%}.sphere:after{content:"";border-radius:50%;position:absolute;inset:6%;box-shadow:inset 1px 1px 9px #53d39b46,inset -4px -5px 9px #05130b9e;mix-blend-mode:screen;pointer-events:none}.saturn img{border-radius:0;transform:scale(1.18)}.saturn:after{inset:26%}.sphere:before{content:"";position:absolute;inset:-11%;border-radius:50%;background:radial-gradient(var(--planetglow),transparent 66%);opacity:.16;z-index:-1}
+.reveal[hidden]{display:none}.reveal{position:absolute;width:min(67%,285px);padding:1rem 1.3rem 1rem .85rem;border:1px solid #9ce5bd;background:#0b1c15fa;box-shadow:0 0 28px #69e8a23f;color:#e7faec;z-index:3;pointer-events:auto;animation:arrive .25s ease-out}.reveal .eyebrow{font-size:.72rem;margin-bottom:.28rem}.reveal h3{font-size:1.38rem;line-height:1.16;margin:0}.reveal p:not(.eyebrow){font-size:.9rem;line-height:1.38;color:#c8e1d2;margin:.4rem 0 .58rem}.reveal a{font-size:.88rem;font-weight:650}.reveal #close{position:absolute;right:.25rem;top:.25rem;background:none;border:0;color:#c8e9d5;width:1.55rem;padding:.05rem 0}@keyframes arrive{from{opacity:0;transform:scale(.97)}to{opacity:1;transform:scale(1)}}
+@media(max-width:650px){#stage{height:407px}.chamber{width:100%;max-width:410px;top:50%;height:64%;aspect-ratio:auto}.reveal{width:min(62%,265px)}.orbit-path{width:100%;height:100%}#planet-group .planet-link{min-width:5.2rem;padding:.2rem .23rem}#planet-group small{font-size:.6rem}#planet-group strong{font-size:.86rem}.sphere{width:48px}}
+@media(prefers-reduced-motion:reduce){.reveal{animation:none}}#stage[data-motion=paused] .reveal{animation:none}
+.sphere img{object-fit:cover;object-position:51% 50%}.sphere:after{inset:0;background:radial-gradient(ellipse at 33% 25%,#92fde82e,transparent 28%,#071a1130 57%,#020b08bd 100%);box-shadow:inset 1px 1px 5px #8affc74d;mix-blend-mode:normal}.sphere.saturn:before{opacity:.75;inset:36% -24%;transform:rotate(-22deg);background:none;border:3px solid #aca082;box-shadow:0 0 0 1px #354c3e,inset 0 0 0 1px #5c5740;z-index:0}.sphere.saturn img{transform:scale(.88);border-radius:50%}.sphere.saturn:after{inset:6%}.chamber{z-index:3}
+#stage .reveal{animation:none;opacity:0;visibility:hidden;transform:translateY(5px) scale(.985);transition:opacity .21s cubic-bezier(.27,0,.44,1),transform .23s cubic-bezier(.2,.8,.26,1),visibility 0s linear .23s;pointer-events:none}
+#stage[data-card-ready=true] .reveal{opacity:1;visibility:visible;transform:none;pointer-events:auto;transition-delay:0s}
+@media(prefers-reduced-motion:reduce){#stage .reveal{transition:none}}
+#stage#stage[data-motion=paused] .reveal{transition:none}
+#cube-trigger{position:absolute;inset:50% auto auto 50%;transform:translate(-50%,-50%);width:clamp(80px,14vw,156px);height:clamp(80px,14vw,156px);border:0;border-radius:18%;background:transparent;pointer-events:auto;z-index:2}
+#cube-trigger:focus-visible{outline:2px solid #c8ffdc;outline-offset:2px}
+#cube-trigger[aria-disabled=true]{cursor:progress}
+
+#stage[data-journey] #core{animation-duration:var(--trip-time,680ms);animation-fill-mode:both;animation-timing-function:cubic-bezier(.22,.69,.29,1)}
+#stage[data-journey=phase] #core{animation-name:trip-phase}
+#stage[data-journey=iris] #core{animation-name:trip-iris}
+#stage[data-journey=scan] #core{animation-name:trip-scan}
+#stage[data-journey=echo] #core{animation-name:trip-echo}
+#stage[data-journey=fold] #core{animation-name:trip-fold}
+@keyframes trip-phase{0%{transform:none}38%{transform:rotate(-15deg) scale(1.035);filter:saturate(1.6) brightness(1.21)}100%{transform:rotate(46deg) scale(.12);opacity:0}}
+@keyframes trip-iris{0%{clip-path:circle(55%);transform:none}45%{clip-path:circle(43%);transform:rotate(12deg);filter:drop-shadow(0 0 14px #83ebba)}100%{clip-path:circle(0%);opacity:0}}
+@keyframes trip-scan{0%{clip-path:inset(0);transform:none}42%{clip-path:inset(20% 0 40% 0);transform:scaleX(1.06);filter:brightness(1.38)}100%{clip-path:inset(60% 0 40% 0);transform:scaleX(.6);opacity:0}}
+@keyframes trip-echo{0%{transform:none}50%{transform:skewX(-16deg);filter:drop-shadow(7px 0 #57b2a9) drop-shadow(-7px 0 #90fcb060)}100%{transform:skewX(22deg) scaleY(.18);opacity:0}}
+@keyframes trip-fold{0%{transform:none}35%{transform:perspective(400px) rotateY(34deg) scale(.94);filter:contrast(1.35)}100%{transform:perspective(400px) rotateY(88deg) scale(.42);opacity:0}}
+@media(prefers-reduced-motion:reduce){#stage[data-journey] #core{animation:none}}
+/* Offset the planet card so the core is still visible above it. */
+#stage .reveal{transform:translateY(23px) scale(.985)}
+#stage[data-card-ready=true] .reveal{transform:translateY(18px)}
+@starting-style{#stage[data-card-ready=true] .reveal{opacity:0;transform:translateY(23px) scale(.985)}}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.core-fallback{width:44%;max-width:148px;fill:none;stroke:#8fe8bc;stroke-width:1.3;opacity:.6}
+#stage[data-core-rendered=true] .core-fallback{display:none}
+.orbit-caption{display:flex;justify-content:space-between;align-items:center;gap:1rem;margin:0 auto;width:min(100%,810px);font:.78rem/1.4 var(--mono,monospace);color:#b9dfc9}
+.orbit-caption a,.reveal a{color:#bdffd5}
+.orbit-caption button{border:1px solid #557e65;padding:.44rem .6rem;background:#10261a;color:#d2eadb;font:inherit}
+.planet-link:focus-visible,.orbit-caption button:focus-visible,.reveal :focus-visible{outline:2px solid #c8ffdc;outline-offset:3px}
+</style>

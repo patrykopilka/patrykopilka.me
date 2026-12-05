@@ -108,7 +108,8 @@ test("Portfolio pages share the Green Console header while Journal output keeps 
     assert.match(header, /aria-label="Patryk Opilka, home"/);
     assert.match(header, /<canvas data-header-life/);
     assert.match(header, /data-header-trefoil src="\/images\/trefoil-knot\.png"/);
-    assert.match(header, /data-header-motion hidden aria-label="Pause header motion"/);
+    assert.doesNotMatch(header, /data-header-motion/);
+    assert.match(html, /<footer[^>]*>[\s\S]*?<button[^>]*data-header-motion[^>]*>[\s\S]*?Pause header motion[\s\S]*?<\/footer>/, path);
     assert.equal((header.match(/class="console-wordmark"/g) || []).length, 1);
     const current = path.match(/^(about|projects|resume)\/index\.html$/)?.[1];
     for (const href of ["/blog/", "/projects/", "/resume/", "/about/"]) {
@@ -120,6 +121,8 @@ test("Portfolio pages share the Green Console header while Journal output keeps 
   const styles = [...home.matchAll(/<link rel="stylesheet" href="\/([^"]+)"/g)]
     .map((m) => read(m[1])).join("\n");
   assert.match(styles, /prefers-reduced-motion:\s*no-preference[^{]*\{\s*\.console-wordmark[^{}]*\{animation:[^{}]*phosphor-wordmark/);
+  assert.match(styles, /\.console-trefoil[^{}]*\{[^{}]*width:64px;[^{}]*height:auto/);
+  assert.match(styles, /\.console-trefoil[^{}]*\{[^{}]*width:50px;[^{}]*height:auto/);
   assert.doesNotMatch(styles, /animation:[^};]*phosphor-(?:wordmark|trail)[^};]*infinite/);
 });
 

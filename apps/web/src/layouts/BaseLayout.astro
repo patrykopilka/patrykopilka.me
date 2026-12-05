@@ -42,9 +42,19 @@ const links = [
     <footer class:list={["site-footer", { "site-footer--home": homeLanding }]}>
       <p>© {new Date().getFullYear()} Patryk Opilka</p>
       <p>Made with curiosity. Built with Astro.</p>
-      <a href="https://github.com/po63njit">
-        GitHub <span class="arrow-icon" aria-hidden="true"></span>
-      </a>
+      <div class="portfolio-footer-actions">
+        <button type="button" data-header-motion hidden aria-label="Pause header motion">Pause header motion</button>
+        <a href="https://github.com/po63njit">
+          GitHub <span class="arrow-icon" aria-hidden="true"></span>
+        </a>
+      </div>
     </footer>
   </body>
 </html>
+
+<style>
+  .portfolio-footer-actions { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
+  .portfolio-footer-actions button { min-height: 44px; border: 0; padding: 0 .25rem; background: none; color: inherit; text-decoration: underline; text-underline-offset: .25em; }
+  .portfolio-footer-actions button:hover { color: var(--accent); }
+  @media (max-width: 650px) { .portfolio-footer-actions { margin-left: auto; } }
+</style>

@@ -39,15 +39,15 @@ test("reduced motion, logo fallback, and header-only planting use the production
   let draws=0, loops=0;
   const ctx={setTransform(){},clearRect(){draws++;},fillRect(){}};
   const canvas=Object.assign(new El(),{clientWidth:375,clientHeight:90,getContext:()=>ctx,getBoundingClientRect:()=>rect});
-  const logo=new El(), motion=new El(), icon=new El(), keyboard=new El(), header=new El();
+  const logo=new El(), motion=new El(), keyboard=new El(), header=new El();
   logo.setAttribute("src","/images/trefoil-knot.png");
   Object.defineProperty(logo,"src",{set(v){logo.setAttribute("src",v);}});
-  const selectors={"[data-header-life]":canvas,"[data-header-trefoil]":logo,"[data-header-motion]":motion,"[data-header-motion-icon]":icon,"[data-header-seed]":keyboard};
+  const selectors={"[data-header-life]":canvas,"[data-header-trefoil]":logo,"[data-header-seed]":keyboard};
   header.querySelector=q=>selectors[q];
   const saved=new Map();
   const globals={Element:El,localStorage:{getItem:k=>saved.get(k),setItem:(k,v)=>saved.set(k,v)},matchMedia:()=>Object.assign(new El(),{matches:true}),document:Object.assign(new El(),{hidden:false}),devicePixelRatio:2,ResizeObserver:class{observe(){}},IntersectionObserver:class{observe(){}},setInterval:()=>++loops,clearInterval:()=>{}};
   for(const [k,v] of Object.entries(globals))Object.defineProperty(globalThis,k,{value:v,configurable:true});
-  setupHeaderLife(header);
+  setupHeaderLife(header,motion);
   assert.equal(loops,0);
   assert.equal(logo.getAttribute("src"),"/images/trefoil-knot.png");
   assert.equal(motion.getAttribute("aria-label"),"Play header motion");

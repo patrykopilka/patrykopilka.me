@@ -129,6 +129,9 @@ test("Portfolio pages share the Green Console header while Journal output keeps 
   assert.doesNotMatch(home, /Computer engineering \/ Personal orbit/);
   assert.match(styles, /--chevron:\s*polygon/);
   assert.match(styles, /clip-path:var\(--chevron\)/);
+  assert.match(styles, /--tip:\s*clamp\(26px,\s*2\.8vw,\s*38px\)/);
+  assert.match(styles, /min-inline-size:clamp\(119px,\s*14\.7vw,\s*188px\)/);
+  assert.match(styles, /\.console-nav[^{}]* a[^{}]*\{[^{}]*min-inline-size:0;[^{}]*font-size:13px/);
   assert.match(styles, /\.console-inner[^{}]*\{[^{}]*padding:0 var\(--pad\);min-height:79px/);
   assert.match(styles, /\.console-nav[^{}]*\{[^{}]*align-self:stretch;align-items:stretch/);
   assert.match(styles, /\.console-nav-item[^{}]*\{[^{}]*align-items:stretch/);

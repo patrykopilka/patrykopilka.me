@@ -31,7 +31,14 @@ cube.emit('pointerenter',{pointerType:'touch'});tick(90);assert.equal(observed,0
 cube.emit('pointerenter',mouse);tick(36);assert(observed>.55&&observed<.8);tick(36);assert(observed>.93);
 cube.emit('pointerleave',mouse);p.emit('pointerenter',mouse);const start=observed;tick(1);assert(observed<start);tick(180);assert(observed<.00001);
 p.emit('pointerleave',mouse);cube.emit('focus');tick(120);assert(observed<.00001);cube.attrs[':focus-visible']=true;cube.emit('focus');tick(100);assert(observed>.98);cube.emit('blur');tick(180);assert(observed<.00001);
-queue.clear();cube.emit('click');assert.equal(stage.dataset.journey,'fold');tick(36);assert(observed<.00001);for(const f of queue.values())f();assert.equal(navigation,'/blog/');
+queue.clear();
+cube.emit('click');
+assert.equal(stage.dataset.journey,'fold');
+stage.emit('keydown',{key:'Escape'});
+assert.equal(stage.dataset.journey,undefined);
+assert.equal(queue.size,0);
+assert.equal(navigation,undefined);
+cube.emit('click');assert.equal(stage.dataset.journey,'fold');tick(36);assert(observed<.00001);for(const f of queue.values())f();assert.equal(navigation,'/blog/');
 
 
 });

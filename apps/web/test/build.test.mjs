@@ -126,14 +126,16 @@ test("homepage uses four distinct locally hosted solar planets and the same link
     assetBytes += bytes.length;
   }
   assert.ok(assetBytes < 140_000);
-  assert.match(home, /saturn-rings--back/);
-  assert.match(home, /saturn-rings--front/);
+  assert.match(home, /class="sphere saturn"/);
+  assert.match(home, /data-liquid-orbit/);
+  assert.match(home, /id="cube-trigger"[^>]*Surprise me/);
+  assert.doesNotMatch(home, /Liquid Core studio|Previous homepage preview|data-variant=/);
   assert.match(home, /href="\/licenses\/solar-orbits\.txt"/);
   assert.match(read("licenses/solar-orbits.txt"), /Solar System Scope/);
   assert.doesNotMatch(home, /planet-pack/);
   const styles = [...home.matchAll(/<link rel="stylesheet" href="\/([^"]+)"/g)].map((m) => read(m[1])).join("\n");
-  assert.match(styles, /prefers-reduced-motion:\s*no-preference[^{}]*\{[^{}]*\.solar-surface[^{}]*\{animation:solar-longitude/);
-  assert.match(styles, /data-motion=paused[^{}]*\.solar-surface[^{}]*\{animation-play-state:paused/);
+  assert.match(styles, /prefers-reduced-motion:\s*reduce[^{}]*\{[^{}]*reveal[^{}]*\{transition:none/);
+  assert.match(styles, /data-motion=paused[^{}]*reveal[^{}]*\{transition:none/);
 });
 
 test("About copy and description use the graduate-student title", () => {

@@ -1,5 +1,5 @@
 ---
-import OrbitScene from "./OrbitScene.astro";
+import LiquidOrbit from "./LiquidOrbit.astro";
 import MatrixWaves from "./MatrixWaves.astro";
 import { getCollection } from "astro:content";
 const posts = (await getCollection("blog"))
@@ -47,7 +47,7 @@ const tailTraces = Array.from({ length: 101 }, (_, index) => {
       </p>
     </div>
     <div class="home-universe">
-      <OrbitScene />
+      <LiquidOrbit />
     </div>
   </div>
 </section>

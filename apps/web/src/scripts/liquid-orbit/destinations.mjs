@@ -1,0 +1,22 @@
+export const destinations = [
+  "/",
+  "/about/",
+  "/blog/",
+  "/blog/endianness/",
+  "/blog/hello-world/",
+  "/blog/s390-linux-kernel/",
+  "/blog/topics/astro/",
+  "/blog/topics/computer-architecture/",
+  "/blog/topics/dma/",
+  "/blog/topics/edge/",
+  "/blog/topics/endianness/",
+  "/blog/topics/intro/",
+  "/blog/topics/linux-kernel/",
+  "/blog/topics/linux/",
+  "/blog/topics/pcie/",
+  "/blog/topics/s390x/",
+  "/blog/topics/systems/",
+  "/blog/topics/virtualization/",
+  "/projects/",
+  "/resume/"
+];

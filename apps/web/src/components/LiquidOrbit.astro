@@ -1,4 +1,14 @@
-<section id="stage" aria-label="Orbit and liquid Core" data-orbit-scene data-motion="paused" data-reveal="closed" data-card-ready="false" data-liquid-orbit>
+---
+import { getCollection } from "astro:content";
+import { topicLinks } from "../scripts/blog-topics";
+const published = await getCollection("blog", ({ data }) => !data.draft);
+const destinations = Array.from(new Set([
+  "/", "/about/", "/blog/", "/projects/", "/resume/",
+  ...published.map(({ slug }) => `/blog/${slug}/`),
+  ...topicLinks(published.flatMap(({ data }) => data.tags)).map(({ href }) => href),
+])).sort();
+---
+<section id="stage" aria-label="Orbit and liquid Core" data-orbit-scene data-motion="paused" data-reveal="closed" data-card-ready="false" data-liquid-orbit data-destinations={JSON.stringify(destinations)}>
 <svg class="orbit-path" viewBox="0 0 900 470" preserveAspectRatio="none" aria-hidden="true"><ellipse cx="450" cy="235" rx="344" ry="170"/><ellipse cx="450" cy="235" rx="369" ry="189"/><path d="M450 37v396M61 235h778"/></svg>
 <div id="planet-group" role="group" aria-label="Choose a planet">
 <a class="planet-link" href="/blog/" data-planet="neptune" aria-controls="reveal-card" aria-expanded="false" style="--x:78%;--y:24%;--planetglow:#80cbb4"><span class="sphere"><img src="/images/solar-planets/neptune.webp" alt="" width="76" height="76"></span><strong>Writing</strong><small>01 / FIELD NOTES</small></a>

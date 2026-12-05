@@ -1,13 +1,11 @@
 import { evolve, seed, plant, pointToCell } from "./header-life-rules.mjs";
 
 // Shared portfolio header. The journal uses its own layout and never loads this.
-export function setupHeaderLife(header) {
+export function setupHeaderLife(header, motion = document.querySelector("[data-header-motion]")) {
   const canvas = header.querySelector("[data-header-life]");
   const logo = header.querySelector("[data-header-trefoil]");
-  const motion = header.querySelector("[data-header-motion]");
-  const icon = header.querySelector("[data-header-motion-icon]");
   const keyboardSeed = header.querySelector("[data-header-seed]");
-  if (!canvas || !logo || !motion || !icon || !keyboardSeed) return;
+  if (!canvas || !logo || !motion || !keyboardSeed) return;
   const ctx = canvas.getContext("2d");
   const reduce = matchMedia("(prefers-reduced-motion: reduce)");
   const key = "portfolio-header-motion-paused";
@@ -56,8 +54,9 @@ export function setupHeaderLife(header) {
     const image = play ? "/images/trefoil-knot.gif" : "/images/trefoil-knot.png";
     if (logo.getAttribute("src") !== image) logo.src = image;
     header.toggleAttribute("data-header-paused", paused);
-    motion.setAttribute("aria-label", paused ? "Play header motion" : "Pause header motion");
-    icon.textContent = paused ? "▶" : "Ⅱ";
+    const label = paused ? "Play header motion" : "Pause header motion";
+    motion.setAttribute("aria-label", label);
+    motion.textContent = label;
   }
   function add(cx, cy) {
     if (!board) return;

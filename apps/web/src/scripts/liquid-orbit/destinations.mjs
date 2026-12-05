@@ -1,22 +1,10 @@
-export const destinations = [
-  "/",
-  "/about/",
-  "/blog/",
-  "/blog/endianness/",
-  "/blog/hello-world/",
-  "/blog/s390-linux-kernel/",
-  "/blog/topics/astro/",
-  "/blog/topics/computer-architecture/",
-  "/blog/topics/dma/",
-  "/blog/topics/edge/",
-  "/blog/topics/endianness/",
-  "/blog/topics/intro/",
-  "/blog/topics/linux-kernel/",
-  "/blog/topics/linux/",
-  "/blog/topics/pcie/",
-  "/blog/topics/s390x/",
-  "/blog/topics/systems/",
-  "/blog/topics/virtualization/",
-  "/projects/",
-  "/resume/"
-];
+// Passed from Astro's published collection for this build. Preview builds never need private drafts.
+export function destinationsFor(root = globalThis.document?.querySelector("[data-liquid-orbit]")){
+  try {
+    const values = JSON.parse(root?.dataset.destinations || "[]");
+    if (!Array.isArray(values)) return [];
+    return values.filter(value => typeof value === "string" && /^\/(?:[a-z0-9][a-z0-9-]*\/)*$/.test(value));
+  } catch {
+    return [];
+  }
+}

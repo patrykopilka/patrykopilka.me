@@ -354,7 +354,7 @@ test("Projects uses a local diagonal carousel around SimpleJim with a readable n
   assert.match(articles[2], /Edition Watch/);
   assert.match(articles[2], /href="https:\/\/wadafuk\.org\/"/);
   for (const item of articles) {
-    assert.equal((item.match(/<li>/g) ?? []).length, 3);
+    assert.equal((item.match(/<li\b[^>]*>/g) ?? []).length, 3);
     assert.match(item, /class="brief-source/);
   }
   assert.doesNotMatch(gallery, /codepen\.io|<iframe|project-case|polishedcrumb|<script[^>]*src="https?:/i);

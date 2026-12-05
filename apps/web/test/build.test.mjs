@@ -107,6 +107,8 @@ test("Portfolio pages share the Green Console header while Journal output keeps 
     assert.match(header, /class="console-effects" aria-hidden="true"/);
     assert.match(header, /aria-label="Patryk Opilka, home"/);
     assert.match(header, /<canvas data-header-life/);
+    assert.doesNotMatch(header, /console-context|~\/ portfolio/, path);
+    assert.equal((header.match(/class="console-nav-item"/g) || []).length, 4, path);
     assert.match(header, /data-header-trefoil src="\/images\/trefoil-knot\.png"/);
     assert.doesNotMatch(header, /data-header-motion/);
     assert.match(html, /<footer[^>]*>[\s\S]*?<button[^>]*data-header-motion[^>]*>[\s\S]*?Pause header motion[\s\S]*?<\/footer>/, path);
@@ -123,6 +125,11 @@ test("Portfolio pages share the Green Console header while Journal output keeps 
   assert.match(styles, /prefers-reduced-motion:\s*no-preference[^{]*\{\s*\.console-wordmark[^{}]*\{animation:[^{}]*phosphor-wordmark/);
   assert.match(styles, /\.console-trefoil[^{}]*\{[^{}]*width:64px;[^{}]*height:auto/);
   assert.match(styles, /\.console-trefoil[^{}]*\{[^{}]*width:50px;[^{}]*height:auto/);
+  assert.match(home, /Computer engineering \/ Portfolio/);
+  assert.doesNotMatch(home, /Computer engineering \/ Personal orbit/);
+  assert.match(styles, /--chevron:\s*polygon/);
+  assert.match(styles, /clip-path:var\(--chevron\)/);
+  assert.match(styles, /drop-shadow\(0 0 5px/);
   assert.doesNotMatch(styles, /animation:[^};]*phosphor-(?:wordmark|trail)[^};]*infinite/);
 });
 

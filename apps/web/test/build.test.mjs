@@ -99,13 +99,16 @@ test("Portfolio pages share the Green Console header while Journal output keeps 
     if (path.startsWith("blog/")) {
       assert.match(html, /<header class="site-header"/, path);
       assert.match(html, /aria-label="Patryk Opilka journal"/, path);
-      assert.doesNotMatch(html, /data-green-console/, path);
+      assert.doesNotMatch(html, /data-green-console|trefoil-knot|data-header-life/, path);
       continue;
     }
     const header = html.match(/<header[^>]*data-green-console[^>]*>[\s\S]*?<\/header>/)?.[0];
     assert.ok(header, path);
     assert.match(header, /class="console-effects" aria-hidden="true"/);
     assert.match(header, /aria-label="Patryk Opilka, home"/);
+    assert.match(header, /<canvas data-header-life/);
+    assert.match(header, /data-header-trefoil src="\/images\/trefoil-knot\.png"/);
+    assert.match(header, /data-header-motion hidden aria-label="Pause header motion"/);
     assert.equal((header.match(/class="console-wordmark"/g) || []).length, 1);
     const current = path.match(/^(about|projects|resume)\/index\.html$/)?.[1];
     for (const href of ["/blog/", "/projects/", "/resume/", "/about/"]) {
@@ -118,6 +121,19 @@ test("Portfolio pages share the Green Console header while Journal output keeps 
     .map((m) => read(m[1])).join("\n");
   assert.match(styles, /prefers-reduced-motion:\s*no-preference[^{]*\{\s*\.console-wordmark[^{}]*\{animation:[^{}]*phosphor-wordmark/);
   assert.doesNotMatch(styles, /animation:[^};]*phosphor-(?:wordmark|trail)[^};]*infinite/);
+});
+
+test("the header trefoil has local animated and reduced-motion artwork with attribution", () => {
+  const img = readFileSync(resolve(dist, "images/trefoil-knot.gif"));
+  assert.equal(img.toString("ascii", 0, 6), "GIF89a");
+  assert.equal(img.readUInt16LE(6), 96);
+  assert.equal(img.readUInt16LE(8), 85);
+  assert.ok(img.length < 450_000);
+  assert.ok(img.includes("NETSCAPE2.0"));
+  assert.equal(readFileSync(resolve(dist, "images/trefoil-knot.png")).toString("ascii", 1, 4), "PNG");
+  const about = read("about/index.html");
+  assert.match(about, /Raphaelaugusto/);
+  assert.match(about, /creativecommons\.org\/licenses\/by-sa\/4\.0\//);
 });
 
 test("homepage uses four distinct locally hosted solar planets and the same links", () => {

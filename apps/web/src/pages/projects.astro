@@ -1,16 +1,20 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
 const projects = [
-  { index: '01', id: 'workbench', name: 'Back on the workbench.', label: 'Hardware / Experiments', eyebrow: 'Hardware & experiments',
-    copy: 'A place for experiments, prototypes, and lessons from making things work.', bullets: [] },
-  { index: '02', id: 'simplejim', name: 'SimpleJim', label: 'Android / Offline', eyebrow: 'Early Android prototype',
+  { index: '01', id: 'workbench', name: 's390x Kernel Lab', label: 'Linux / Systems', eyebrow: 'Public Linux lab notes', status: 'LAB NOTES',
+    copy: 'A hands-on guide to Linux on IBM Z, from boot to device I/O.',
+    bullets: ['Compare s390x and x86-64 kernel paths.', 'Explore Linux on s390x with QEMU.', 'Follow a host buffer through DMA mapping.'],
+    href: 'https://patrykopilka.me/blog/s390-linux-kernel/', linkText: 'Read the kernel labs' },
+  { index: '02', id: 'simplejim', name: 'SimpleJim', label: 'Android / Offline', eyebrow: 'Early Android prototype', status: 'PROTOTYPE',
     copy: 'An offline lift log for Android.', bullets: ['Record sets, reps, and weight.', 'Autosave workout drafts locally.', 'Revisit saved workout history.'],
-    href: 'https://github.com/po63njit/SimpleJim' },
-  { index: '03', id: 'tools', name: 'Useful things, made carefully.', label: 'Tools / Everyday', eyebrow: 'Tools & everyday problems',
-    copy: 'More soon. For now, this is a deliberately quiet corner of the site.', bullets: [] },
+    href: 'https://github.com/po63njit/SimpleJim', linkText: 'SimpleJim source on GitHub' },
+  { index: '03', id: 'tools', name: 'WADAFUK!?', label: 'Web / Reference', eyebrow: 'Independent anti-doping reference', status: 'LIVE SITE',
+    copy: 'A searchable guide to anti-doping rules, with links back to official WADA sources.',
+    bullets: ['Look up substances and when restrictions apply.', 'Compare rule editions through Edition Watch.', 'Verify decisions against official WADA sources.'],
+    href: 'https://wadafuk.org/', linkText: 'Visit WADAFUK!?' },
 ];
 ---
-<BaseLayout title="Projects — Patryk Opilka" description="Browse Patryk Opilka’s engineering projects, including SimpleJim, an offline Android strength-training prototype with local workout history.">
+<BaseLayout title="Projects — Patryk Opilka" description="Explore Patryk Opilka’s projects: s390x Linux kernel labs, the offline Android lifting log SimpleJim, and the WADAFUK!? anti-doping reference.">
   <section class="project-gallery" data-project-carousel data-initial-index="1" aria-labelledby="projects-title">
     <div class="project-atmosphere" aria-hidden="true"><canvas data-projects-matrix></canvas></div>
     <div class="gallery-top">
@@ -53,7 +57,7 @@ const projects = [
               </svg>
             </span>
             <span class="card-index" aria-hidden="true">{project.index}</span>
-            <span class="card-status" aria-hidden="true">{project.href ? "PROTOTYPE" : "RESERVED"}</span>
+            <span class="card-status" aria-hidden="true">{project.status}</span>
             <span class="card-caption"><small>{project.label}</small><strong>{project.name}</strong></span>
           </button>
         ))}
@@ -75,16 +79,10 @@ const projects = [
             <p class="brief-description">{project.copy}</p>
           </div>
           <div class="brief-body">
-            {project.href ? (
-              <>
-                <ul class="brief-features" aria-label="Features">
-                  {project.bullets.map(bullet => <li>{bullet}</li>)}
-                </ul>
-                <a class="brief-source" href={project.href}>SimpleJim source on GitHub</a>
-              </>
-            ) : (
-              <span class="brief-reserved">Being prepared <span aria-hidden="true">/</span> Reserved</span>
-            )}
+            <ul class="brief-features" aria-label="Features">
+              {project.bullets.map(bullet => <li>{bullet}</li>)}
+            </ul>
+            <a class="brief-source" href={project.href}>{project.linkText}</a>
           </div>
         </article>
       ))}

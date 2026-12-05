@@ -338,18 +338,24 @@ test("Projects uses a local diagonal carousel around SimpleJim with a readable n
   assert.match(cards[0], /aria-controls="project-workbench" aria-pressed="false"/);
   assert.match(cards[1], /aria-controls="project-simplejim" aria-pressed="true"/);
   assert.match(cards[2], /aria-controls="project-tools" aria-pressed="false"/);
-  assert.equal(cards.filter(card => card.includes("RESERVED")).length, 2);
+  for (const [index, label] of ["LAB NOTES", "PROTOTYPE", "LIVE SITE"].entries())
+    assert.ok(cards[index].includes(label));
+  assert.doesNotMatch(gallery, /RESERVED|Being prepared/);
   assert.ok(cards.every(card => card.includes('viewBox="0 0 300 400"')));
   const articles = [...gallery.matchAll(/<article[^>]*data-carousel-panel[^>]*>[\s\S]*?<\/article>/g)].map(([html]) => html);
   assert.equal(articles.length, 3);
   for (const item of articles)
     assert.doesNotMatch(item.match(/^<article[^>]*>/)?.[0], /\shidden(?:\s|=|>)/);
-  assert.match(articles[0], /Back on the workbench\./);
+  assert.match(articles[0], /s390x Kernel Lab/);
+  assert.match(articles[0], /QEMU/);
+  assert.match(articles[0], /href="https:\/\/patrykopilka\.me\/blog\/s390-linux-kernel\/"/);
   assert.match(articles[1], /Record sets, reps, and weight\.[\s\S]*Autosave workout drafts locally\.[\s\S]*Revisit saved workout history\./);
-  assert.match(articles[2], /Useful things, made carefully\./);
-  for (const item of [articles[0], articles[2]]) {
-    assert.match(item, /Being prepared/);
-    assert.doesNotMatch(item, /<ul|<a\s/);
+  assert.match(articles[2], /WADAFUK!\?/);
+  assert.match(articles[2], /Edition Watch/);
+  assert.match(articles[2], /href="https:\/\/wadafuk\.org\/"/);
+  for (const item of articles) {
+    assert.equal((item.match(/<li\b[^>]*>/g) ?? []).length, 3);
+    assert.match(item, /class="brief-source/);
   }
   assert.doesNotMatch(gallery, /codepen\.io|<iframe|project-case|polishedcrumb|<script[^>]*src="https?:/i);
   for (const path of files.filter((p) => p !== "projects/index.html"))

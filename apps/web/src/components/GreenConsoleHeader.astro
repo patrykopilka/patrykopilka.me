@@ -76,7 +76,7 @@ const { links, path } = Astro.props;
   .console-keyboard-seed:not(:focus-visible) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .console-keyboard-seed:focus-visible { position: absolute; z-index: 3; top: 4px; left: var(--pad); padding: 7px; color: var(--console-ink); background: #102015; }
   .console-nav {
-    --tip: 14px;
+    --tip: clamp(26px, 2.8vw, 38px);
     --chevron: polygon(0 0, calc(100% - var(--tip)) 0, 100% 50%, calc(100% - var(--tip)) 100%, 0 100%, var(--tip) 50%);
     display: flex; align-self: stretch; align-items: stretch;
   }
@@ -89,8 +89,10 @@ const { links, path } = Astro.props;
     min-height: 44px;
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     gap: 6px;
-    padding: 0 calc(var(--tip) + 9px);
+    min-inline-size: clamp(119px, 14.7vw, 188px);
+    padding: 0 calc(var(--tip) + 3px);
     color: var(--console-ink);
     font: 14px/1.25 var(--mono);
     text-decoration: none;
@@ -159,7 +161,7 @@ const { links, path } = Astro.props;
     .console-brand { min-height: 38px; font-size: 17px; }
     .console-trefoil { width: 50px; height: auto; }
     .console-nav { width: 100%; justify-content: center; --tip: 10px; }
-    .console-nav a { padding-inline: calc(var(--tip) + 5px); font-size: 13px; }
+    .console-nav a { min-inline-size: 0; padding-inline: calc(var(--tip) + 5px); font-size: 13px; }
   }
   @media (max-width: 410px) {
     .console-nav { --tip: 8px; }

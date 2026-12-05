@@ -179,6 +179,15 @@ test("homepage uses four distinct locally hosted solar planets and the same link
   assert.match(styles, /data-motion=paused[^{}]*reveal[^{}]*\{transition:none/);
 });
 
+test("planet interactions glow on the circular artwork and Saturn rings, not the link box", () => {
+  const home = read("index.html");
+  const css = [...home.matchAll(/<link rel="stylesheet" href="\/([^"]+)"/g)].map((m) => read(m[1])).join("\n");
+  assert.doesNotMatch(css, /\.planet-link[^{}]*\{background:#0b2218ed/);
+  assert.match(css, /\.planet-link[^{}]*:focus-visible\{outline:none/);
+  assert.match(css, /\.sphere[^{}]*:not\(\.saturn\)[^{}]*\{box-shadow:0 0 0 1\.5px var\(--lit-rim\)/);
+  assert.match(css, /\.sphere[^{}]*\.saturn[^{}]*:before\{border-color:var\(--lit-rim\)/);
+});
+
 test("About copy and description use the graduate-student title", () => {
   const about = read("about/index.html");
   const { meta } = headMetadata(about);

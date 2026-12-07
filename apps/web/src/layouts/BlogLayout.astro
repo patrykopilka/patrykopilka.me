@@ -44,7 +44,15 @@ const links = [{url:"/blog/",label:"Journal"},{url:"/",label:"Portfolio"},{url:"
     <div class="site-shell">
       <header class="site-header">
         <a href="/blog/" class="brand" aria-label="Patryk Opilka journal"><span class="brand-symbol" aria-hidden="true">p/</span><span>Patryk Opilka<span class="brand-caption">AN INDEPENDENT TECHNICAL JOURNAL</span></span></a>
-        <nav aria-label="Main navigation">{links.map(link=><a href={link.url} aria-current={link.url==="/blog/"?"page":undefined}>{link.label}</a>)}</nav>
+        <nav aria-label="Main navigation">
+          {links.map((link) => (
+            <a
+              href={link.url}
+              data-journal-section={link.url === "/blog/" ? "true" : undefined}
+              aria-current={link.url === "/blog/" && canonical.pathname.replace(/\/$/, "") === "/blog" ? "page" : undefined}
+            >{link.label}</a>
+          ))}
+        </nav>
       </header>
       <main id="main"><slot /></main>
       <footer class="site-footer"><a href="/">Patryk Opilka</a><span>INDEPENDENT TECHNICAL WRITING</span><a href="/blog-assets/fonts/LICENSES.txt">Font licenses</a><a href="#main">Back to top ↑</a></footer>

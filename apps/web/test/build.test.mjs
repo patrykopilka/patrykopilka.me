@@ -492,3 +492,18 @@ test("BlogPosting metadata matches the public article headline, author, publicat
     assert.equal(schema.image, undefined);
   }
 });
+
+test("only the Journal landing page marks the Journal index link as current", () => {
+  const journalPages = files.filter((path) => path.startsWith("blog/"));
+  assert.ok(journalPages.includes("blog/index.html"));
+  assert.ok(journalPages.includes("blog/hello-world/index.html"));
+  for (const path of journalPages) {
+    const nav = read(path).match(/<nav aria-label="Main navigation">([\s\S]*?)<\/nav>/)?.[1];
+    assert.ok(nav, path);
+    const link = nav.match(/<a\b[^>]*\bhref="\/blog\/"[^>]*>/)?.[0];
+    assert.ok(link, path);
+    assert.match(link, /\bdata-journal-section="true"/, path);
+    const currentPageLinks = [...nav.matchAll(/<a\b[^>]*\baria-current="page"[^>]*>/g)].map((match) => match[0]);
+    assert.deepEqual(currentPageLinks, path === "blog/index.html" ? [link] : [], path);
+  }
+});

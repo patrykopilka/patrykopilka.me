@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
+import { parse, serializeOuter } from "parse5";
 import { parseBlogPage } from "../../../scripts/blog-markup.mjs";
 
 const dist = fileURLToPath(new URL("../dist/", import.meta.url));
@@ -10,6 +11,21 @@ const files = readdirSync(dist, { recursive: true }).filter((p) =>
   p.endsWith(".html"),
 );
 const read = (p) => readFileSync(resolve(dist, p), "utf8");
+
+// Walk actual elements, leaving HTML examples in scripts, comments and templates alone.
+function* elements(node) {
+  if (node.tagName) yield node;
+  for (const child of node.childNodes ?? []) yield* elements(child);
+}
+
+function* references(html) {
+  for (const node of elements(parse(html))) {
+    if (node.tagName === "base") continue;
+    for (const { name, value } of node.attrs) {
+      if (name === "href" || name === "src") yield value;
+    }
+  }
+}
 
 test("production output has expected published pages and no review interface", () => {
   const articlePages = process.env.BLOG_EXPECT_ARTICLES ? process.env.BLOG_EXPECT_ARTICLES.split(",").map(slug => `blog/${slug}/index.html`) : [];
@@ -42,10 +58,16 @@ test("production output has expected published pages and no review interface", (
   }
 });
 
+test("only live links and assets need local files", () => {
+  const example = '<a href="/blog/stale/">Example</a>';
+  const html = `<!--${example}--><template>${example}</template><script>const sample = '${example}';</script>
+    <base href="/"><a href="/blog/">Journal</a><img src="/image.webp">`;
+  assert.deepEqual([...references(html)], ["/blog/", "/image.webp"]);
+});
+
 test("every local page link and asset resolves in the production output", () => {
   for (const path of files) {
-    const html = read(path);
-    for (const [, reference] of html.matchAll(/\s(?:href|src)="([^"]+)"/g)) {
+    for (const reference of references(read(path))) {
       if (/^(?:https?:|mailto:|data:|#|\/\/)/.test(reference)) continue;
       const pathname = decodeURI(reference.split(/[?#]/)[0]);
       const target = pathname.startsWith("/")
@@ -268,12 +290,15 @@ test("rendered portfolio and journal navigation use direct directory URLs", () =
     assert.match(read(`${section}/index.html`), new RegExp(`href="/${section}/" aria-current="page"`));
   }
   const journal = read("blog/index.html");
-  const featured = /<a class="featured-article[^"]*" href="([^"]+)"/.exec(journal);
-  assert.ok(featured, "Journal latest article link is missing");
+  const { featuredLinks, resultLinks } = parseBlogPage(journal);
+  assert.equal(featuredLinks.length, 1, "Journal must have one featured article");
+  const articles = files.filter(path => /^blog\/[^/]+\/index\.html$/.test(path));
+  assert.deepEqual([...featuredLinks, ...resultLinks].sort(),
+    articles.map(path => "/" + path.replace(/index\.html$/, "")).sort());
   const home = read("index.html");
   const systemsNotes = home.match(/<section[^>]*\bdata-systems-notes[^>]*>[\s\S]*?<\/section>/)?.[0];
   if (!systemsNotes) {
-    assert.ok(home.includes(`href="${featured[1]}"`), "Fallback preserves the latest article link");
+    assert.ok(home.includes(`href="${featuredLinks[0]}"`), "Fallback preserves the latest article link");
   }
   for (const slug of ["endianness", "s390-linux-kernel"]) {
     const published = files.includes(`blog/${slug}/index.html`);
@@ -298,7 +323,7 @@ test("Projects introduces SimpleJim as an early Android prototype and links its 
 });
 
 function topicRoutes(html) {
-  return new Set(parseBlogPage(html).topicLinks.filter(href => href !== "/blog/"));
+  return new Set(parseBlogPage(html).topicLinks.map(link => link.href).filter(href => href !== "/blog/"));
 }
 
 test("article links to other topics do not change the article's tags", () => {
@@ -312,46 +337,77 @@ test("article links to other topics do not change the article's tags", () => {
   assert.deepEqual([...topicRoutes(body)], []);
 });
 
+function assertTopicCount({ href, text, count, ariaLabel }, expected) {
+  // Attribute and text entities can be serialized differently. Compare the
+  // decoded words, including the separator before the visible badge.
+  assert.equal(count, String(expected), href);
+  const label = text.slice(0, -count.length).trim();
+  assert.ok(label, href);
+  assert.equal(text, `${label} ${expected}`, href);
+  assert.equal(ariaLabel, `${label}, ${expected} ${expected === 1 ? "article" : "articles"}`, href);
+}
+
+test("topic counts compare decoded labels and still catch incorrect names or counts", () => {
+  const html = `<nav class="journal-topics">
+    <a href="/blog/topics/input-output/" aria-label="Input &#38; &quot;Output&quot;, 2 articles">Input &amp; &#34;Output&#34; <span class="topic-count" aria-hidden="true">2</span></a>
+  </nav>`;
+  const check = markup => assertTopicCount(parseBlogPage(markup).topicLinks[0], 2);
+  check(html);
+  assert.throws(() => check(html.replace("&#38;", "and")), assert.AssertionError);
+  assert.throws(() => check(html.replace(">2<", ">3<")), assert.AssertionError);
+  assert.throws(() => check(html.replace(" <span", "<span")), assert.AssertionError);
+});
+
 test("topic links generate static filtered pages and preserve every matching article", () => {
   const paths = files.filter(p => /^blog\/[^/]+\/index\.html$/.test(p));
   const tags = new Map(paths.map(path => [
     '/' + path.replace(/index\.html$/, ''),
     topicRoutes(read(path)),
   ]));
-  const allTopics = new Set([...tags.values()].flatMap(topicSet => [...topicSet]));
-  assert.ok(allTopics.has('/blog/topics/intro/'));
-  assert.deepEqual(topicRoutes(read('blog/index.html')), allTopics);
-  assert.match(read('blog/index.html'), /href="\/blog\/" aria-current="page">All topics<\/a>/);
+  const byTopic = new Map();
+  for (const [post, routes] of tags) {
+    for (const route of routes) {
+      if (!byTopic.has(route)) byTopic.set(route, []);
+      byTopic.get(route).push(post);
+    }
+  }
+  assert.ok(byTopic.has('/blog/topics/intro/'));
   assert.deepEqual(
     files.filter(p => p.startsWith('blog/topics/')).sort(),
-    [...allTopics].map(route => route.slice(1) + 'index.html').sort()
+    [...byTopic.keys()].map(route => route.slice(1) + 'index.html').sort()
   );
-  for (const route of allTopics) {
+  const filters = ['/blog/', ...byTopic.keys()];
+  for (const route of filters) {
     const html = read(route.slice(1) + 'index.html');
-    assert.match(html, new RegExp('href="' + route + '" aria-current="page"'));
-    assert.match(html, new RegExp('rel="canonical" href="https://patrykopilka.me' + route + '"'));
+    const page = parseBlogPage(html);
+    assert.equal(page.canonical, 'https://patrykopilka.me' + route);
     assert.match(html, /aria-label="Filter by topic"/);
-    const matches = [...tags].filter(([, topicSet]) => topicSet.has(route)).map(([post]) => post).sort();
-    const actual = parseBlogPage(html).links.filter(href => /^\/blog\/[^/]+\/$/.test(href)).sort();
-    assert.deepEqual(actual, matches, route);
-    // Voice control needs the topic and its visible count as distinct words.
-    const count = new RegExp('href="' + route + '"[^>]*aria-label="([^"]+), ' + matches.length +
-      ' ' + (matches.length === 1 ? 'article' : 'articles') + '">\\1 <span class="topic-count"[^>]*>' + matches.length + '</span>');
-    assert.match(read('blog/index.html'), count, route);
-    assert.match(html, count, route);
+    assert.deepEqual(page.topicLinks.map(link => link.href).sort(), [...filters].sort(), route);
+    for (const link of page.topicLinks) {
+      assert.equal(link.current, link.href === route ? 'page' : undefined, route);
+      if (link.href === '/blog/') assert.equal(link.text, 'All topics');
+      else assertTopicCount(link, byTopic.get(link.href).length);
+    }
+    if (route !== '/blog/') {
+      assert.deepEqual(page.featuredLinks, [], route);
+      assert.deepEqual(page.resultLinks.sort(), byTopic.get(route).sort(), route);
+    }
   }
 });
 
 test("Journal demos include decoded bytes and source links without scripting", () => {
   const articles = files.filter(p => /^blog\/[^/]+\/index\.html$/.test(p)).map(read);
   for (const html of articles) {
-    if (html.includes('id="byte-lab"')) {
-      assert.match(html, /id="hex-input"[^>]*readonly/);
-      assert.match(html, /id="reset-value"[^>]*hidden/);
-      assert.match(html, /id="big-bytes"[^>]*><b>12<\/b><b>34<\/b><b>56<\/b><b>78<\/b>/);
-      assert.match(html, /id="little-bytes"[^>]*><b>78<\/b><b>56<\/b><b>34<\/b><b>12<\/b>/);
-      assert.match(html, /id="decimal-value"[^>]*>305,419,896/);
-      assert.match(html, /id="lab-result"[^>]*>[^<]*0x78563412 \(2,018,915,346\)/);
+    for (const node of elements(parse(html))) {
+      if (node.tagName !== "section" || !node.attrs.some(attr => attr.name === "data-byte-lab")) continue;
+      const lab = serializeOuter(node);
+      assert.match(lab, /id="byte-lab"/);
+      assert.match(lab, /id="hex-input"[^>]*readonly/);
+      assert.match(lab, /id="reset-value"[^>]*hidden/);
+      assert.match(lab, /id="big-bytes"[^>]*><b>12<\/b><b>34<\/b><b>56<\/b><b>78<\/b>/);
+      assert.match(lab, /id="little-bytes"[^>]*><b>78<\/b><b>56<\/b><b>34<\/b><b>12<\/b>/);
+      assert.match(lab, /id="decimal-value"[^>]*>305,419,896/);
+      assert.match(lab, /id="lab-result"[^>]*>[^<]*0x78563412 \(2,018,915,346\)/);
     }
     if (html.includes('id="s390-io-routes"')) {
       assert.match(html, /<details class="dma-check"[^>]*>\s*<summary/);

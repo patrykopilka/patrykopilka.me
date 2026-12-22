@@ -31,3 +31,26 @@ test('the static and interactive lab compare actual bytes with a wrong decode', 
   }
   assert.match(decodeHex('ABCDCDAB').comparison, /same in both directions/);
 });
+
+test('a plain “Byte lab” heading leaves code copying available', async () => {
+  const heading = { id: 'byte-lab', tagName: 'H2', querySelector: () => null, querySelectorAll: () => [] };
+  const pre = { querySelector: selector => selector === 'code' ? { textContent: 'Hello' } : null, before() {} };
+  const button = { setAttribute() {}, addEventListener(name, handler) { this[name] = handler; } };
+  const document = {
+    querySelector: selector => selector === '#byte-lab' ? heading : null,
+    querySelectorAll: selector => selector === '.article-body pre' ? [pre] : [],
+    createElement: tag => tag === 'button' ? button : { append() {} },
+  };
+  let copied;
+  const script = readFileSync(new URL('../src/scripts/ledger-blog.ts', import.meta.url), 'utf8');
+  const { outputText } = ts.transpileModule(script, {
+    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
+  });
+  vm.runInNewContext(outputText, {
+    exports: {}, require: () => context.exports, document, window: { addEventListener() {} },
+    navigator: { clipboard: { writeText(text) { copied = text; } } },
+  });
+  assert.equal(button.className, 'copy-code');
+  await button.click();
+  assert.equal(copied, 'Hello');
+});

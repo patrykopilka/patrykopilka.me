@@ -1,14 +1,13 @@
 import { mkdir, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { dirname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parseBlogPage, sitemapLocations } from './blog-markup.mjs';
+import { parseBlogPage, site, sitemapLocations } from './blog-markup.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const destination = resolve(root, 'apps/web/src/content/blog/private');
 // Keep only the selected slugs outside both the content tree and the deployment.
 const expectedRoutes = resolve(root, 'apps/web/.astro/published-slugs.json');
 const validSlug = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-const site = 'https://patrykopilka.me';
 const maximumBytes = 2 * 1024 * 1024;
 
 export function parseManifest(text) {
@@ -127,6 +126,19 @@ function verifyBlogLinks(links, routes, page) {
   if (missing.size) throw new Error('Missing blog link.');
 }
 
+function verifyListing(page, route, articles, topics) {
+  // Keep checking all links for stale routes, including links outside the list.
+  verifyBlogLinks(page.links, new Set(['/blog/', ...topics.keys(), ...articles]), route);
+  if (page.featuredLinks.length !== (route === '/blog/' ? 1 : 0))
+    throw new Error('Unexpected featured article count.');
+  const missing = new Set(articles);
+  for (const article of [...page.featuredLinks, ...page.resultLinks]) {
+    if (!missing.delete(article))
+      throw new Error('Unexpected or duplicate article result.');
+  }
+  if (missing.size) throw new Error('Missing article result.');
+}
+
 // Use the prebuild selection, never a second fetch of a potentially newer main.
 export async function verifyPrivateBlog(env = process.env) {
   const source = chooseContentSource(env);
@@ -154,26 +166,26 @@ export async function verifyPrivateBlog(env = process.env) {
   }
 
   const journal = await checkPage('/blog/', 'website');
+  const articleRoutes = [];
   const topics = new Map();
   for (const slug of ['hello-world', ...slugs]) {
     if (typeof slug !== 'string' || !validSlug.test(slug)) throw new Error('Invalid article slug.');
     const article = `/blog/${slug}/`;
     const { topicLinks } = await checkPage(article, 'article');
-    for (const topic of topicLinks) {
+    articleRoutes.push(article);
+    for (const { href: topic } of topicLinks) {
       if (!/^\/blog\/topics\/[a-z0-9-]+\/$/.test(topic)) throw new Error('Invalid topic link.');
       if (!topics.has(topic)) topics.set(topic, []);
       topics.get(topic).push(article);
     }
   }
+  verifyListing(journal, '/blog/', articleRoutes, topics);
   for (const [topic, articles] of topics) {
-    const { links } = await checkPage(topic, 'website');
-    const expected = new Set(['/blog/', ...topics.keys(), ...articles]);
-    verifyBlogLinks(links, expected, topic);
+    verifyListing(await checkPage(topic, 'website'), topic, articles, topics);
   }
   if (files.size) throw new Error('Unexpected blog output.');
 
   const sitemap = await readFile(resolve(dist, 'sitemap.xml'), 'utf8');
-  verifyBlogLinks(journal.links, routes, '/blog/');
   verifyBlogLinks(sitemapLocations(sitemap), routes);
   console.log(`Verified ${slugs.length} selected article(s) in the build, Journal and sitemap.`);
 }

@@ -205,18 +205,25 @@ test('production rejects an empty selection, missing file or truncated body befo
 
 const site = 'https://patrykopilka.me';
 const sitemapEntry = url => `<url><loc>${url}</loc></url>`;
+const linkTo = route => `<a href="${route}">Link</a>`;
+const featured = '<a class="featured-article featured-text-only" href="/blog/hello-world/"><div class="featured-copy"><h2>Latest</h2></div></a>';
+const row = (route, href = route) => `<article data-article-slug="${route.split('/')[2]}"><h2>${linkTo(href)}</h2></article>`;
+const results = routes => routes.length ? `<section class="older-posts">${routes.map(route => row(route)).join('')}</section>` : '';
 
 function syntheticBuild(t, env = production) {
   const { status, directory, copiedScript, selection } = runPreparation(t, { env });
   assert.equal(status, 0);
   const dist = join(directory, 'apps/web/dist');
-  const routes = ['/blog/', '/blog/hello-world/', '/blog/topics/intro/'];
+  const articles = ['/blog/hello-world/'];
   if (existsSync(selection)) {
     assert.equal(readFileSync(selection, 'utf8'), '["example"]');
-    routes.push('/blog/example/');
+    articles.push('/blog/example/');
   }
-  const link = route => `<a href="${route}">Link</a>`;
+  const intro = '/blog/topics/intro/';
+  const routes = ['/blog/', intro, ...articles];
+  const filters = `<nav class="journal-topics journal-topics-bar">${linkTo('/blog/')}${linkTo(intro)}</nav>`;
   const index = join(dist, 'blog/index.html');
+  const topic = join(dist, intro, 'index.html');
   const page = join(dist, 'blog/example/index.html');
   const sitemap = join(dist, 'sitemap.xml');
   const log = join(directory, 'requests.jsonl');
@@ -224,13 +231,14 @@ function syntheticBuild(t, env = production) {
   const requests = () => existsSync(log) ? readFileSync(log, 'utf8') : '';
   const beforeVerification = requests();
   for (const route of routes) {
-    const type = route === '/blog/' || route.startsWith('/blog/topics/') ? 'website' : 'article';
-    const body = type === 'website'
-      ? ['#main', '/', ...routes].map(link).join('')
-      : `<nav class="journal-topics">${link('/blog/topics/intro/')}</nav>`;
+    const type = articles.includes(route) ? 'article' : 'website';
+    const main = type === 'article'
+      ? `<nav class="journal-topics">${linkTo(intro)}</nav><article></article>`
+      : filters + (route === '/blog/' ? featured + results(articles.slice(1)) : results(articles));
     mkdirSync(join(dist, route), { recursive: true });
     writeFileSync(join(dist, route, 'index.html'),
-      `<head><link rel="canonical" href="${site}${route}"><meta property="og:type" content="${type}"></head>${body}`);
+      `<head><link rel="canonical" href="${site}${route}"><meta property="og:type" content="${type}"></head>` +
+      `<header>${linkTo('#main')}${linkTo('/blog/')}</header><main id="main">${main}</main><footer>${linkTo('/')}</footer>`);
   }
   writeFileSync(sitemap, [
     '<?xml version="1.0" encoding="UTF-8"?>',
@@ -246,7 +254,18 @@ function syntheticBuild(t, env = production) {
     if (expectedStatus === 1) assert.match(result.stderr, /^Article verification failed\./);
     assert.doesNotMatch(result.stdout + result.stderr, /synthetic-test-token|sentinel/i);
   }
-  return { verify, dist, index, page, sitemap, selection };
+
+  async function expectRejections(changes) {
+    for (const [name, file, from, to] of changes) {
+      await t.test(name, () => {
+        const original = readFileSync(file, 'utf8');
+        assert.ok(original.includes(from));
+        writeFileSync(file, original.replace(from, to));
+        try { verify(1); } finally { writeFileSync(file, original); }
+      });
+    }
+  }
+  return { verify, expectRejections, dist, index, topic, page, sitemap, selection };
 }
 
 test('the pinned selection must render as articles linked by the Journal and sitemap', (t) => {
@@ -272,12 +291,16 @@ test('the pinned selection must render as articles linked by the Journal and sit
 });
 
 test('verification requires live links, unambiguous head metadata and real sitemap entries', async (t) => {
-  const { verify, page, index, sitemap } = syntheticBuild(t);
-  const link = '<a href="/blog/example/">Link</a>';
+  const { expectRejections, page, index, topic, sitemap } = syntheticBuild(t);
+  const link = linkTo('/blog/example/');
   const canonical = `<link rel="canonical" href="${site}/blog/example/">`;
   const type = '<meta property="og:type" content="article">';
   const entry = sitemapEntry(site + '/blog/example/');
-  for (const [name, file, from, to] of [
+  await expectRejections([
+    ['foreign Journal base', index, '</head>', '<base href="https://foreign.invalid/">$&'],
+    ['different scheme on the same host', index, '</head>', '<base href="http://patrykopilka.me/">$&'],
+    ['scheme-relative base in topic body', topic, '</main>', '<BASE HREF="//foreign.invalid/">$&'],
+    ['foreign article base after a target-only base', page, '</head>', '<base target="_self"><base href="https://foreign.invalid/">$&'],
     ['commented Journal link', index, link, '<!--$&-->'],
     ['Journal link in script text', index, link, `<script>const link = '$&';</script>`],
     ['Journal link in template', index, link, '<template>$&</template>'],
@@ -298,30 +321,55 @@ test('verification requires live links, unambiguous head metadata and real sitem
     ['wrong sitemap namespace', sitemap, 'www.sitemaps.org', 'foreign.invalid'],
     ['malformed XML comment', sitemap, '</urlset>', '<!--sentinel -- invalid--></urlset>'],
     ['unclosed sitemap root', sitemap, '</urlset>', ''],
-  ]) {
-    await t.test(name, () => {
-      const original = readFileSync(file, 'utf8');
-      assert.ok(original.includes(from));
-      writeFileSync(file, original.replace(from, to));
-      try { verify(1); } finally { writeFileSync(file, original); }
-    });
-  }
+  ]);
+});
+
+test('only the Journal feature and individual result headings can list articles', async (t) => {
+  const { expectRejections, index, topic } = syntheticBuild(t);
+  const example = '/blog/example/';
+  const first = '/blog/hello-world/';
+  const older = results([example]);
+  const both = results([first, example]);
+  await expectRejections([
+    ['Journal feature moved to header', index, featured, '<header>$&</header>'],
+    ['Journal feature missing its title', index, '<h2>Latest</h2>', ''],
+    ['Journal feature with empty title', index, '<h2>Latest</h2>', '<h2> </h2>'],
+    ['Journal feature replaced by another older row', index, featured + older, both],
+    ['Journal older rows moved to sidebar', index, older, '<aside>$&</aside>'],
+    ['Journal older rows outside main', index, older + '</main><footer>', '</main><footer>' + older],
+    ['duplicate Journal feature', index, featured, '$&$&'],
+    ['duplicate Journal older row', index, row(example), '$&$&'],
+    ['missing topic row', topic, row(example), ''],
+    ['duplicate topic row', topic, row(example), '$&$&'],
+    ['topic row replaced by feature', topic, both, featured + older],
+    ['topic link moved to footer', topic, both + '</main><footer>', results([first]) + '</main><footer>' + linkTo(example)],
+    ['topic links swapped between rows', topic, row(first) + row(example), row(first, example) + row(example, first)],
+    ['unlinked title beside an empty anchor', topic, linkTo(example), `Link<a href="${example}"></a>`],
+    ['only the decorative arrow is linked', topic, linkTo(example), `<a href="${example}"><span aria-hidden="true">↗</span></a>`],
+    ['inert result link', topic, linkTo(example), `<a inert href="${example}">Link</a>`],
+    ['topic links combined in one heading', topic, '</h2></article><article data-article-slug="example"><h2>', ''],
+    ['topic headings combined in one row', topic, '</article><article data-article-slug="example">', ''],
+    ['topic link in row description', topic, row(example), `<article data-article-slug="example"><p>${linkTo(example)}</p></article>`],
+  ]);
 });
 
 test('valid markup tolerates attribute order, HTML casing and inert decoys', (t) => {
   const { verify, page, index, sitemap } = syntheticBuild(t);
   const stale = '<a href="/blog/stale/">Stale</a>';
+  const foreignBase = '<base href="https://foreign.invalid/">';
   writeFileSync(index, readFileSync(index, 'utf8')
-    .replace('<a href="/blog/example/">', `<A title="1 > 0" HREF='/blog/example/'>`)
+    .replace('<head>', `<head><base href="${site}/blog/">`)
+    .replace('<a href="/blog/example/">', `<A title="1 > 0" HREF='${site}/blog/example/'>`)
     + `<!--${stale}--><script>const link = '${stale}';</script><template>${stale}</template>`);
   writeFileSync(page, `
     <head>
+      <!--${foreignBase}--><script>const base = '${foreignBase}';</script><template>${foreignBase}</template>
       <!--<link rel="canonical" href="/blog/stale/">-->
       <script>const text = '</head><meta property="og:type" content="website">';</script>
       <LINK HREF='${site}/blog/example/' REL='alternate CANONICAL'>
       <META CONTENT='article' PROPERTY='og:type'>
     </head>
-    <nav aria-label="Article topics" class="journal-topics"><a href="/blog/topics/intro/">Intro</a></nav>`);
+    <main id="main"><nav aria-label="Article topics" class="journal-topics"><a href="/blog/topics/intro/">Intro</a></nav></main>`);
   writeFileSync(sitemap, readFileSync(sitemap, 'utf8')
     .replace('</urlset>', `<!--${sitemapEntry(site + '/blog/stale/')}--></urlset>`));
   verify(0);
@@ -336,8 +384,7 @@ test('matching article canonical and sitemap URLs on another HTTPS domain fail v
 });
 
 test('extra files and stale or foreign links fail even when all selected articles are present', (t) => {
-  const { verify, dist, index, page, sitemap } = syntheticBuild(t);
-  const topic = join(dist, 'blog/topics/intro/index.html');
+  const { verify, dist, index, topic, page, sitemap } = syntheticBuild(t);
   for (const path of ['blog/stale/index.html', 'blog/stale.html', 'blog/topics/stale/index.html']) {
     const file = join(dist, path);
     mkdirSync(dirname(file), { recursive: true });
@@ -360,14 +407,17 @@ test('extra files and stale or foreign links fail even when all selected article
 });
 
 test('an article body link cannot authorize a new topic route', (t) => {
-  const { verify, dist, index, page, sitemap } = syntheticBuild(t);
+  const { verify, dist, index, topic, page, sitemap } = syntheticBuild(t);
   const route = '/blog/topics/other/';
   const extra = `<a href="${route}">Other</a>`;
-  for (const file of [page, index, join(dist, 'blog/topics/intro/index.html')])
-    writeFileSync(file, readFileSync(file, 'utf8') + extra);
+  for (const file of [page, index, topic])
+    writeFileSync(file, readFileSync(file, 'utf8').replace('</nav>', extra + '</nav>'));
   mkdirSync(join(dist, route), { recursive: true });
-  writeFileSync(join(dist, route, 'index.html'), readFileSync(index, 'utf8').replace(site + '/blog/', site + route));
+  writeFileSync(join(dist, route, 'index.html'), readFileSync(topic, 'utf8')
+    .replace(site + '/blog/topics/intro/', site + route).replace(row('/blog/hello-world/'), ''));
   writeFileSync(sitemap, readFileSync(sitemap, 'utf8').replace('</urlset>', sitemapEntry(site + route) + '</urlset>'));
+  verify(0);
+  writeFileSync(page, readFileSync(page, 'utf8').replace(extra, '').replace('</article>', extra + '</article>'));
   verify(1);
 });
 

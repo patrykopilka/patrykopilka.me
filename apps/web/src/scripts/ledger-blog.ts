@@ -1,6 +1,6 @@
 import { decodeHex } from './byte-order';
 
-const lab = document.querySelector<HTMLElement>('#byte-lab');
+const lab = document.querySelector<HTMLElement>('[data-byte-lab]');
 if (lab) {
   const input = lab.querySelector<HTMLInputElement>('#hex-input')!;
   const reset = lab.querySelector<HTMLButtonElement>('#reset-value')!;
@@ -49,4 +49,4 @@ document.querySelectorAll<HTMLElement>('.article-body pre').forEach((pre,index)=
 const article=document.querySelector('.article-body');
 function progress(){const el=document.querySelector<HTMLElement>('#reading-progress');if(!el)return;const height=document.documentElement.scrollHeight-window.innerHeight;el.style.width=(article&&height>0?Math.min(100,Math.max(0,window.scrollY/height*100)):0)+'%';}
 window.addEventListener('scroll',progress,{passive:true});window.addEventListener('resize',progress);progress();
-if('IntersectionObserver'in window){const observer=new IntersectionObserver(entries=>entries.forEach(entry=>{if(entry.isIntersecting)document.querySelectorAll<HTMLAnchorElement>('.contents nav a').forEach(a=>{const active=a.hash==='#'+entry.target.id;a.classList.toggle('current',active);if(active)a.setAttribute('aria-current','location');else a.removeAttribute('aria-current');});}),{rootMargin:'-10% 0px -75% 0px'});document.querySelectorAll('.article-body h2[id],#byte-lab').forEach(h=>observer.observe(h));}
+if('IntersectionObserver'in window){const observer=new IntersectionObserver(entries=>entries.forEach(entry=>{if(entry.isIntersecting)document.querySelectorAll<HTMLAnchorElement>('.contents nav a').forEach(a=>{const active=a.hash==='#'+entry.target.id;a.classList.toggle('current',active);if(active)a.setAttribute('aria-current','location');else a.removeAttribute('aria-current');});}),{rootMargin:'-10% 0px -75% 0px'});document.querySelectorAll('.article-body h2[id],[data-byte-lab]').forEach(h=>observer.observe(h));}

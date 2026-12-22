@@ -53,6 +53,7 @@ function gestureFixture() {
     setAttribute(name, value) { this.attributes.set(name, value); }
     emit(name, values = {}) { this.listeners.get(name)?.({ target: this, ...values }); }
     contains() { return false; }
+    focus() { sandbox.document.activeElement = this; }
   }
   const root = new Node();
   const stage = new Node();
@@ -62,22 +63,27 @@ function gestureFixture() {
   stage.hasPointerCapture = id => stage.captured === id;
   stage.releasePointerCapture = () => { stage.captured = null; };
   const cards = Array.from({ length: 3 }, () => new Node());
-  const panels = Array.from({ length: 3 }, () => new Node());
+  stage.contains = item => cards.includes(item);
+  const panels = cards.map((_, i) => {
+    const panel = new Node();
+    panel.querySelector = () => ({ textContent: "Project " + i });
+    return panel;
+  });
+  const selection = new Node();
   const nodes = {
-    '[data-carousel-stage]': stage, '[data-carousel-count]': count,
+    '[data-carousel-stage]': stage, '[data-carousel-count]': count, '[data-carousel-selection]': selection,
     '[data-carousel-controls]': new Node(), '[data-carousel-prev]': new Node(), '[data-carousel-next]': new Node(),
   };
   root.dataset.initialIndex = '1';
   root.querySelector = selector => nodes[selector];
   root.querySelectorAll = selector => selector === '[data-carousel-card]' ? cards : panels;
-  let time = 100;
   Object.assign(sandbox, {
     matchMedia: () => ({ matches: true, addEventListener() {} }),
-    document: { activeElement: null }, performance: { now: () => time }, clearTimeout,
+    document: { activeElement: null }, clearTimeout,
   });
   sandbox.exports.setupProjectCarousel(root);
   return {
-    root, stage, count, cards, nodes, advance: ms => { time += ms; },
+    root, stage, count, cards, nodes, selection,
     event(type, x, y, target = stage) {
       stage.emit(type, { pointerId: 7, pointerType: 'touch', clientX: x, clientY: y, isPrimary: true, button: 0, target });
     },
@@ -132,4 +138,39 @@ test("a tap can select by click without switching into drag mode", () => {
   f.cards[0].emit('click');
   assert.equal(f.count.textContent, '01 / 03');
   assert.equal(f.stage.captured, null);
+});
+
+test("only the selected card is in the tab order and project changes are announced by name", () => {
+  const f = gestureFixture();
+  assert.deepEqual(f.cards.map(card => card.tabIndex), [-1, 0, -1]);
+  assert.equal(sandbox.document.activeElement, null);
+  f.cards[1].focus();
+  f.event('pointerdown', 170, 100, f.cards[1]);
+  f.event('pointermove', 80, 100);
+  f.event('pointerup', 80, 100);
+  assert.deepEqual(f.cards.map(card => card.tabIndex), [-1, -1, 0]);
+  assert.equal(sandbox.document.activeElement, f.cards[2]);
+  assert.equal(f.selection.textContent, "Project 2, project 3 of 3");
+  f.nodes['[data-carousel-prev]'].focus();
+  f.nodes['[data-carousel-prev]'].emit('click');
+  assert.equal(sandbox.document.activeElement, f.nodes['[data-carousel-prev]']);
+  f.nodes['[data-carousel-prev]'].emit('click');
+  assert.equal(sandbox.document.activeElement, f.cards[0]);
+});
+
+test("drag suppression ends on a new tap and never suppresses keyboard activation", () => {
+  for (const keyboard of [true, false]) {
+    const f = gestureFixture();
+    f.event('pointerdown', 170, 100, f.cards[1]);
+    f.event('pointermove', 80, 100);
+    f.event('pointerup', 80, 100);
+    f.cards[1].emit('click', { detail: 1 });
+    assert.equal(f.count.textContent, '03 / 03');
+    if (!keyboard) {
+      f.event('pointerdown', 70, 100, f.cards[1]);
+      f.event('pointerup', 70, 100, f.cards[1]);
+    }
+    f.cards[1].emit('click', { detail: keyboard ? 0 : 1 });
+    assert.equal(f.count.textContent, '02 / 03');
+  }
 });

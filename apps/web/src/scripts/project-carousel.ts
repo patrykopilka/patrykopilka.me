@@ -25,6 +25,7 @@ export function setupProjectCarousel(root: HTMLElement) {
   const previous = root.querySelector<HTMLButtonElement>('[data-carousel-prev]');
   const next = root.querySelector<HTMLButtonElement>('[data-carousel-next]');
   const count = root.querySelector<HTMLElement>('[data-carousel-count]');
+  const selection = root.querySelector<HTMLElement>('[data-carousel-selection]');
   const cards = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-carousel-card]'));
   const panels = Array.from(root.querySelectorAll<HTMLElement>('[data-carousel-panel]'));
   if (!stage || !controls || !previous || !next || !count || !cards.length || cards.length !== panels.length) return;
@@ -38,7 +39,7 @@ export function setupProjectCarousel(root: HTMLElement) {
   let frame = 0;
   let wheelTimer: ReturnType<typeof setTimeout> | undefined;
   let wheelPending = false;
-  let skipClickUntil = 0;
+  let suppressDragClick = false;
   let pointer: { id: number; startX: number; startY: number; base: number; width: number; dragging: boolean } | undefined;
 
   const render = () => {
@@ -76,16 +77,26 @@ export function setupProjectCarousel(root: HTMLElement) {
   const updateSelected = (index: number, focus = false) => {
     const nextIndex = clamp(index, 0, final);
     const active = document.activeElement;
-    const restoreFocus = nextIndex !== selected && active && panels[selected].contains(active);
+    const changed = nextIndex !== selected;
+    const restoreFocus = changed && active && (
+      panels[selected].contains(active) || stage.contains(active)
+      || (active === previous && nextIndex === 0) || (active === next && nextIndex === final)
+    );
     selected = nextIndex;
     cards.forEach((card, i) => {
       card.setAttribute('aria-pressed', String(i === selected));
+      // Only the centered card is fully visible at every viewport width.
+      card.tabIndex = i === selected ? 0 : -1;
       panels[i].hidden = i !== selected;
     });
     previous.disabled = selected === 0;
     next.disabled = selected === final;
     const label = `${String(selected + 1).padStart(2, '0')} / ${String(cards.length).padStart(2, '0')}`;
     if (count.textContent !== label) count.textContent = label;
+    if (selection && changed) {
+      const name = panels[selected].querySelector('h2')?.textContent;
+      selection.textContent = `${name}, project ${selected + 1} of ${cards.length}`;
+    }
     if (focus || restoreFocus) cards[selected].focus({ preventScroll: true });
   };
   const cancelWheel = () => {
@@ -99,11 +110,13 @@ export function setupProjectCarousel(root: HTMLElement) {
     move(selected);
   };
 
-  cards.forEach((card, index) => card.addEventListener('click', () => {
-    if (performance.now() >= skipClickUntil) pick(index);
+  cards.forEach((card, index) => card.addEventListener('click', (event) => {
+    // Ignore the compatibility click from a drag, never a keyboard activation
+    // or a new tap that arrives before a debounce timeout would have expired.
+    if (!suppressDragClick || event.detail === 0) pick(index);
   }));
-  previous.addEventListener('click', () => pick(selected - 1, selected === 1 && document.activeElement === previous));
-  next.addEventListener('click', () => pick(selected + 1, selected === final - 1 && document.activeElement === next));
+  previous.addEventListener('click', () => pick(selected - 1));
+  next.addEventListener('click', () => pick(selected + 1));
   root.addEventListener('keydown', (event) => {
     if (!(event.target instanceof Element) || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     if (!event.target.closest('[data-carousel-stage], [data-carousel-controls]')) return;
@@ -141,6 +154,7 @@ export function setupProjectCarousel(root: HTMLElement) {
 
   stage.addEventListener('pointerdown', (event) => {
     if (pointer || !event.isPrimary || event.button !== 0) return;
+    suppressDragClick = false;
     pointer = {
       id: event.pointerId, startX: event.clientX, startY: event.clientY,
       base: target, width: Math.max(120, cards[selected].offsetWidth * .81), dragging: false,
@@ -167,7 +181,7 @@ export function setupProjectCarousel(root: HTMLElement) {
     pointer = undefined;
     if (!p.dragging) return;
     delete root.dataset.dragging;
-    skipClickUntil = performance.now() + 200;
+    suppressDragClick = true;
     const displacement = (p.startX - event.clientX) / p.width;
     const index = canceled || Math.abs(displacement) < .14 ? selected
       : selected + Math.sign(displacement) * Math.max(1, Math.round(Math.abs(displacement)));

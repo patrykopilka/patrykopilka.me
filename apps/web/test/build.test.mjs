@@ -266,8 +266,8 @@ test("Projects introduces SimpleJim as an early Android prototype and links its 
     .map(([card]) => card).find((card) => /<h2\b[^>]*>SimpleJim<\/h2>/.test(card));
   assert.ok(slot, "SimpleJim project card missing");
   assert.match(slot, /Early Android prototype/);
-  assert.match(slot, /offline lift log for Android.*sets, reps, and weight.*saved workout history/);
-  assert.match(slot, /href="https:\/\/github\.com\/po63njit\/SimpleJim"/);
+  assert.match(slot, /offline on Android without an account/);
+  assert.match(slot, /href="https:\/\/github\.com\/patrykopilka\/SimpleJim"/);
   assert.match(slot, /SimpleJim source on GitHub/);
   assert.doesNotMatch(slot, /Play Store|Install now|Download APK/);
 });
@@ -410,9 +410,12 @@ test("Projects uses a local diagonal carousel around SimpleJim with a readable n
   assert.match(articles[0], /s390x Kernel Lab/);
   assert.match(articles[0], /QEMU/);
   assert.match(articles[0], /href="https:\/\/patrykopilka\.me\/blog\/s390-linux-kernel\/"/);
-  assert.match(articles[1], /Record sets, reps, and weight\.[\s\S]*Autosave workout drafts locally\.[\s\S]*Revisit saved workout history\./);
+  assert.match(articles[1], /Record sets, reps and weight in pounds\.[\s\S]*local draft\.[\s\S]*each exercise\./);
   assert.match(articles[2], /WADAFUK!\?/);
-  assert.match(articles[2], /Edition Watch/);
+  assert.match(articles[2], /Independent research prototype/);
+  assert.match(articles[2], /Compare editions of the WADA Prohibited List/);
+  assert.match(gallery, /role="status" data-carousel-selection/);
+  assert.match(gallery, /href="https:\/\/github\.com\/patrykopilka\/patrykopilka\.me"/);
   assert.match(articles[2], /href="https:\/\/wadafuk\.org\/"/);
   for (const item of articles) {
     assert.equal((item.match(/<li\b[^>]*>/g) ?? []).length, 3);

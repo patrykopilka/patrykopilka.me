@@ -4,6 +4,9 @@ import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const destination = resolve(root, 'apps/web/src/content/blog/private');
+// Keep only the selected slugs outside both the content tree and the deployment.
+const expectedRoutes = resolve(root, 'apps/web/.astro/published-slugs.json');
+const validSlug = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const maximumBytes = 2 * 1024 * 1024;
 
 export function parseManifest(text) {
@@ -12,8 +15,8 @@ export function parseManifest(text) {
     throw new Error('Invalid published article manifest.');
   const slugs = new Set();
   for (const entry of manifest.articles) {
-    if (!entry || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(entry.slug) ||
-        !/^published\/[a-z0-9]+(?:-[a-z0-9]+)*\.mdx?$/.test(entry.file) ||
+    if (typeof entry?.slug !== 'string' || !validSlug.test(entry.slug) ||
+        typeof entry.file !== 'string' || !/^published\/[a-z0-9]+(?:-[a-z0-9]+)*\.mdx?$/.test(entry.file) ||
         slugs.has(entry.slug) || entry.slug === 'hello-world')
       throw new Error('Invalid or duplicate published article entry.');
     slugs.add(entry.slug);
@@ -76,13 +79,16 @@ async function githubReader(source) {
     const data = await request(`/contents/${file}?ref=${commit.sha}`);
     if (data.type !== 'file' || data.encoding !== 'base64' || typeof data.content !== 'string' || data.size > maximumBytes)
       throw new Error('Invalid private content file response.');
-    return Buffer.from(data.content, 'base64').toString('utf8');
+    const bytes = Buffer.from(data.content, 'base64');
+    if (bytes.length !== data.size) throw new Error('Incomplete private content file.');
+    return bytes.toString('utf8');
   };
 }
 
 export async function preparePrivateBlog(env = process.env) {
   // Clear the old set first: a skipped or failed fetch cannot reuse stale articles.
   await rm(destination, { recursive: true, force: true });
+  await rm(expectedRoutes, { force: true });
   const source = chooseContentSource(env);
   if (source.kind === 'none') {
     console.log('Building the public theme without private articles.');
@@ -90,15 +96,48 @@ export async function preparePrivateBlog(env = process.env) {
   }
   const read = source.kind === 'local' ? await localReader(source.directory) : await githubReader(source);
   const entries = parseManifest(await read('published.json'));
+  if (source.kind === 'github' && entries.length === 0)
+    throw new Error('Production requires a nonempty publication manifest.');
   const articles = [];
   for (const entry of entries) articles.push({ ...entry, text: validateArticle(await read(entry.file), entry.slug) });
   await mkdir(destination, { recursive: true });
   for (const entry of articles) await writeFile(resolve(destination, `${entry.slug}.${entry.file.endsWith('.mdx') ? 'mdx' : 'md'}`), entry.text);
+  await mkdir(dirname(expectedRoutes), { recursive: true });
+  await writeFile(expectedRoutes, JSON.stringify(entries.map(entry => entry.slug)));
   console.log(`Prepared ${articles.length} explicitly published article(s). Drafts were not fetched.`);
 }
 
+// Use the prebuild selection, never a second fetch of a potentially newer main.
+export async function verifyPrivateBlog(env = process.env) {
+  const source = chooseContentSource(env);
+  if (source.kind === 'none') return;
+  const slugs = JSON.parse(await readFile(expectedRoutes, 'utf8'));
+  if (!Array.isArray(slugs) || (source.kind === 'github' && slugs.length === 0))
+    throw new Error('Missing publication selection.');
+  const dist = resolve(root, 'apps/web/dist');
+  const journal = await readFile(resolve(dist, 'blog/index.html'), 'utf8');
+  const sitemap = await readFile(resolve(dist, 'sitemap.xml'), 'utf8');
+  for (const slug of slugs) {
+    if (typeof slug !== 'string' || !validSlug.test(slug)) throw new Error('Invalid article slug.');
+    const route = `/blog/${slug}/`;
+    const html = await readFile(resolve(dist, 'blog', slug, 'index.html'), 'utf8');
+    const canonical = /<link rel="canonical" href="(https:\/\/[^"]+)"/.exec(html)?.[1];
+    if (!canonical || new URL(canonical).pathname !== route ||
+        !html.includes('property="og:type" content="article"') ||
+        !journal.includes(`href="${route}"`) || !sitemap.includes(`<loc>${canonical}</loc>`))
+      throw new Error('Incomplete article output.');
+  }
+  console.log(`Verified ${slugs.length} selected article(s) in the build, Journal and sitemap.`);
+}
+
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  try { await preparePrivateBlog(); }
+  const verify = process.argv[2] === '--verify';
+  try { await (verify ? verifyPrivateBlog() : preparePrivateBlog()); }
   // Never echo arbitrary network, header, parser or file errors: they can contain secrets or manuscript text.
-  catch { console.error('Private content preparation failed. Check the production-only configuration, repository visibility and published manifest.'); process.exitCode = 1; }
+  catch {
+    console.error(verify
+      ? 'Article verification failed. Check the selected routes, Journal and sitemap.'
+      : 'Private content preparation failed. Check the production-only configuration, repository visibility and published manifest.');
+    process.exitCode = 1;
+  }
 }

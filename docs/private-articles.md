@@ -7,6 +7,8 @@ The portfolio/theme repository stays public. Article manuscripts and drafts belo
 - `scripts/prepare-private-blog.mjs` fetches `published.json`, then only the files it names under `published/`.
 - Every listed manuscript must have an explicit `draft: false` and matching `slug`. Unlisted drafts and companion source files are not fetched.
 - The fetched set is pinned to one commit. The build verifies that its source repository is private.
+- Production rejects an empty manifest, a missing file or a response with an incorrect byte count. The manifest remains the sole publication list.
+- Preparation saves just the selected slugs to ignored `apps/web/.astro/published-slugs.json`. After Astro builds, the workspace `postbuild` checks each selected article's HTML, canonical path, Journal link and sitemap entry against that same selection. It never fetches the branch again. The next preparation removes the previous selection, including on CI and previews.
 - Generated manuscripts live in ignored `apps/web/src/content/blog/private/`. Rendered output stays in ignored `apps/web/dist/`. Do not force-add either directory.
 - No Markdown-source download endpoint is published. Readers can still inspect the rendered HTML and client-side presentation code.
 - The existing Hello World note remains public in this repository.
@@ -43,7 +45,7 @@ A change to the content repository does not automatically trigger this existing 
 
 ## Unpublishing is not access control
 
-Remove an article from the private `published.json`, then rebuild production. Its current static route disappears. This does not recall existing copies, search caches, browser caches, or old Cloudflare deployment URLs. Never publish a draft that must remain secret. True reader access control is a separate feature and is not configured here.
+Remove an article from the private `published.json`, then rebuild production. Its current static route disappears. To retire the final article, also review the empty-manifest guard before release. This does not recall existing copies, search caches, browser caches, or old Cloudflare deployment URLs. Never publish a draft that must remain secret. True reader access control is a separate feature and is not configured here.
 
 ## Checks
 

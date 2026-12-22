@@ -37,6 +37,9 @@ function runPreparation(t, { env = production, responseBodies = responses(), err
   const destination = join(directory, 'apps/web/src/content/blog/private');
   mkdirSync(dirname(copiedScript), { recursive: true });
   mkdirSync(destination, { recursive: true });
+  const selection = join(directory, 'apps/web/.astro/published-slugs.json');
+  mkdirSync(dirname(selection), { recursive: true });
+  writeFileSync(selection, '["stale"]');
   copyFileSync(script, copiedScript);
   writeFileSync(join(destination, 'stale.mdx'), 'Synthetic stale manuscript.');
   writeFileSync(join(directory, 'responses.json'), JSON.stringify({ responseBodies, error }));
@@ -64,7 +67,7 @@ function runPreparation(t, { env = production, responseBodies = responses(), err
   assert.equal(result.signal, null);
   const log = join(directory, 'requests.jsonl');
   const requests = existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n').map(line => JSON.parse(line)) : [];
-  return { ...result, destination, requests };
+  return { ...result, destination, requests, selection, directory, copiedScript };
 }
 
 test('only explicit safe published paths are accepted', () => {
@@ -73,6 +76,8 @@ test('only explicit safe published paths are accepted', () => {
   for (const file of ['drafts/secret.mdx', '../secret.mdx', 'published/../../secret.mdx', 'published/a.js', 'https://example.org/a.mdx'])
     assert.throws(() => parseManifest(manifest([{ ...entry, file }])));
   assert.throws(() => parseManifest(manifest([entry, entry])));
+  for (const slug of [undefined, null, 123, ['example']])
+    assert.throws(() => parseManifest(manifest([{ ...entry, slug }])));
   assert.throws(() => parseManifest(manifest([{ ...entry, slug: 'hello-world' }])));
 });
 
@@ -128,6 +133,7 @@ test('preview and CI runs never fetch and remove stale generated manuscripts', (
     assert.equal(result.status, 0, result.stderr);
     assert.deepEqual(result.requests, []);
     assert.equal(existsSync(result.destination), false);
+    assert.equal(existsSync(result.selection), false);
   }
 });
 
@@ -182,8 +188,50 @@ test('CLI failures never echo arbitrary errors, malformed credentials or manuscr
   }
 });
 
+test('production rejects an empty selection, missing file or truncated body before staging', (t) => {
+  const empty = responses(), missing = responses(), truncated = responses();
+  empty[manifestURL] = encodedFile(manifest([]));
+  delete missing[articleURL];
+  truncated[articleURL].size++;
+  for (const responseBodies of [empty, missing, truncated]) {
+    const result = runPreparation(t, { responseBodies });
+    assert.equal(result.status, 1);
+    assert.equal(result.stderr, safeFailure);
+    assert.equal(existsSync(result.destination), false);
+    assert.equal(existsSync(result.selection), false);
+  }
+});
+
+test('the pinned selection must render as articles linked by the Journal and sitemap', (t) => {
+  const { status, directory, copiedScript, selection } = runPreparation(t);
+  assert.equal(status, 0);
+  assert.equal(readFileSync(selection, 'utf8'), '["example"]');
+  const verify = () => spawnSync(process.execPath, [copiedScript, '--verify'], { env: production, encoding: 'utf8' });
+  const dist = join(directory, 'apps/web/dist');
+  mkdirSync(join(dist, 'blog/example'), { recursive: true });
+  const url = 'https://patrykopilka.me/blog/example/';
+  const page = join(dist, 'blog/example/index.html');
+  const index = join(dist, 'blog/index.html');
+  const sitemap = join(dist, 'sitemap.xml');
+  writeFileSync(index, '<a href="/blog/example/">Example</a>');
+  writeFileSync(sitemap, `<url><loc>${url}</loc></url>`);
+  assert.equal(verify().status, 1);
+  writeFileSync(page, `<link rel="canonical" href="${url}"><meta property="og:type" content="article">`);
+  assert.equal(verify().status, 0);
+  for (const file of [page, index, sitemap, selection]) {
+    const original = readFileSync(file);
+    writeFileSync(file, 'Synthetic manuscript sentinel');
+    const result = verify();
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /^Article verification failed\./);
+    assert.doesNotMatch(result.stdout + result.stderr, /synthetic-test-token|sentinel/i);
+    writeFileSync(file, original);
+  }
+});
+
 test('direct workspace builds and development always run private-content preparation', () => {
   const { scripts } = JSON.parse(readFileSync(join(webRoot, 'package.json'), 'utf8'));
   assert.equal(scripts.prebuild, 'node ../../scripts/prepare-private-blog.mjs');
+  assert.equal(scripts.postbuild, 'node ../../scripts/prepare-private-blog.mjs --verify');
   assert.equal(scripts.predev, 'node ../../scripts/prepare-private-blog.mjs');
 });

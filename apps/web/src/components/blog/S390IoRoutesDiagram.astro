@@ -19,6 +19,11 @@ const paths=[
       </dl>
     </li>)}
   </ol>
+  <details class="dma-check">
+    <summary>Which address goes in a PCI device’s DMA descriptor?</summary>
+    <p><strong>Generic Linux DMA API.</strong> For a streaming buffer mapped with <code>dma_map_single()</code>, check <code>dma_mapping_error()</code> before using the returned DMA address. Encode that address in the format the device expects. See the <a href="https://docs.kernel.org/6.12/core-api/dma-api-howto.html#using-streaming-dma-mappings">Linux v6.12 DMA guide</a>.</p>
+    <p><strong>s390x source.</strong> A driver mapping a PCI BAR with <code>pci_iomap_range()</code> gets an I/O handle for CPU access to device registers. On s390x, <a href="https://github.com/torvalds/linux/blob/v6.12/arch/s390/pci/pci.c#L286-L296">Linux v6.12 selects a mapping path</a> based on memory I/O support. Neither path gives the device a DMA address for that buffer.</p>
+  </details>
 </Frame>
 <style>
   .routes {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.7rem;padding:0;margin:0;list-style:none}
@@ -28,5 +33,9 @@ const paths=[
   .routes dl div {display:grid;grid-template-columns:minmax(5.6rem,38%) 1fr;gap:.5rem;padding:.4rem .65rem;border-top:1px solid var(--line,#8e8e8e)}
   .routes dt {font:600 .66rem/1.45 var(--mono,monospace)}
   .routes dd {margin:0;color:var(--muted,#484848)}
-  @media(max-width:600px) {.routes {grid-template-columns:1fr}}
+  .dma-check {margin-top:1rem;border-top:1px solid var(--line)}
+  .dma-check summary {cursor:pointer;padding:.8rem 0;font:600 .91rem/1.5 var(--sans)}
+  .dma-check summary:focus-visible {outline:2px solid currentColor;outline-offset:3px}
+  .dma-check p {margin:.6rem 0;font-size:.95rem}
+  @media(max-width:780px) {.routes {grid-template-columns:1fr}}
 </style>

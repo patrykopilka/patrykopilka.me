@@ -2,13 +2,14 @@
 import BlogLayout from "../../layouts/BlogLayout.astro";
 import JournalList from "../../components/blog/JournalList.astro";
 import TopicNav from "../../components/blog/TopicNav.astro";
+import { topicFilters } from "../../scripts/blog-topics";
 import { getCollection } from "astro:content";
 const posts=(await getCollection("blog",({data})=>!data.draft)).sort((a,b)=>b.data.date.getTime()-a.data.date.getTime());
 const [featured,...older]=posts;
 ---
 <BlogLayout>
   <section class="journal-intro"><p class="eyebrow">NOTES FROM CLOSE TO THE METAL</p><h1>Small details.<br /><em>Deep systems.</em></h1><div class="journal-bottom"><p>Essays on how computers work.<br />From individual bytes to the boundaries between systems.</p><span class="journal-index">THE JOURNAL<br />{posts.length} {posts.length===1?"ARTICLE":"ARTICLES"}</span></div></section>
-  <TopicNav tags={posts.flatMap(({ data }) => data.tags)} all />
+  <TopicNav filters={topicFilters(posts)} />
   {featured ? <>
     <div class="section-label"><span>LATEST ARTICLE</span><span>SYSTEMS · FIELD NOTES</span></div>
     <a class:list={["featured-article", { "featured-text-only": !featured.data.hero }]} href={`/blog/${featured.slug}/`}>

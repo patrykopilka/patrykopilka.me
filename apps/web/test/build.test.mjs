@@ -295,6 +295,28 @@ test("topic links generate static filtered pages and preserve every matching art
     const matches = [...tags].filter(([, topicSet]) => topicSet.has(route)).map(([post]) => post).sort();
     const actual = [...html.matchAll(/href="(\/blog\/(?!topics\/)[^/"]+\/)"/g)].map(([, post]) => post).sort();
     assert.deepEqual(actual, matches, route);
+    const count = new RegExp('href="' + route + '"[^>]*aria-label="[^"]+, ' + matches.length + ' ' + (matches.length === 1 ? 'article' : 'articles') + '"');
+    assert.match(read('blog/index.html'), count, route);
+    assert.match(html, count, route);
+  }
+});
+
+test("Journal demos include decoded bytes and source links without scripting", () => {
+  const articles = files.filter(p => /^blog\/[^/]+\/index\.html$/.test(p)).map(read);
+  for (const html of articles) {
+    if (html.includes('id="byte-lab"')) {
+      assert.match(html, /id="hex-input"[^>]*readonly/);
+      assert.match(html, /id="reset-value"[^>]*hidden/);
+      assert.match(html, /id="big-bytes"[^>]*><b>12<\/b><b>34<\/b><b>56<\/b><b>78<\/b>/);
+      assert.match(html, /id="little-bytes"[^>]*><b>78<\/b><b>56<\/b><b>34<\/b><b>12<\/b>/);
+      assert.match(html, /id="decimal-value"[^>]*>305,419,896/);
+      assert.match(html, /id="lab-result"[^>]*>[^<]*0x78563412 \(2,018,915,346\)/);
+    }
+    if (html.includes('id="s390-io-routes"')) {
+      assert.match(html, /<details class="dma-check"[^>]*>\s*<summary/);
+      assert.ok(html.includes('https://docs.kernel.org/6.12/core-api/dma-api-howto.html'));
+      assert.ok(html.includes('https://github.com/torvalds/linux/blob/v6.12/arch/s390/pci/pci.c'));
+    }
   }
 });
 

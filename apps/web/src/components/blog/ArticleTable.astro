@@ -1,0 +1,36 @@
+<div class="article-table" role="group" aria-label="Article table" tabindex="0">
+  <table {...Astro.props}><slot /></table>
+</div>
+
+<style>
+  .article-table { overflow-x: auto; margin-block: 1.5rem; }
+  .article-table:focus-visible { outline: 2px solid var(--fg); outline-offset: 4px; }
+  table { width: 100%; border-collapse: collapse; text-align: left; font-size: .94rem; }
+  table :global(:is(th,td)) {
+    padding: .6rem .7rem;
+    vertical-align: top;
+    border-bottom: 1px solid var(--line);
+  }
+  table :global(th) { background: var(--surface); }
+  @media print {
+    .article-table { overflow: visible; }
+    table { overflow-wrap: anywhere; }
+  }
+</style>
+
+<script>
+  // Keep the static keyboard fallback, but skip tab stops for tables that fit.
+  if ('ResizeObserver' in window) {
+    const observer = new ResizeObserver(entries => {
+      for (const entry of entries) {
+        const wrapper = entry.target.closest<HTMLElement>('.article-table')!;
+        if (wrapper.scrollWidth > wrapper.clientWidth) wrapper.tabIndex = 0;
+        else wrapper.removeAttribute('tabindex');
+      }
+    });
+    document.querySelectorAll('.article-table').forEach(wrapper => {
+      observer.observe(wrapper);
+      observer.observe(wrapper.querySelector('table')!);
+    });
+  }
+</script>

@@ -1,16 +1,21 @@
 ---
-import { topicLinks } from "../../scripts/blog-topics";
-const { tags, selected, all = false } = Astro.props as {
-  tags: string[];
+import { topicLinks, type TopicFilter } from "../../scripts/blog-topics";
+interface Props {
+  tags?: string[];
+  filters?: TopicFilter[];
   selected?: string;
-  all?: boolean;
-};
-const links = topicLinks(tags);
-if (all) links.sort((a, b) => a.label.localeCompare(b.label, "en"));
+}
+const { tags = [], filters, selected } = Astro.props;
+const links = filters ?? topicLinks(tags).map(link => ({ ...link, count: undefined }));
 ---
 {links.length > 0 && (
-  <nav class:list={["journal-topics", { "journal-topics-bar": all }]} aria-label={all ? "Filter by topic" : "Article topics"}>
-    {all && <a href="/blog/" aria-current={!selected ? "page" : undefined}>All topics</a>}
-    {links.map(({ slug, label, href }) => <a href={href} aria-current={selected === slug ? "page" : undefined}>{label}</a>)}
+  <nav class:list={["journal-topics", { "journal-topics-bar": !!filters }]} aria-label={filters ? "Filter by topic" : "Article topics"}>
+    {filters && <a href="/blog/" aria-current={!selected ? "page" : undefined}>All topics</a>}
+    {links.map(({ slug, label, href, count }) => (
+      <a href={href} aria-current={selected === slug ? "page" : undefined}
+        aria-label={count ? `${label}, ${count} ${count === 1 ? "article" : "articles"}` : undefined}>
+        {label}{count && <span class="topic-count" aria-hidden="true">{count}</span>}
+      </a>
+    ))}
   </nav>
 )}

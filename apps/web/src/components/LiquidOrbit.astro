@@ -29,7 +29,7 @@ const destinations = Array.from(new Set([
   import "../scripts/liquid-orbit/app.mjs";
 </script>
 <style>
-#stage{container-type:inline-size;width:min(100%,960px);height:clamp(430px,48vw,500px);margin:0 auto;position:relative;isolation:isolate;touch-action:pan-y pinch-zoom}.orbit-path{position:absolute;width:100%;height:100%;overflow:visible;pointer-events:none;fill:none;stroke:#47745e;stroke-width:1;opacity:.58}.orbit-path ellipse:nth-of-type(2){stroke-dasharray:3 10;opacity:.56}.orbit-path path{stroke-dasharray:1 11;opacity:.53}.chamber{width:51%;aspect-ratio:1.18;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);display:grid;place-items:center;pointer-events:none}.chamber:before{content:"";position:absolute;inset:8%;background:radial-gradient(ellipse,#12291e 0%,#071610b0 48%,transparent 70%);z-index:-1}#core{width:100%;height:100%;position:absolute;inset:0}
+#stage{container-type:inline-size;width:min(100%,960px);height:clamp(430px,48vw,500px);min-height:25rem;margin:0 auto;position:relative;isolation:isolate;touch-action:pan-y pinch-zoom}.orbit-path{position:absolute;width:100%;height:100%;overflow:visible;pointer-events:none;fill:none;stroke:#47745e;stroke-width:1;opacity:.58}.orbit-path ellipse:nth-of-type(2){stroke-dasharray:3 10;opacity:.56}.orbit-path path{stroke-dasharray:1 11;opacity:.53}.chamber{width:51%;aspect-ratio:1.18;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);display:grid;place-items:center;pointer-events:none}.chamber:before{content:"";position:absolute;inset:8%;background:radial-gradient(ellipse,#12291e 0%,#071610b0 48%,transparent 70%);z-index:-1}#core{width:100%;height:100%;position:absolute;inset:0}
 #planet-group{position:absolute;inset:0;z-index:2;pointer-events:none}#planet-group .planet-link{position:absolute;left:var(--x);top:var(--y);transform:translate(-50%,-50%);pointer-events:auto;display:grid;justify-items:center;gap:.12rem;min-width:7.2rem;background:transparent;border:1px solid transparent;border-radius:.48rem;color:#e2f4e7;text-decoration:none;padding:.32rem .45rem .42rem;line-height:1.15}#planet-group strong{font-size:.93rem}#planet-group small{color:#b3d4bf;font:.68rem/1.2 var(--mono);letter-spacing:.06em;white-space:nowrap}.sphere{position:relative;display:block;width:clamp(52px,7.4vw,88px);aspect-ratio:1;border-radius:50%;isolation:isolate}.sphere img{width:100%;height:100%;display:block;object-fit:contain;filter:saturate(.61) contrast(1.12) brightness(.84) drop-shadow(0 0 .45rem var(--planetglow));border-radius:50%}.sphere:after{content:"";border-radius:50%;position:absolute;inset:6%;box-shadow:inset 1px 1px 9px #53d39b46,inset -4px -5px 9px #05130b9e;mix-blend-mode:screen;pointer-events:none}.saturn img{border-radius:0;transform:scale(1.18)}.saturn:after{inset:26%}.sphere:before{content:"";position:absolute;inset:-11%;border-radius:50%;background:radial-gradient(var(--planetglow),transparent 66%);opacity:.16;z-index:-1}
 /* Keep both traces behind the art as the orbit makes room for the card. */
 #stage[data-core-rendered=true] .orbit-path ellipse {
@@ -43,7 +43,7 @@ const destinations = Array.from(new Set([
 #preview-slot {
   position:absolute;
   width:285px;
-  height:164px;
+  height:max(164px,10.25rem);
   display:grid;
   place-items:center;
   z-index:3;
@@ -76,21 +76,25 @@ const destinations = Array.from(new Set([
 }
 @media(max-width:650px){#stage{height:407px}.chamber{width:100%;max-width:410px;top:50%;height:64%;aspect-ratio:auto}.orbit-path{width:100%;height:100%}#planet-group .planet-link{min-width:5.2rem;padding:.2rem .23rem}#planet-group small{font-size:.6rem}#planet-group strong{font-size:.86rem}.sphere{width:48px}}
 @media(max-width:650px) {
-  #preview-slot { width:min(265px,100cqw - 216px); height:154px }
+  #preview-slot { width:min(265px,100cqw - 216px); height:max(154px,9.625rem) }
   .reveal { padding:.7rem }
   .reveal h2 { font-size:1.15rem }
   .reveal p:not(.eyebrow) { font-size:.85rem }
 }
-@media(max-width:450px) {
+@container (max-width:25.625rem) {
   #preview-slot { width:min(204px,100cqw - 132px) }
-  #planet-group .planet-link { min-width:4rem }
+  #planet-group .planet-link { min-width:64px }
   #planet-group small, .reveal .eyebrow { display:none }
+}
+@media(max-width:350px) {
+  #preview-slot { height:11.5rem }
 }
 
 .sphere img{object-fit:cover;object-position:51% 50%}.sphere:after{inset:0;background:radial-gradient(ellipse at 33% 25%,#92fde82e,transparent 28%,#071a1130 57%,#020b08bd 100%);box-shadow:inset 1px 1px 5px #8affc74d;mix-blend-mode:normal}.sphere.saturn:before{opacity:.75;inset:36% -24%;transform:rotate(-22deg);background:none;border:3px solid #aca082;box-shadow:0 0 0 1px #354c3e,inset 0 0 0 1px #5c5740;z-index:0}.sphere.saturn img{transform:scale(.88);border-radius:50%}.sphere.saturn:after{inset:6%}.chamber{z-index:3}
 /* Keep the padded interaction target invisible; light the artwork's contour instead. */
 /* Reduced-motion duration resets must not animate the first JS coordinates. */
 .planet-link { transition-property:none }
+.planet-link, .reveal, .reveal a { scroll-margin-block:8px }
 .planet-link:focus-visible { outline: none; }
 .planet-link:is(:hover,:focus-visible,[aria-expanded=true]) .sphere {
   --lit-rim: color-mix(in srgb, var(--planetglow), #f1fff7 34%);

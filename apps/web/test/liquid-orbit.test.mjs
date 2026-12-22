@@ -21,6 +21,7 @@ class Element {
  getBoundingClientRect(){return{width:500,height:400};}
  getContext(){return{setTransform(){},clearRect(){}};}
  focus(){this.emit('focus');}
+ scrollIntoView(options){this.scrollRequest=options;}
 }
 const el=id=>{if(!ids.has(id))ids.set(id,new Element);return ids.get(id);};
 const planets=Array.from({length:4},()=>new Element),stage=el('stage'),cube=el('cube-trigger'),card=el('reveal-card'),pref=new Element;pref.matches=false;
@@ -39,7 +40,20 @@ tick(2);
 assert(layout>visiblePosition);
 
 for(const p of planets){p.emit('pointerenter',mouse);assert.equal(stage.dataset.cardReady,'true');const before=layout??0;tick(90);assert.equal(observed,0);assert(layout>before);p.emit('pointerleave',mouse);assert.equal(stage.dataset.cardReady,'false');assert.equal(card.inert,true);for(const f of queue.values())f();queue.clear();assert.equal(card.hidden,true);}
-const p=planets[0];p.emit('pointerenter',mouse);p.emit('click');assert.equal(cube.inert,true);const orbit=layout;tick(20);assert.equal(layout,orbit);assert.equal(observed,0);el('close').emit('click');assert.equal(cube.inert,false);tick(20);assert(layout>orbit);
+const p=planets[0];
+p.emit('pointerenter',mouse);
+assert.equal(card.scrollRequest,undefined,'hover never scrolls the document');
+p.emit('click');
+assert.equal(card.scrollRequest.block,'nearest');
+assert.equal(card.scrollRequest.inline,'nearest');
+assert.equal(card.scrollRequest.behavior,'instant');
+assert.equal(el('card-link').scrollRequest,undefined,'pointer pin keeps focus on the planet');
+assert.equal(cube.inert,true);const orbit=layout;tick(20);assert.equal(layout,orbit);assert.equal(observed,0);el('close').emit('click');assert.equal(cube.inert,false);tick(20);assert(layout>orbit);
+p.attrs[':focus-visible']=true;
+p.emit('click',{detail:0});
+assert.equal(el('card-link').scrollRequest.block,'nearest','show the keyboard target inside a scrollable preview');
+el('close').emit('click');
+p.attrs[':focus-visible']=false;
 cube.emit('pointerenter',{pointerType:'touch'});tick(90);assert.equal(observed,0);
 cube.emit('pointerenter',mouse);tick(36);assert(observed>.55&&observed<.8);tick(36);assert(observed>.93);
 cube.emit('pointerleave',mouse);p.emit('pointerenter',mouse);const start=observed;tick(1);assert(observed<start);tick(180);assert(observed<.00001);
@@ -63,7 +77,8 @@ cube.emit('click');assert.equal(stage.dataset.journey,'fold');tick(36);assert(ob
 test('a full orbit keeps previews, labels and the center clear without jumps', () => {
   // Stage, largest planet target and preview slot dimensions in CSS pixels.
   for (const [width, height, hw, hh, sw, sh] of [
-    [280, 407, 36, 37, 74, 77],
+    [280, 407, 36, 37, 74, 92],
+    [280, 500, 38, 41, 74, 115],
     [350, 407, 36, 37, 102, 77],
     [411, 407, 55.5, 44, 97.5, 77],
     [595, 430, 65.5, 50, 142.5, 82],

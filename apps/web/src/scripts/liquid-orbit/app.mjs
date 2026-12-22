@@ -55,7 +55,17 @@ planetButtons.forEach((btn,i)=>{
  btn.addEventListener("click",e=>{
   if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||e.button!==0)return;
   e.preventDefault();if(journey)return;
-  if(pinned===i){dismiss();return;}pinned=i;cube.inert=true;setCard(i);if(btn.matches(":focus-visible"))link.focus({preventScroll:true});
+  if(pinned===i){dismiss();return;}
+  pinned=i;
+  cube.inert=true;
+  setCard(i);
+  // Only a pin may move the page. Large text can also scroll inside the card.
+  const nearest={block:"nearest",inline:"nearest",behavior:"instant"};
+  reveal.scrollIntoView(nearest);
+  if(btn.matches(":focus-visible")){
+   link.focus({preventScroll:true});
+   link.scrollIntoView(nearest);
+  }
  });
  btn.addEventListener("keydown",e=>{if(e.key===" "){e.preventDefault();btn.click();}});
 });

@@ -25,6 +25,11 @@ test("production output has expected published pages and no review interface", (
   for (const path of files) {
     const html = read(path);
     assert.equal((html.match(/<h1(?:\s|>)/g) || []).length, 1, path);
+    let previous = 0;
+    for (const [, level] of html.matchAll(/<h([1-6])\b/g)) {
+      assert.ok(Number(level) <= previous + 1, `${path}: heading jumps from h${previous} to h${level}`);
+      previous = Number(level);
+    }
     if (path === "404.html") continue;
     assert.doesNotMatch(
       html,
@@ -312,7 +317,9 @@ test("topic links generate static filtered pages and preserve every matching art
     const matches = [...tags].filter(([, topicSet]) => topicSet.has(route)).map(([post]) => post).sort();
     const actual = [...html.matchAll(/href="(\/blog\/(?!topics\/)[^/"]+\/)"/g)].map(([, post]) => post).sort();
     assert.deepEqual(actual, matches, route);
-    const count = new RegExp('href="' + route + '"[^>]*aria-label="[^"]+, ' + matches.length + ' ' + (matches.length === 1 ? 'article' : 'articles') + '"');
+    // Voice control needs the topic and its visible count as distinct words.
+    const count = new RegExp('href="' + route + '"[^>]*aria-label="([^"]+), ' + matches.length +
+      ' ' + (matches.length === 1 ? 'article' : 'articles') + '">\\1 <span class="topic-count"[^>]*>' + matches.length + '</span>');
     assert.match(read('blog/index.html'), count, route);
     assert.match(html, count, route);
   }

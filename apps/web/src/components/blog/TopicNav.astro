@@ -14,7 +14,7 @@ const links = filters ?? topicLinks(tags).map(link => ({ ...link, count: undefin
     {links.map(({ slug, label, href, count }) => (
       <a href={href} aria-current={selected === slug ? "page" : undefined}
         aria-label={count ? `${label}, ${count} ${count === 1 ? "article" : "articles"}` : undefined}>
-        {label}{count && <span class="topic-count" aria-hidden="true">{count}</span>}
+        {count ? `${label} ` : label}{count && <span class="topic-count" aria-hidden="true">{count}</span>}
       </a>
     ))}
   </nav>

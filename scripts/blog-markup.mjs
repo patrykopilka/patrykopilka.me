@@ -11,6 +11,45 @@ const children = (node, tag, className) => node.childNodes.filter(child =>
   child.tagName === tag && !inactive(child) && (!className || hasClass(child, className)));
 const localRoute = href => href?.startsWith(site + '/') ? href.slice(site.length) : href;
 
+// Only noscript changes the HTML parser's behavior between scripting modes.
+export function* parseHtmlDocuments(html) {
+  const modes = /<noscript\b/i.test(html) ? [true, false] : [true];
+  for (const scriptingEnabled of modes) {
+    const document = parse(html, {
+      scriptingEnabled,
+      onParseError(error) {
+        // The HTML parser would otherwise keep only the first attribute.
+        if (error.code === 'duplicate-attribute') throw new Error('Duplicate HTML attribute.');
+      },
+    });
+    yield { document, scriptingEnabled };
+  }
+}
+
+// Templates have a separate content fragment, outside the rendered document.
+export function* elements(node) {
+  if (node.tagName) yield node;
+  for (const child of node.childNodes ?? []) yield* elements(child);
+}
+
+export function verifyHeadingsAndIds(document, path) {
+  const ids = new Set();
+  let previous = 0, titles = 0;
+  for (const node of elements(document)) {
+    const id = attr(node, 'id');
+    if (id) {
+      if (ids.has(id)) throw new Error(`${path}: duplicate ID ${id}`);
+      ids.add(id);
+    }
+    if (!/^h[1-6]$/.test(node.tagName)) continue;
+    const level = Number(node.tagName[1]);
+    if (level === 1) titles++;
+    if (level > previous + 1) throw new Error(`${path}: heading jumps from h${previous} to h${level}`);
+    previous = level;
+  }
+  if (titles !== 1) throw new Error(`${path}: expected one h1`);
+}
+
 function text(node, options = {}) {
   if (node.nodeName === '#text') return node.value;
   if (!node.tagName || inactive(node) || ['script', 'style', 'template'].includes(node.tagName)) return '';
@@ -49,6 +88,12 @@ function featuredRoute(feature) {
 }
 
 function topicLink(anchor, href, includeFallback) {
+  // TopicNav names filters directly. An ID reference takes precedence over
+  // aria-label, even when the referenced text is hidden or in a fallback.
+  if (attr(anchor, 'aria-labelledby') !== undefined) throw new Error('Unexpected topic label override.');
+  for (let node = anchor; node?.tagName; node = node.parentNode) {
+    if (attr(node, 'aria-hidden')?.toLowerCase() === 'true') throw new Error('Hidden topic link.');
+  }
   const [count] = children(anchor, 'span', 'topic-count');
   return {
     href,
@@ -65,27 +110,22 @@ export function matchesTopicLabel(link, heading, count) {
     link.ariaLabel === `${heading}, ${count} ${count === 1 ? 'article' : 'articles'}`;
 }
 
-// With scripting enabled, noscript is raw text. Validate both DOMs and require
-// the same topic names and results even when fallback content is rendered.
-export function parseBlogPage(html) {
-  const page = readPage(html, true);
-  if (/<noscript\b/i.test(html)) {
-    const fallback = readPage(html, false);
-    for (const key of ['canonical', 'ogType', 'heading', 'topicLinks', 'featuredLinks', 'resultLinks']) {
-      if (!isDeepStrictEqual(page[key], fallback[key])) throw new Error('Inconsistent fallback markup.');
-    }
+// Pass a path for full pages to check document structure as well as navigation.
+// Other links may differ, so keep each rendering's links for route validation.
+export function parseBlogPage(html, path) {
+  const linksByMode = [];
+  let page;
+  for (const { document, scriptingEnabled } of parseHtmlDocuments(html)) {
+    if (path) verifyHeadingsAndIds(document, path);
+    const { links, ...content } = readPage(document, scriptingEnabled);
+    if (page && !isDeepStrictEqual(page, content)) throw new Error('Inconsistent fallback markup.');
+    page = content;
+    linksByMode.push(links);
   }
-  return page;
+  return { ...page, linksByMode };
 }
 
-function readPage(html, scriptingEnabled) {
-  const document = parse(html, {
-    scriptingEnabled,
-    onParseError(error) {
-      // The HTML parser would otherwise keep only the first attribute.
-      if (error.code === 'duplicate-attribute') throw new Error('Duplicate HTML attribute.');
-    },
-  });
+function readPage(document, scriptingEnabled) {
   const root = document.childNodes.find(node => node.tagName === 'html');
   const head = root.childNodes.find(node => node.tagName === 'head');
   const body = root.childNodes.find(node => node.tagName === 'body');
@@ -141,6 +181,24 @@ function readPage(html, scriptingEnabled) {
     featuredLinks,
     resultLinks,
   };
+}
+
+// A listing must cover its expected routes and cannot include stale ones.
+// Sitemap entries must also be absolute and unique.
+export function verifyBlogLinks(links, routes, page) {
+  const sitemap = page === undefined;
+  const missing = new Set(routes);
+  for (const href of links) {
+    if (!sitemap && href.startsWith('#')) continue;
+    const { pathname, origin } = new URL(href, sitemap ? undefined : site + page);
+    if (sitemap && origin !== site) throw new Error('Unexpected sitemap origin.');
+    if (pathname !== '/blog' && !pathname.startsWith('/blog/')) continue;
+    const relativeLink = !sitemap && href === pathname;
+    if (!routes.has(pathname) || (!relativeLink && href !== site + pathname))
+      throw new Error('Unexpected blog link.');
+    if (!missing.delete(pathname) && sitemap) throw new Error('Duplicate blog sitemap entry.');
+  }
+  if (missing.size) throw new Error('Missing blog link.');
 }
 
 // The site's URL-only sitemap has one loc per url and no extension elements.

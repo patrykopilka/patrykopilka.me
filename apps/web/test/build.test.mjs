@@ -3,8 +3,10 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { parse, serializeOuter } from "parse5";
-import { matchesTopicLabel, parseBlogPage } from "../../../scripts/blog-markup.mjs";
+import { serializeOuter } from "parse5";
+import {
+  elements, matchesTopicLabel, parseBlogPage, parseHtmlDocuments, verifyBlogLinks, verifyHeadingsAndIds,
+} from "../../../scripts/blog-markup.mjs";
 
 const dist = fileURLToPath(new URL("../dist/", import.meta.url));
 const files = readdirSync(dist, { recursive: true }).filter((p) =>
@@ -12,14 +14,14 @@ const files = readdirSync(dist, { recursive: true }).filter((p) =>
 );
 const read = (p) => readFileSync(resolve(dist, p), "utf8");
 
-// Walk actual elements, leaving HTML examples in scripts, comments and templates alone.
-function* elements(node) {
-  if (node.tagName) yield node;
-  for (const child of node.childNodes ?? []) yield* elements(child);
+// Independent element checks may visit both renderings together. Heading
+// order, IDs and section links must instead be checked per document.
+function* renderedElements(html) {
+  for (const { document } of parseHtmlDocuments(html)) yield* elements(document);
 }
 
 function* references(html) {
-  for (const node of elements(parse(html))) {
+  for (const node of renderedElements(html)) {
     if (node.tagName === "base") continue;
     for (const { name, value } of node.attrs) {
       if (name === "href" || name === "src") yield value;
@@ -31,33 +33,29 @@ const attr = (node, name) => node.attrs.find(item => item.name === name)?.value;
 const hasClass = (node, name) => attr(node, "class")?.split(/[\t\n\f\r ]+/).includes(name);
 
 function assertHeadingsAndIds(html, path) {
-  const ids = new Set();
-  let previous = 0;
-  let titles = 0;
-  for (const node of elements(parse(html))) {
-    const id = attr(node, "id");
-    if (id) {
-      assert.ok(!ids.has(id), `${path}: duplicate ID ${id}`);
-      ids.add(id);
-    }
-    if (!/^h[1-6]$/.test(node.tagName)) continue;
-    const level = Number(node.tagName[1]);
-    if (level === 1) titles++;
-    assert.ok(level <= previous + 1, `${path}: heading jumps from h${previous} to h${level}`);
-    previous = level;
-  }
-  assert.equal(titles, 1, `${path}: expected one h1`);
+  for (const { document } of parseHtmlDocuments(html)) verifyHeadingsAndIds(document, path);
 }
 
 test("only parsed headings and IDs count toward the page structure", () => {
   const page = '<h1>Title</h1><h2 id="intro">Intro</h2>';
   const example = '<h5>Example</h5><h1 id="intro">Title</h1>';
   assertHeadingsAndIds(`${page}<!--${example}--><script>const markup = '${example}';</script>
-    <template>${example}</template><noscript>${example}</noscript><textarea>${example}</textarea>
+    <template>${example}</template><textarea>${example}</textarea>
     <p title='${example}'>Example</p><h3>Detail</h3>`, "example");
   assert.throws(() => assertHeadingsAndIds(page + "<H5>Detail</H5>", "example"), /heading jumps/);
   assert.throws(() => assertHeadingsAndIds(page + "<h1>Extra</h1>", "example"), /expected one h1/);
   assert.throws(() => assertHeadingsAndIds(page + "<p id='intro'>Copy</p>", "example"), /duplicate ID/);
+});
+
+test("fallback headings and IDs belong to their own rendering of the page", () => {
+  const check = content => assertHeadingsAndIds(
+    `<h1 id="main">Title</h1><NoScript>${content}</NoScript><h2>Next</h2>`, "example");
+  check('<h2 id="alternative">Alternative</h2><template><h1 id="main">Example</h1></template>');
+  assert.throws(() => check("<h1>Alternative</h1>"), /expected one h1/);
+  assert.throws(() => check("<h3>Alternative</h3>"), /heading jumps/);
+  assert.throws(() => check('<div id="main">Alternative</div>'), /duplicate ID/);
+  assert.throws(() => assertHeadingsAndIds(
+    "<h1>Title</h1><noscript><h2>Alternative</h2></noscript><h3>Detail</h3>", "example"), /heading jumps/);
 });
 
 test("production output has expected published pages and no review interface", () => {
@@ -91,26 +89,35 @@ test("only live links and assets need local files", () => {
   assert.deepEqual([...references(html)], ["/blog/", "/image.webp"]);
 });
 
-test("every local page link and asset resolves in the production output", () => {
-  for (const path of files) {
-    for (const reference of references(read(path))) {
-      if (/^(?:https?:|mailto:|data:|#|\/\/)/.test(reference)) continue;
-      const pathname = decodeURI(reference.split(/[?#]/)[0]);
-      const target = pathname.startsWith("/")
-        ? resolve(dist, pathname.slice(1))
-        : resolve(dist, dirname(path), pathname);
+test("fallback links and assets must resolve when scripting is disabled", () => {
+  const check = html => assertLocalReferences(`<main><noscript>${html}</noscript></main>`, "index.html");
+  check('<a href="/projects/">Projects</a><template><a href="/missing/">Example</a></template>');
+  assert.throws(() => check('<a href="/blog/stale/">Old</a>'), /missing \/blog\/stale\//);
+  assert.throws(() => check('<img src="/missing-fallback.webp">'), /missing \/missing-fallback.webp/);
+});
+
+function assertLocalReferences(html, path) {
+  for (const reference of new Set(references(html))) {
+    if (/^(?:https?:|mailto:|data:|#|\/\/)/.test(reference)) continue;
+    const pathname = decodeURI(reference.split(/[?#]/)[0]);
+    const target = pathname.startsWith("/")
+      ? resolve(dist, pathname.slice(1))
+      : resolve(dist, dirname(path), pathname);
+    assert.ok(
+      existsSync(target) || existsSync(resolve(target, "index.html")),
+      `${path}: missing ${reference}`,
+    );
+    if (existsSync(target) && statSync(target).isDirectory()) {
       assert.ok(
-        existsSync(target) || existsSync(resolve(target, "index.html")),
-        `${path}: missing ${reference}`,
+        existsSync(resolve(target, "index.html")),
+        `${path}: directory without index ${reference}`,
       );
-      if (existsSync(target) && statSync(target).isDirectory()) {
-        assert.ok(
-          existsSync(resolve(target, "index.html")),
-          `${path}: directory without index ${reference}`,
-        );
-      }
     }
   }
+}
+
+test("every local page link and asset resolves in the production output", () => {
+  for (const path of files) assertLocalReferences(read(path), path);
 });
 
 test("rendered IBM entry is limited to the approved sentence and start date", () => {
@@ -290,25 +297,28 @@ test("public output never includes raw article manuscripts or design controls", 
   }
 });
 
-function headingText(node) {
+function headingText(node, scriptingEnabled) {
   if (node.nodeName === "#text") return node.value;
-  if (!node.tagName || ["script", "style", "noscript", "template"].includes(node.tagName)) return "";
-  return node.childNodes.map(headingText).join("");
+  if (!node.tagName || ["script", "style", "template"].includes(node.tagName)) return "";
+  if (scriptingEnabled && node.tagName === "noscript") return "";
+  return node.childNodes.map(child => headingText(child, scriptingEnabled)).join("");
 }
 
 function assertNumberedHeadings(html, path) {
-  const nodes = [...elements(parse(html))];
-  const article = nodes.find(node => node.tagName === "article" && hasClass(node, "article-body"));
-  if (!article) return;
-  const links = new Set(nodes.filter(node => node.tagName === "a").map(node => attr(node, "href")));
-  for (const node of elements(article)) {
-    if (node.tagName !== "h2") continue;
-    const text = headingText(node).trim();
-    if (!/^\d+(?:[:.)]|\s)/.test(text)) continue;
-    assert.match(text, /^\d+\.\s+\S/, `${path}: section number needs a period separator`);
-    const id = attr(node, "id");
-    assert.ok(id, `${path}: section anchor is missing`);
-    assert.ok(links.has(`#${id}`), `${path}: section link is missing`);
+  for (const { document, scriptingEnabled } of parseHtmlDocuments(html)) {
+    const nodes = [...elements(document)];
+    const article = nodes.find(node => node.tagName === "article" && hasClass(node, "article-body"));
+    if (!article) continue;
+    const links = new Set(nodes.filter(node => node.tagName === "a").map(node => attr(node, "href")));
+    for (const node of elements(article)) {
+      if (node.tagName !== "h2") continue;
+      const text = headingText(node, scriptingEnabled).trim();
+      if (!/^\d+(?:[:.)]|\s)/.test(text)) continue;
+      assert.match(text, /^\d+\.\s+\S/, `${path}: section number needs a period separator`);
+      const id = attr(node, "id");
+      assert.ok(id, `${path}: section anchor is missing`);
+      assert.ok(links.has(`#${id}`), `${path}: section link is missing`);
+    }
   }
 }
 
@@ -326,10 +336,21 @@ test("only article sections need numbering and live anchor links", () => {
   assert.throws(() => assertNumberedHeadings(`${heading}<!--${link}-->`, "example"), /section link is missing/);
 });
 
+test("section numbers and anchors must work together in each scripting mode", () => {
+  const check = content => assertNumberedHeadings(`<article class="article-body">${content}</article>`, "example");
+  const section = '<h2 id="one">1. Intro</h2>';
+  const link = '<a href="#one">Intro</a>';
+  check(`<noscript>${section}${link}</noscript>`);
+  assert.throws(() => check(`${section}<noscript>${link}</noscript>`), /section link is missing/);
+  assert.throws(() => check(`<noscript>${section}</noscript>`), /section link is missing/);
+  assert.throws(() => check("<h2><noscript>1) </noscript>Intro</h2>"), /period separator/);
+});
+
 test("rendered portfolio and journal navigation use direct directory URLs", () => {
   for (const path of files) {
-    const html = read(path);
-    for (const [, href] of html.matchAll(/<a\b[^>]*\shref="([^"]+)"/g)) {
+    for (const node of renderedElements(read(path))) {
+      if (node.tagName !== "a") continue;
+      const href = attr(node, "href");
       if (!/^\/(?:about|projects|resume|blog)(?:\/|[?#]|$)/.test(href)) continue;
       assert.match(href.split(/[?#]/)[0], /\/$/, `${path}: noncanonical link ${href}`);
     }
@@ -400,6 +421,17 @@ test("topic filters match decoded destination headings and article counts", () =
   assert.ok(!matches(html.replace(" <span", "<span")));
 });
 
+test("topic filters cannot take their accessible names from other elements", () => {
+  const nav = '<nav class="journal-topics"><a href="/blog/topics/intro/" aria-label="Intro, 1 article">' +
+    'Intro <span id="count" class="topic-count" aria-hidden="true">1</span></a></nav>';
+  const labelled = id => nav.replace("<a ", `<a aria-labelledby="${id}" `);
+  assert.throws(() => parseBlogPage(labelled("count")), /topic label override/);
+  assert.throws(() => parseBlogPage(labelled("other") +
+    '<noscript><span hidden id="other">Other</span></noscript>'), /topic label override/);
+  assert.throws(() => parseBlogPage(nav.replace("<nav ", '<nav aria-hidden="true" ')), /Hidden topic link/);
+  assert.equal(parseBlogPage(nav + '<a aria-labelledby="count" href="/">Home</a>').topicLinks.length, 1);
+});
+
 test("topic links generate static filtered pages and preserve every matching article", () => {
   const paths = files.filter(p => /^blog\/[^/]+\/index\.html$/.test(p));
   const tags = new Map(paths.map(path => [
@@ -426,11 +458,15 @@ test("topic links generate static filtered pages and preserve every matching art
   }));
   for (const [route, page] of listings) {
     assert.equal(page.canonical, 'https://patrykopilka.me' + route);
+    const expected = new Set([...filters, ...(route === '/blog/' ? tags.keys() : byTopic.get(route))]);
+    for (const links of page.linksByMode) verifyBlogLinks(links, expected, route);
     assert.deepEqual(page.topicLinks.map(link => link.href).sort(), [...filters].sort(), route);
     for (const link of page.topicLinks) {
       assert.equal(link.current, link.href === route ? 'page' : undefined, route);
-      if (link.href === '/blog/') assert.equal(link.text, 'All topics');
-      else assert.ok(matchesTopicLabel(link, listings.get(link.href).heading, byTopic.get(link.href).length),
+      if (link.href === '/blog/') {
+        assert.equal(link.text, 'All topics');
+        assert.equal(link.ariaLabel ?? link.text, link.text);
+      } else assert.ok(matchesTopicLabel(link, listings.get(link.href).heading, byTopic.get(link.href).length),
         `${route} has an incorrect label or count for ${link.href}`);
     }
     if (route !== '/blog/') {
@@ -452,7 +488,7 @@ function assertIoRoutes(node) {
 
 test("only the S390 I/O figure requires its own DMA summary and source links", () => {
   const check = html => {
-    for (const node of elements(parse(html))) assertIoRoutes(node);
+    for (const node of renderedElements(html)) assertIoRoutes(node);
   };
   const figure = '<figure class="s390-figure" id="s390-io-routes">';
   const details = `<details class="dma-check"><summary>DMA</summary>
@@ -462,6 +498,7 @@ test("only the S390 I/O figure requires its own DMA summary and source links", (
   check('<figure id="s390-io-routes"></figure>');
   check(`<!--${figure}</figure>--><template>${figure}</figure></template>`);
   check(`${figure}${details}</figure>`);
+  assert.throws(() => check(`<main><noscript>${figure}</figure></noscript></main>`), /Missing DMA summary/);
   assert.throws(() => check(`${figure}</figure>${details}`), /Missing DMA summary/);
   assert.throws(() => check(`${figure}${details.replace("dma-api-howto", "other")}</figure>${details}`), /Missing DMA guide/);
   assert.throws(() => check(`${figure}${details.replace("pci.c", "other.c")}</figure>${details}`), /Missing PCI source/);
@@ -470,7 +507,7 @@ test("only the S390 I/O figure requires its own DMA summary and source links", (
 test("Journal demos include decoded bytes and source links without scripting", () => {
   const articles = files.filter(p => /^blog\/[^/]+\/index\.html$/.test(p)).map(read);
   for (const html of articles) {
-    for (const node of elements(parse(html))) {
+    for (const node of renderedElements(html)) {
       assertIoRoutes(node);
       if (node.tagName !== "section" || !node.attrs.some(attr => attr.name === "data-byte-lab")) continue;
       const lab = serializeOuter(node);

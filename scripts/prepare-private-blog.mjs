@@ -1,7 +1,7 @@
 import { mkdir, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { dirname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { matchesTopicLabel, parseBlogPage, site, sitemapLocations } from './blog-markup.mjs';
+import { matchesTopicLabel, parseBlogPage, site, sitemapLocations, verifyBlogLinks } from './blog-markup.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const destination = resolve(root, 'apps/web/src/content/blog/private');
@@ -108,27 +108,10 @@ export async function preparePrivateBlog(env = process.env) {
   console.log(`Prepared ${articles.length} explicitly published article(s). Drafts were not fetched.`);
 }
 
-// A listing must cover its expected routes and cannot include stale ones.
-// Sitemap entries must also be absolute and unique.
-function verifyBlogLinks(links, routes, page) {
-  const sitemap = page === undefined;
-  const missing = new Set(routes);
-  for (const href of links) {
-    if (!sitemap && href.startsWith('#')) continue;
-    const { pathname, origin } = new URL(href, sitemap ? undefined : site + page);
-    if (sitemap && origin !== site) throw new Error('Unexpected sitemap origin.');
-    if (pathname !== '/blog' && !pathname.startsWith('/blog/')) continue;
-    const relativeLink = !sitemap && href === pathname;
-    if (!routes.has(pathname) || (!relativeLink && href !== site + pathname))
-      throw new Error('Unexpected blog link.');
-    if (!missing.delete(pathname) && sitemap) throw new Error('Duplicate blog sitemap entry.');
-  }
-  if (missing.size) throw new Error('Missing blog link.');
-}
-
 function verifyListing(page, route, articles, topics) {
   // Keep checking all links for stale routes, including links outside the list.
-  verifyBlogLinks(page.links, new Set(['/blog/', ...topics.keys(), ...articles]), route);
+  const expected = new Set(['/blog/', ...topics.keys(), ...articles]);
+  for (const links of page.linksByMode) verifyBlogLinks(links, expected, route);
   if (page.featuredLinks.length !== (route === '/blog/' ? 1 : 0))
     throw new Error('Unexpected featured article count.');
   const missing = new Set(articles);
@@ -138,11 +121,16 @@ function verifyListing(page, route, articles, topics) {
   }
   if (missing.size) throw new Error('Missing article result.');
 
-  const filters = new Set(topics.keys());
+  const filters = new Set(['/blog/', ...topics.keys()]);
   for (const link of page.topicLinks) {
-    if (link.href === '/blog/') continue;
+    if (!filters.delete(link.href)) throw new Error('Unexpected topic filter.');
+    if (link.href === '/blog/') {
+      if (link.text !== 'All topics' || (link.ariaLabel ?? link.text) !== link.text)
+        throw new Error('Invalid All topics filter.');
+      continue;
+    }
     const destination = topics.get(link.href);
-    if (!filters.delete(link.href) || !matchesTopicLabel(link, destination.heading, destination.resultLinks.length))
+    if (!matchesTopicLabel(link, destination.heading, destination.resultLinks.length))
       throw new Error('Invalid topic filter.');
   }
   if (filters.size) throw new Error('Missing topic filter.');
@@ -167,7 +155,7 @@ export async function verifyPrivateBlog(env = process.env) {
   async function checkPage(route, type) {
     const file = resolve(dist, route.slice(1), 'index.html');
     if (!files.delete(file)) throw new Error('Missing or duplicate blog page.');
-    const page = parseBlogPage(await readFile(file, 'utf8'));
+    const page = parseBlogPage(await readFile(file, 'utf8'), route);
     if (page.canonical !== site + route || page.ogType !== type)
       throw new Error('Invalid blog page metadata.');
     routes.add(route);
@@ -175,13 +163,13 @@ export async function verifyPrivateBlog(env = process.env) {
   }
 
   const journal = await checkPage('/blog/', 'website');
-  const articleRoutes = [];
+  const articleLinks = new Map();
   const topics = new Map();
   for (const slug of ['hello-world', ...slugs]) {
     if (typeof slug !== 'string' || !validSlug.test(slug)) throw new Error('Invalid article slug.');
     const article = `/blog/${slug}/`;
-    const { topicLinks } = await checkPage(article, 'article');
-    articleRoutes.push(article);
+    const { topicLinks, linksByMode } = await checkPage(article, 'article');
+    articleLinks.set(article, linksByMode);
     for (const { href: topic } of topicLinks) {
       if (!/^\/blog\/topics\/[a-z0-9-]+\/$/.test(topic)) throw new Error('Invalid topic link.');
       if (!topics.has(topic)) topics.set(topic, []);
@@ -192,7 +180,16 @@ export async function verifyPrivateBlog(env = process.env) {
   // comparing the visible and accessible labels on the Journal and its siblings.
   const destinations = new Map();
   for (const topic of topics.keys()) destinations.set(topic, await checkPage(topic, 'website'));
-  verifyListing(journal, '/blog/', articleRoutes, destinations);
+  // Prose may link to other topics, external sites or individual sections.
+  // Only local blog destinations must belong to this build.
+  for (const [article, modes] of articleLinks) {
+    for (const href of new Set(modes.flat())) {
+      const { origin, pathname } = new URL(href, site + article);
+      if (origin === site && pathname.startsWith('/blog/') && !routes.has(pathname))
+        throw new Error('Missing article link destination.');
+    }
+  }
+  verifyListing(journal, '/blog/', [...articleLinks.keys()], destinations);
   for (const [topic, articles] of topics)
     verifyListing(destinations.get(topic), topic, articles, destinations);
   if (files.size) throw new Error('Unexpected blog output.');

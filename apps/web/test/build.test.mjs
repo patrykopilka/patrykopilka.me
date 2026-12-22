@@ -4,7 +4,7 @@ import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parse, serializeOuter } from "parse5";
-import { parseBlogPage } from "../../../scripts/blog-markup.mjs";
+import { matchesTopicLabel, parseBlogPage } from "../../../scripts/blog-markup.mjs";
 
 const dist = fileURLToPath(new URL("../dist/", import.meta.url));
 const files = readdirSync(dist, { recursive: true }).filter((p) =>
@@ -27,6 +27,39 @@ function* references(html) {
   }
 }
 
+const attr = (node, name) => node.attrs.find(item => item.name === name)?.value;
+const hasClass = (node, name) => attr(node, "class")?.split(/[\t\n\f\r ]+/).includes(name);
+
+function assertHeadingsAndIds(html, path) {
+  const ids = new Set();
+  let previous = 0;
+  let titles = 0;
+  for (const node of elements(parse(html))) {
+    const id = attr(node, "id");
+    if (id) {
+      assert.ok(!ids.has(id), `${path}: duplicate ID ${id}`);
+      ids.add(id);
+    }
+    if (!/^h[1-6]$/.test(node.tagName)) continue;
+    const level = Number(node.tagName[1]);
+    if (level === 1) titles++;
+    assert.ok(level <= previous + 1, `${path}: heading jumps from h${previous} to h${level}`);
+    previous = level;
+  }
+  assert.equal(titles, 1, `${path}: expected one h1`);
+}
+
+test("only parsed headings and IDs count toward the page structure", () => {
+  const page = '<h1>Title</h1><h2 id="intro">Intro</h2>';
+  const example = '<h5>Example</h5><h1 id="intro">Title</h1>';
+  assertHeadingsAndIds(`${page}<!--${example}--><script>const markup = '${example}';</script>
+    <template>${example}</template><noscript>${example}</noscript><textarea>${example}</textarea>
+    <p title='${example}'>Example</p><h3>Detail</h3>`, "example");
+  assert.throws(() => assertHeadingsAndIds(page + "<H5>Detail</H5>", "example"), /heading jumps/);
+  assert.throws(() => assertHeadingsAndIds(page + "<h1>Extra</h1>", "example"), /expected one h1/);
+  assert.throws(() => assertHeadingsAndIds(page + "<p id='intro'>Copy</p>", "example"), /duplicate ID/);
+});
+
 test("production output has expected published pages and no review interface", () => {
   const articlePages = process.env.BLOG_EXPECT_ARTICLES ? process.env.BLOG_EXPECT_ARTICLES.split(",").map(slug => `blog/${slug}/index.html`) : [];
   assert.deepEqual(files.filter(path => !path.startsWith("blog/topics/")).sort(), [
@@ -41,20 +74,13 @@ test("production output has expected published pages and no review interface", (
   ].sort());
   for (const path of files) {
     const html = read(path);
-    assert.equal((html.match(/<h1(?:\s|>)/g) || []).length, 1, path);
-    let previous = 0;
-    for (const [, level] of html.matchAll(/<h([1-6])\b/g)) {
-      assert.ok(Number(level) <= previous + 1, `${path}: heading jumps from h${previous} to h${level}`);
-      previous = Number(level);
-    }
+    assertHeadingsAndIds(html, path);
     if (path === "404.html") continue;
     assert.doesNotMatch(
       html,
       /Private review|Choose a direction|\/explore\/|name="robots" content="noindex/,
     );
     assert.match(html, /rel="canonical" href="https:\/\/patrykopilka\.me\//);
-    const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]);
-    assert.equal(new Set(ids).size, ids.length, `${path}: duplicate IDs`);
   }
 });
 
@@ -264,18 +290,40 @@ test("public output never includes raw article manuscripts or design controls", 
   }
 });
 
+function headingText(node) {
+  if (node.nodeName === "#text") return node.value;
+  if (!node.tagName || ["script", "style", "noscript", "template"].includes(node.tagName)) return "";
+  return node.childNodes.map(headingText).join("");
+}
+
+function assertNumberedHeadings(html, path) {
+  const nodes = [...elements(parse(html))];
+  const article = nodes.find(node => node.tagName === "article" && hasClass(node, "article-body"));
+  if (!article) return;
+  const links = new Set(nodes.filter(node => node.tagName === "a").map(node => attr(node, "href")));
+  for (const node of elements(article)) {
+    if (node.tagName !== "h2") continue;
+    const text = headingText(node).trim();
+    if (!/^\d+(?:[:.)]|\s)/.test(text)) continue;
+    assert.match(text, /^\d+\.\s+\S/, `${path}: section number needs a period separator`);
+    const id = attr(node, "id");
+    assert.ok(id, `${path}: section anchor is missing`);
+    assert.ok(links.has(`#${id}`), `${path}: section link is missing`);
+  }
+}
+
 test("numbered article headings use periods without changing their anchors", () => {
   for (const path of files.filter(path => path.startsWith("blog/"))) {
-    const html = read(path);
-    for (const [, attributes, content] of html.matchAll(/<h2\b([^>]*)>([\s\S]*?)<\/h2>/g)) {
-      const text = content.replace(/<[^>]*>/g, "").trim();
-      if (!/^\d+(?:[:.)]|\s)/.test(text)) continue;
-      assert.match(text, /^\d+\.\s+\S/, `${path}: section number needs a period separator`);
-      const id = /\bid="([^"]+)"/.exec(attributes)?.[1];
-      assert.ok(id, `${path}: section anchor is missing`);
-      assert.match(html, new RegExp(`href="#${id}"`), `${path}: section link is missing`);
-    }
+    assertNumberedHeadings(read(path), path);
   }
+});
+
+test("only article sections need numbering and live anchor links", () => {
+  const heading = '<article class="article-body"><h2 id="one"><span>1.</span> Intro</h2><!--<h2>2) Example</h2>--></article>';
+  const link = '<a href="#one">Intro</a>';
+  assertNumberedHeadings(`<h2>2026 in review</h2>${heading}${link}`, "example");
+  assert.throws(() => assertNumberedHeadings(heading.replace("1.", "1)") + link, "example"), /period separator/);
+  assert.throws(() => assertNumberedHeadings(`${heading}<!--${link}-->`, "example"), /section link is missing/);
 });
 
 test("rendered portfolio and journal navigation use direct directory URLs", () => {
@@ -337,25 +385,19 @@ test("article links to other topics do not change the article's tags", () => {
   assert.deepEqual([...topicRoutes(body)], []);
 });
 
-function assertTopicCount({ href, text, count, ariaLabel }, expected) {
-  // Attribute and text entities can be serialized differently. Compare the
-  // decoded words, including the separator before the visible badge.
-  assert.equal(count, String(expected), href);
-  const label = text.slice(0, -count.length).trim();
-  assert.ok(label, href);
-  assert.equal(text, `${label} ${expected}`, href);
-  assert.equal(ariaLabel, `${label}, ${expected} ${expected === 1 ? "article" : "articles"}`, href);
-}
-
-test("topic counts compare decoded labels and still catch incorrect names or counts", () => {
+test("topic filters match decoded destination headings and article counts", () => {
+  const destination = '<main><section class="journal-intro"><h1>Input &amp; "Output"</h1></section></main>';
   const html = `<nav class="journal-topics">
     <a href="/blog/topics/input-output/" aria-label="Input &#38; &quot;Output&quot;, 2 articles">Input &amp; &#34;Output&#34; <span class="topic-count" aria-hidden="true">2</span></a>
   </nav>`;
-  const check = markup => assertTopicCount(parseBlogPage(markup).topicLinks[0], 2);
-  check(html);
-  assert.throws(() => check(html.replace("&#38;", "and")), assert.AssertionError);
-  assert.throws(() => check(html.replace(">2<", ">3<")), assert.AssertionError);
-  assert.throws(() => check(html.replace(" <span", "<span")), assert.AssertionError);
+  const matches = (markup, target = destination) =>
+    matchesTopicLabel(parseBlogPage(markup).topicLinks[0], parseBlogPage(target).heading, 2);
+  assert.ok(matches(html));
+  assert.ok(!matches(html.replaceAll("Input", "Other")));
+  assert.ok(!matches(html, destination.replace("Input", "Other")));
+  assert.ok(!matches(html.replace("&#38;", "and")));
+  assert.ok(!matches(html.replace(">2<", ">3<")));
+  assert.ok(!matches(html.replace(" <span", "<span")));
 });
 
 test("topic links generate static filtered pages and preserve every matching article", () => {
@@ -377,16 +419,19 @@ test("topic links generate static filtered pages and preserve every matching art
     [...byTopic.keys()].map(route => route.slice(1) + 'index.html').sort()
   );
   const filters = ['/blog/', ...byTopic.keys()];
-  for (const route of filters) {
+  const listings = new Map(filters.map(route => {
     const html = read(route.slice(1) + 'index.html');
-    const page = parseBlogPage(html);
-    assert.equal(page.canonical, 'https://patrykopilka.me' + route);
     assert.match(html, /aria-label="Filter by topic"/);
+    return [route, parseBlogPage(html)];
+  }));
+  for (const [route, page] of listings) {
+    assert.equal(page.canonical, 'https://patrykopilka.me' + route);
     assert.deepEqual(page.topicLinks.map(link => link.href).sort(), [...filters].sort(), route);
     for (const link of page.topicLinks) {
       assert.equal(link.current, link.href === route ? 'page' : undefined, route);
       if (link.href === '/blog/') assert.equal(link.text, 'All topics');
-      else assertTopicCount(link, byTopic.get(link.href).length);
+      else assert.ok(matchesTopicLabel(link, listings.get(link.href).heading, byTopic.get(link.href).length),
+        `${route} has an incorrect label or count for ${link.href}`);
     }
     if (route !== '/blog/') {
       assert.deepEqual(page.featuredLinks, [], route);
@@ -395,10 +440,38 @@ test("topic links generate static filtered pages and preserve every matching art
   }
 });
 
+function assertIoRoutes(node) {
+  if (node.tagName !== "figure" || !hasClass(node, "s390-figure") || attr(node, "id") !== "s390-io-routes") return;
+  const details = [...elements(node)].find(child => child.tagName === "details" && hasClass(child, "dma-check"));
+  assert.equal(details?.childNodes.find(child => child.tagName)?.tagName, "summary", "Missing DMA summary");
+  const sources = [...elements(details)].filter(child => child.tagName === "a")
+    .map(link => attr(link, "href")?.split("#")[0]);
+  assert.ok(sources.includes("https://docs.kernel.org/6.12/core-api/dma-api-howto.html"), "Missing DMA guide");
+  assert.ok(sources.includes("https://github.com/torvalds/linux/blob/v6.12/arch/s390/pci/pci.c"), "Missing PCI source");
+}
+
+test("only the S390 I/O figure requires its own DMA summary and source links", () => {
+  const check = html => {
+    for (const node of elements(parse(html))) assertIoRoutes(node);
+  };
+  const figure = '<figure class="s390-figure" id="s390-io-routes">';
+  const details = `<details class="dma-check"><summary>DMA</summary>
+    <a href="https://docs.kernel.org/6.12/core-api/dma-api-howto.html#using-streaming-dma-mappings">Guide</a>
+    <a href="https://github.com/torvalds/linux/blob/v6.12/arch/s390/pci/pci.c#L286-L296">Source</a></details>`;
+  check('<h2 id="s390-io-routes">S390 I/O routes</h2>');
+  check('<figure id="s390-io-routes"></figure>');
+  check(`<!--${figure}</figure>--><template>${figure}</figure></template>`);
+  check(`${figure}${details}</figure>`);
+  assert.throws(() => check(`${figure}</figure>${details}`), /Missing DMA summary/);
+  assert.throws(() => check(`${figure}${details.replace("dma-api-howto", "other")}</figure>${details}`), /Missing DMA guide/);
+  assert.throws(() => check(`${figure}${details.replace("pci.c", "other.c")}</figure>${details}`), /Missing PCI source/);
+});
+
 test("Journal demos include decoded bytes and source links without scripting", () => {
   const articles = files.filter(p => /^blog\/[^/]+\/index\.html$/.test(p)).map(read);
   for (const html of articles) {
     for (const node of elements(parse(html))) {
+      assertIoRoutes(node);
       if (node.tagName !== "section" || !node.attrs.some(attr => attr.name === "data-byte-lab")) continue;
       const lab = serializeOuter(node);
       assert.match(lab, /id="byte-lab"/);
@@ -408,11 +481,6 @@ test("Journal demos include decoded bytes and source links without scripting", (
       assert.match(lab, /id="little-bytes"[^>]*><b>78<\/b><b>56<\/b><b>34<\/b><b>12<\/b>/);
       assert.match(lab, /id="decimal-value"[^>]*>305,419,896/);
       assert.match(lab, /id="lab-result"[^>]*>[^<]*0x78563412 \(2,018,915,346\)/);
-    }
-    if (html.includes('id="s390-io-routes"')) {
-      assert.match(html, /<details class="dma-check"[^>]*>\s*<summary/);
-      assert.ok(html.includes('https://docs.kernel.org/6.12/core-api/dma-api-howto.html'));
-      assert.ok(html.includes('https://github.com/torvalds/linux/blob/v6.12/arch/s390/pci/pci.c'));
     }
   }
 });

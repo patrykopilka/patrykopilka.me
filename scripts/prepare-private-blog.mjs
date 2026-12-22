@@ -1,7 +1,7 @@
 import { mkdir, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { dirname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parseBlogPage, site, sitemapLocations } from './blog-markup.mjs';
+import { matchesTopicLabel, parseBlogPage, site, sitemapLocations } from './blog-markup.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const destination = resolve(root, 'apps/web/src/content/blog/private');
@@ -137,6 +137,15 @@ function verifyListing(page, route, articles, topics) {
       throw new Error('Unexpected or duplicate article result.');
   }
   if (missing.size) throw new Error('Missing article result.');
+
+  const filters = new Set(topics.keys());
+  for (const link of page.topicLinks) {
+    if (link.href === '/blog/') continue;
+    const destination = topics.get(link.href);
+    if (!filters.delete(link.href) || !matchesTopicLabel(link, destination.heading, destination.resultLinks.length))
+      throw new Error('Invalid topic filter.');
+  }
+  if (filters.size) throw new Error('Missing topic filter.');
 }
 
 // Use the prebuild selection, never a second fetch of a potentially newer main.
@@ -179,10 +188,13 @@ export async function verifyPrivateBlog(env = process.env) {
       topics.get(topic).push(article);
     }
   }
-  verifyListing(journal, '/blog/', articleRoutes, topics);
-  for (const [topic, articles] of topics) {
-    verifyListing(await checkPage(topic, 'website'), topic, articles, topics);
-  }
+  // Each filter bar links to every topic. Read their headings once before
+  // comparing the visible and accessible labels on the Journal and its siblings.
+  const destinations = new Map();
+  for (const topic of topics.keys()) destinations.set(topic, await checkPage(topic, 'website'));
+  verifyListing(journal, '/blog/', articleRoutes, destinations);
+  for (const [topic, articles] of topics)
+    verifyListing(destinations.get(topic), topic, articles, destinations);
   if (files.size) throw new Error('Unexpected blog output.');
 
   const sitemap = await readFile(resolve(dist, 'sitemap.xml'), 'utf8');

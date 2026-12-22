@@ -206,6 +206,7 @@ test('production rejects an empty selection, missing file or truncated body befo
 const site = 'https://patrykopilka.me';
 const sitemapEntry = url => `<url><loc>${url}</loc></url>`;
 const linkTo = route => `<a href="${route}">Link</a>`;
+const filter = (route, label, count) => `<a href="${route}" aria-label="${label}, ${count} ${count === 1 ? 'article' : 'articles'}">${label} <span class="topic-count" aria-hidden="true">${count}</span></a>`;
 const featured = '<a class="featured-article featured-text-only" href="/blog/hello-world/"><div class="featured-copy"><h2>Latest</h2></div></a>';
 const row = (route, href = route) => `<article data-article-slug="${route.split('/')[2]}"><h2>${linkTo(href)}</h2></article>`;
 const results = routes => routes.length ? `<section class="older-posts">${routes.map(route => row(route)).join('')}</section>` : '';
@@ -221,7 +222,7 @@ function syntheticBuild(t, env = production) {
   }
   const intro = '/blog/topics/intro/';
   const routes = ['/blog/', intro, ...articles];
-  const filters = `<nav class="journal-topics journal-topics-bar">${linkTo('/blog/')}${linkTo(intro)}</nav>`;
+  const filters = `<nav class="journal-topics journal-topics-bar">${linkTo('/blog/')}${filter(intro, 'Intro', articles.length)}</nav>`;
   const index = join(dist, 'blog/index.html');
   const topic = join(dist, intro, 'index.html');
   const page = join(dist, 'blog/example/index.html');
@@ -234,7 +235,8 @@ function syntheticBuild(t, env = production) {
     const type = articles.includes(route) ? 'article' : 'website';
     const main = type === 'article'
       ? `<nav class="journal-topics">${linkTo(intro)}</nav><article></article>`
-      : filters + (route === '/blog/' ? featured + results(articles.slice(1)) : results(articles));
+      : `<section class="journal-intro"><h1>${route === '/blog/' ? 'Journal' : 'Intro'}</h1></section>` +
+        filters + (route === '/blog/' ? featured + results(articles.slice(1)) : results(articles));
     mkdirSync(join(dist, route), { recursive: true });
     writeFileSync(join(dist, route, 'index.html'),
       `<head><link rel="canonical" href="${site}${route}"><meta property="og:type" content="${type}"></head>` +
@@ -324,6 +326,39 @@ test('verification requires live links, unambiguous head metadata and real sitem
   ]);
 });
 
+test('filter names and counts must agree with their destination pages', async (t) => {
+  const { expectRejections, index, topic } = syntheticBuild(t);
+  const route = '/blog/topics/intro/';
+  const current = filter(route, 'Intro', 2);
+  await expectRejections([
+    ['both names wrong on Journal', index, current, filter(route, 'Other', 2)],
+    ['both names wrong on topic', topic, current, filter(route, 'Other', 2)],
+    ['unrelated heading', topic, '<h1>Intro</h1>', '<h1>Other</h1>'],
+    ['commented heading', topic, '<h1>Intro</h1>', '<!--$&-->'],
+    ['wrong accessible name', index, 'Intro, 2 articles', 'Other, 2 articles'],
+    ['incorrect count and label', topic, current, filter(route, 'Intro', 1)],
+  ]);
+});
+
+test('blog verification checks pages with scripting enabled and disabled', async (t) => {
+  const { expectRejections, index, topic, page } = syntheticBuild(t);
+  const base = '<noscript><base href="https://foreign.invalid/"></noscript>';
+  const encodedBase = '<NoScript><BaSe HrEf="&#47;&#47;foreign.invalid/"></NoScript>';
+  const example = '/blog/example/';
+  await expectRejections([
+    ['noscript base in Journal head', index, '</head>', base + '$&'],
+    ['encoded noscript base in topic body', topic, '</main>', encodedBase + '$&'],
+    ['encoded noscript base in article head', page, '</head>', encodedBase + '$&'],
+    ['noscript base in article body', page, '</article>', base + '$&'],
+    ['fallback changes topic heading', topic, '<h1>', '<h1><noscript>Other </noscript>'],
+    ['fallback changes filter label', index, '>Intro <span', '><noscript>Other </noscript>Intro <span'],
+    ['featured title only in noscript', index, 'Latest', '<noscript>$&</noscript>'],
+    ['result title only in noscript', topic, linkTo(example), `<a href="${example}"><noscript>Link</noscript></a>`],
+    ['second Journal title link in noscript', index, linkTo(example), '$&<noscript>$&</noscript>'],
+    ['second topic title link in noscript', topic, linkTo(example), '$&<noscript><span>$&</span></noscript>'],
+  ]);
+});
+
 test('only the Journal feature and individual result headings can list articles', async (t) => {
   const { expectRejections, index, topic } = syntheticBuild(t);
   const example = '/blog/example/';
@@ -344,6 +379,9 @@ test('only the Journal feature and individual result headings can list articles'
     ['topic row replaced by feature', topic, both, featured + older],
     ['topic link moved to footer', topic, both + '</main><footer>', results([first]) + '</main><footer>' + linkTo(example)],
     ['topic links swapped between rows', topic, row(first) + row(example), row(first, example) + row(example, first)],
+    ['title link wrapped instead of directly in the heading', topic, linkTo(example), '<span>$&</span>'],
+    ['second Journal link to the same article', index, linkTo(example), `$&<span><a href="${example}"></a></span>`],
+    ['second topic link to another listed article', topic, linkTo(example), `<span><em>${linkTo(first)}</em></span>$&`],
     ['unlinked title beside an empty anchor', topic, linkTo(example), `Link<a href="${example}"></a>`],
     ['only the decorative arrow is linked', topic, linkTo(example), `<a href="${example}"><span aria-hidden="true">↗</span></a>`],
     ['inert result link', topic, linkTo(example), `<a inert href="${example}">Link</a>`],
@@ -354,13 +392,17 @@ test('only the Journal feature and individual result headings can list articles'
 });
 
 test('valid markup tolerates attribute order, HTML casing and inert decoys', (t) => {
-  const { verify, page, index, sitemap } = syntheticBuild(t);
+  const { verify, page, index, topic, sitemap } = syntheticBuild(t);
   const stale = '<a href="/blog/stale/">Stale</a>';
   const foreignBase = '<base href="https://foreign.invalid/">';
   writeFileSync(index, readFileSync(index, 'utf8')
     .replace('<head>', `<head><base href="${site}/blog/">`)
     .replace('<a href="/blog/example/">', `<A title="1 > 0" HREF='${site}/blog/example/'>`)
     + `<!--${stale}--><script>const link = '${stale}';</script><template>${stale}</template>`);
+  writeFileSync(topic, readFileSync(topic, 'utf8')
+    .replace(linkTo('/blog/example/'), `
+      <a href="/blog/example/"><span><em>Link</em></span><span aria-hidden="true">↗</span></a>
+      <span inert>$&</span><span hidden>$&</span><template>${stale}</template>`));
   writeFileSync(page, `
     <head>
       <!--${foreignBase}--><script>const base = '${foreignBase}';</script><template>${foreignBase}</template>
@@ -369,7 +411,12 @@ test('valid markup tolerates attribute order, HTML casing and inert decoys', (t)
       <LINK HREF='${site}/blog/example/' REL='alternate CANONICAL'>
       <META CONTENT='article' PROPERTY='og:type'>
     </head>
-    <main id="main"><nav aria-label="Article topics" class="journal-topics"><a href="/blog/topics/intro/">Intro</a></nav></main>`);
+    <main id="main"><nav aria-label="Article topics" class="journal-topics"><a href="/blog/topics/intro/">Intro</a></nav>
+      <noscript>
+        <!--${foreignBase}--><template>${foreignBase}</template>
+        <code>&lt;base href="https://foreign.invalid/"&gt;</code>
+      </noscript>
+    </main>`);
   writeFileSync(sitemap, readFileSync(sitemap, 'utf8')
     .replace('</urlset>', `<!--${sitemapEntry(site + '/blog/stale/')}--></urlset>`));
   verify(0);
@@ -410,11 +457,14 @@ test('an article body link cannot authorize a new topic route', (t) => {
   const { verify, dist, index, topic, page, sitemap } = syntheticBuild(t);
   const route = '/blog/topics/other/';
   const extra = `<a href="${route}">Other</a>`;
-  for (const file of [page, index, topic])
-    writeFileSync(file, readFileSync(file, 'utf8').replace('</nav>', extra + '</nav>'));
+  for (const file of [page, index, topic]) {
+    const link = file === page ? extra : filter(route, 'Other', 1);
+    writeFileSync(file, readFileSync(file, 'utf8').replace('</nav>', link + '</nav>'));
+  }
   mkdirSync(join(dist, route), { recursive: true });
   writeFileSync(join(dist, route, 'index.html'), readFileSync(topic, 'utf8')
-    .replace(site + '/blog/topics/intro/', site + route).replace(row('/blog/hello-world/'), ''));
+    .replace(site + '/blog/topics/intro/', site + route).replace('<h1>Intro</h1>', '<h1>Other</h1>')
+    .replace(row('/blog/hello-world/'), ''));
   writeFileSync(sitemap, readFileSync(sitemap, 'utf8').replace('</urlset>', sitemapEntry(site + route) + '</urlset>'));
   verify(0);
   writeFileSync(page, readFileSync(page, 'utf8').replace(extra, '').replace('</article>', extra + '</article>'));

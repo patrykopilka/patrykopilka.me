@@ -328,6 +328,39 @@ test('verification requires live links, unambiguous head metadata and real sitem
   ]);
 });
 
+test('article prose may use relative links while generated routes stay canonical', async (t) => {
+  const { verify, expectRejections, page, index, sitemap } = syntheticBuild(t);
+  const article = readFileSync(page, 'utf8');
+  for (const href of ['../hello-world', '../hello-world/index.html', '../%68ello-world/', '../hello-world?view=full#main', '/blog#main']) {
+    await t.test(href, () => {
+      writeFileSync(page, article.replace('</article>', linkTo(href) + '</article>'));
+      verify(0);
+    });
+  }
+  writeFileSync(page, article);
+  await expectRejections([
+    ['missing sibling', page, '</article>', linkTo('../unpublished') + '$&'],
+    ['missing fallback sibling', page, '</article>', `<noscript>${linkTo('../stale/index.html#main')}</noscript>$&`],
+    ['noncanonical Journal result', index, linkTo('/blog/example/'), linkTo('/blog/example/index.html')],
+    ['noncanonical sitemap entry', sitemap, sitemapEntry(site + '/blog/example/'), sitemapEntry(site + '/blog/example')],
+  ]);
+  writeFileSync(page, article.replace('</article>',
+    `<noscript>${linkTo('../hello-world/index.html#main')}</noscript>${linkTo('https://other.example/blog/reference/')}</article>`));
+  verify(0);
+});
+
+test('a same-origin base must keep fragment links on their own page in each scripting mode', async (t) => {
+  const { verify, expectRejections, index, topic, page } = syntheticBuild(t);
+  for (const [name, file] of [['Journal', index], ['topic', topic], ['article', page]]) {
+    await expectRejections([
+      [`${name} base redirects skip link to a published page`, file, '</head>', '<base href="/blog/hello-world/">$&'],
+      [`${name} fallback base redirects skip link to a missing page`, file, '</main>', '<noscript><base href="/blog/stale/"></noscript>$&'],
+    ]);
+  }
+  writeFileSync(page, readFileSync(page, 'utf8').replace('</head>', '<noscript><base href="./"></noscript>$&'));
+  verify(0);
+});
+
 test('filter names and counts must agree with their destination pages', async (t) => {
   const { expectRejections, index, topic } = syntheticBuild(t);
   const route = '/blog/topics/intro/';
@@ -341,6 +374,8 @@ test('filter names and counts must agree with their destination pages', async (t
     ['aria-labelledby overrides the Journal filter', index, current, overrideLabel(current)],
     ['aria-labelledby overrides All topics', topic, allTopics, overrideLabel(allTopics)],
     ['missing All topics filter', topic, allTopics, ''],
+    ['hidden All topics label', index, allTopics, '<a href="/blog/"><span aria-hidden="true">All topics</span></a>'],
+    ['partly hidden All topics label', topic, allTopics, '<a href="/blog/">All <span aria-hidden="true">topics</span></a>'],
     ['wrong name for All topics', index, allTopics, '<a href="/blog/" aria-label="Other">All topics</a>'],
     ['filter hidden from assistive technology', topic, current, current.replace('<a ', '<a aria-hidden="true" ')],
     ['filter bar hidden from assistive technology', index, '<nav ', '<nav aria-hidden="true" '],
@@ -415,6 +450,7 @@ test('valid markup tolerates attribute order, HTML casing and inert decoys', (t)
   const stale = '<a href="/blog/stale/">Stale</a>';
   const foreignBase = '<base href="https://foreign.invalid/">';
   writeFileSync(index, readFileSync(index, 'utf8')
+    .replace(allTopics, '<a href="/blog/" aria-label="All topics"><span aria-hidden="true">All topics</span></a>')
     .replace('<head>', `<head><base href="${site}/blog/">`)
     .replace('</main>', `<noscript>${linkTo('/')}${linkTo('/blog/example/')}<template>${stale}</template></noscript>$&`)
     .replace('<a href="/blog/example/">', `<A title="1 > 0" HREF='${site}/blog/example/'>`)

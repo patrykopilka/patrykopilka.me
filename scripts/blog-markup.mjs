@@ -7,6 +7,7 @@ const attr = (node, name) => node.attrs.find(item => item.name === name)?.value;
 const tokens = value => (value ?? '').split(/[\t\n\f\r ]+/);
 const hasClass = (node, name) => tokens(attr(node, 'class')).includes(name);
 const inactive = node => attr(node, 'hidden') !== undefined || attr(node, 'inert') !== undefined;
+const ariaHidden = node => attr(node, 'aria-hidden')?.trim().toLowerCase() === 'true';
 const children = (node, tag, className) => node.childNodes.filter(child =>
   child.tagName === tag && !inactive(child) && (!className || hasClass(child, className)));
 const localRoute = href => href?.startsWith(site + '/') ? href.slice(site.length) : href;
@@ -54,7 +55,7 @@ function text(node, options = {}) {
   if (node.nodeName === '#text') return node.value;
   if (!node.tagName || inactive(node) || ['script', 'style', 'template'].includes(node.tagName)) return '';
   if (node.tagName === 'noscript' && !options.includeFallback) return '';
-  if (options.skipDecoration && attr(node, 'aria-hidden') === 'true') return '';
+  if (options.skipDecoration && ariaHidden(node)) return '';
   return node.childNodes.map(child => text(child, options)).join('');
 }
 
@@ -90,15 +91,17 @@ function featuredRoute(feature) {
 function topicLink(anchor, href, includeFallback) {
   // TopicNav names filters directly. An ID reference takes precedence over
   // aria-label, even when the referenced text is hidden or in a fallback.
-  if (attr(anchor, 'aria-labelledby') !== undefined) throw new Error('Unexpected topic label override.');
+  if (attr(anchor, 'aria-labelledby') !== undefined || attr(anchor, 'aria-labeledby') !== undefined)
+    throw new Error('Unexpected topic label override.');
   for (let node = anchor; node?.tagName; node = node.parentNode) {
-    if (attr(node, 'aria-hidden')?.toLowerCase() === 'true') throw new Error('Hidden topic link.');
+    if (ariaHidden(node)) throw new Error('Hidden topic link.');
   }
   const [count] = children(anchor, 'span', 'topic-count');
   return {
     href,
     current: attr(anchor, 'aria-current'),
-    ariaLabel: attr(anchor, 'aria-label'),
+    // "All topics" normally derives its name from its non-decorative text.
+    accessibleName: attr(anchor, 'aria-label') ?? text(anchor, { includeFallback, skipDecoration: true }),
     text: text(anchor, { includeFallback }),
     count: count && text(count, { includeFallback }),
   };
@@ -107,7 +110,7 @@ function topicLink(anchor, href, includeFallback) {
 export function matchesTopicLabel(link, heading, count) {
   return Boolean(heading) && link.count === String(count) &&
     link.text === `${heading} ${count}` &&
-    link.ariaLabel === `${heading}, ${count} ${count === 1 ? 'article' : 'articles'}`;
+    link.accessibleName === `${heading}, ${count} ${count === 1 ? 'article' : 'articles'}`;
 }
 
 // Pass a path for full pages to check document structure as well as navigation.
@@ -117,7 +120,7 @@ export function parseBlogPage(html, path) {
   let page;
   for (const { document, scriptingEnabled } of parseHtmlDocuments(html)) {
     if (path) verifyHeadingsAndIds(document, path);
-    const { links, ...content } = readPage(document, scriptingEnabled);
+    const { links, ...content } = readPage(document, scriptingEnabled, path);
     if (page && !isDeepStrictEqual(page, content)) throw new Error('Inconsistent fallback markup.');
     page = content;
     linksByMode.push(links);
@@ -125,13 +128,15 @@ export function parseBlogPage(html, path) {
   return { ...page, linksByMode };
 }
 
-function readPage(document, scriptingEnabled) {
+function readPage(document, scriptingEnabled, path) {
   const root = document.childNodes.find(node => node.tagName === 'html');
   const head = root.childNodes.find(node => node.tagName === 'head');
   const body = root.childNodes.find(node => node.tagName === 'body');
   if (!head || !body) throw new Error('Invalid blog page structure.');
   const canonicals = head.childNodes.filter(node =>
     node.tagName === 'link' && tokens(attr(node, 'rel')?.toLowerCase()).includes('canonical'));
+  const canonical = canonicals.length === 1 ? attr(canonicals[0], 'href') : undefined;
+  const pageURL = new URL(path ?? canonical ?? '/', site);
   const types = head.childNodes.filter(node =>
     node.tagName === 'meta' && tokens(attr(node, 'property')?.toLowerCase()).includes('og:type'));
 
@@ -139,16 +144,17 @@ function readPage(document, scriptingEnabled) {
   function visit(node, inArticle, inTopics, disabled) {
     if (!node.tagName) return;
     if (node.namespaceURI !== root.namespaceURI) {
+      if (node.tagName === 'a' && attr(node, 'href') !== undefined) links.push(attr(node, 'href'));
       for (const child of node.childNodes) visit(child, inArticle, inTopics, disabled);
       return;
     }
     if (node.tagName === 'template') return;
-    // A base element can redirect root-relative links even in the body or
-    // inside a hidden element. Templates and script text are not live elements.
+    // A different document on the same origin also redirects #main and the
+    // table of contents. Resolve relative bases against the actual page.
     if (node.tagName === 'base' && attr(node, 'href') !== undefined) {
-      const base = new URL(attr(node, 'href'), site);
-      if (base.origin !== site || base.protocol !== 'https:' || base.username || base.password)
-        throw new Error('Unexpected blog base URL.');
+      const base = new URL(attr(node, 'href'), pageURL);
+      base.hash = '';
+      if (base.origin !== site || base.href !== pageURL.href) throw new Error('Unexpected blog base URL.');
     }
     disabled ||= inactive(node);
     if (node.tagName === 'main' && !disabled && !inArticle) {
@@ -173,7 +179,7 @@ function readPage(document, scriptingEnabled) {
   }
   visit(root, false, false, false);
   return {
-    canonical: canonicals.length === 1 ? attr(canonicals[0], 'href') : undefined,
+    canonical,
     ogType: types.length === 1 ? attr(types[0], 'content') : undefined,
     heading: headings.length === 1 ? headings[0] : undefined,
     links,
@@ -181,6 +187,20 @@ function readPage(document, scriptingEnabled) {
     featuredLinks,
     resultLinks,
   };
+}
+
+// Article prose can link to a published directory or its index file. Resolve
+// relative URLs before decoding, and leave encoded separators such as %2F intact.
+export function verifyArticleLinks(linksByMode, article, routes) {
+  for (const href of new Set(linksByMode.flat())) {
+    const url = new URL(href, site + article);
+    if (url.origin !== site) continue;
+    const path = decodeURI(url.pathname);
+    if (path !== '/blog' && !path.startsWith('/blog/')) continue;
+    const directory = path.replace(/\/index\.html$/, '/');
+    const route = directory.endsWith('/') ? directory : directory + '/';
+    if (!routes.has(route)) throw new Error('Missing article link destination.');
+  }
 }
 
 // A listing must cover its expected routes and cannot include stale ones.

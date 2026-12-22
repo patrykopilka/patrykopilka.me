@@ -5,7 +5,7 @@ import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { serializeOuter } from "parse5";
 import {
-  elements, matchesTopicLabel, parseBlogPage, parseHtmlDocuments, verifyBlogLinks, verifyHeadingsAndIds,
+  elements, matchesTopicLabel, parseBlogPage, parseHtmlDocuments, verifyArticleLinks, verifyBlogLinks, verifyHeadingsAndIds,
 } from "../../../scripts/blog-markup.mjs";
 
 const dist = fileURLToPath(new URL("../dist/", import.meta.url));
@@ -118,6 +118,31 @@ function assertLocalReferences(html, path) {
 
 test("every local page link and asset resolves in the production output", () => {
   for (const path of files) assertLocalReferences(read(path), path);
+});
+
+test("article links resolve to published blog pages in both scripting modes", () => {
+  const routes = new Set(files.filter(path => path.startsWith("blog/")).map(path => "/" + path.replace(/index\.html$/, "")));
+  for (const route of routes) {
+    if (!/^\/blog\/[^/]+\/$/.test(route)) continue;
+    const html = read(route.slice(1) + "index.html");
+    verifyArticleLinks(parseBlogPage(html, route).linksByMode, route, routes);
+  }
+});
+
+test("article aliases and fragment links keep their intended destinations", () => {
+  const route = "/blog/notes/";
+  const routes = new Set([route, "/blog/hello-world/"]);
+  const check = contents => {
+    const page = parseBlogPage(`<main><h1 id="main">Notes</h1><a href="#main">Top</a>${contents}</main>`, route);
+    verifyArticleLinks(page.linksByMode, route, routes);
+  };
+  check('<base href="./"><a href="../hello-world">Sibling</a>');
+  check('<noscript><base href="/blog/notes/"><a href="../%68ello-world/index.html?q=1#main">Sibling</a></noscript>');
+  assert.throws(() => check('<noscript><base href="../hello-world/"></noscript>'), /Unexpected blog base/);
+  assert.throws(() => check('<base href="/blog/stale/">'), /Unexpected blog base/);
+  assert.throws(() => check('<a href="../hello-world%2F">Bad separator</a>'), /Missing article link/);
+  assert.throws(() => check('<noscript><svg><a href="https://patrykopilka.me/blog/stale/">Old</a></svg></noscript>'),
+    /Missing article link/);
 });
 
 test("rendered IBM entry is limited to the approved sentence and start date", () => {
@@ -346,15 +371,33 @@ test("section numbers and anchors must work together in each scripting mode", ()
   assert.throws(() => check("<h2><noscript>1) </noscript>Intro</h2>"), /period separator/);
 });
 
-test("rendered portfolio and journal navigation use direct directory URLs", () => {
-  for (const path of files) {
-    for (const node of renderedElements(read(path))) {
-      if (node.tagName !== "a") continue;
-      const href = attr(node, "href");
-      if (!/^\/(?:about|projects|resume|blog)(?:\/|[?#]|$)/.test(href)) continue;
-      assert.match(href.split(/[?#]/)[0], /\/$/, `${path}: noncanonical link ${href}`);
-    }
+function inArticleBody(node) {
+  for (let parent = node.parentNode; parent; parent = parent.parentNode) {
+    if (parent.tagName === "article" && hasClass(parent, "article-body")) return true;
   }
+  return false;
+}
+
+function assertNavigationUrls(html, path) {
+  for (const node of renderedElements(html)) {
+    if (node.tagName !== "a") continue;
+    const href = attr(node, "href");
+    if (!/^\/(?:about|projects|resume|blog)(?:\/|[?#]|$)/.test(href)) continue;
+    if (/^\/blog(?:\/|[?#]|$)/.test(href) && inArticleBody(node)) continue;
+    assert.match(href.split(/[?#]/)[0], /\/$/, `${path}: noncanonical link ${href}`);
+  }
+}
+
+test("blog aliases are allowed in article prose but not generated navigation", () => {
+  for (const href of ["/blog", "/blog#main", "/blog?view=all", "/blog/hello-world/index.html"]) {
+    const link = `<a href="${href}">Read more</a>`;
+    assertNavigationUrls(`<article class="article-body">${link}</article>`, "example");
+    assert.throws(() => assertNavigationUrls(`<nav>${link}</nav>`, "example"), /noncanonical link/);
+  }
+});
+
+test("rendered portfolio and journal navigation use direct directory URLs", () => {
+  for (const path of files) assertNavigationUrls(read(path), path);
   for (const section of ["about", "projects", "resume", "blog"]) {
     assert.match(read(`${section}/index.html`), new RegExp(`href="/${section}/" aria-current="page"`));
   }
@@ -426,10 +469,24 @@ test("topic filters cannot take their accessible names from other elements", () 
     'Intro <span id="count" class="topic-count" aria-hidden="true">1</span></a></nav>';
   const labelled = id => nav.replace("<a ", `<a aria-labelledby="${id}" `);
   assert.throws(() => parseBlogPage(labelled("count")), /topic label override/);
+  assert.throws(() => parseBlogPage(labelled("count").replace("aria-labelledby", "aria-labeledby")), /topic label override/);
   assert.throws(() => parseBlogPage(labelled("other") +
     '<noscript><span hidden id="other">Other</span></noscript>'), /topic label override/);
   assert.throws(() => parseBlogPage(nav.replace("<nav ", '<nav aria-hidden="true" ')), /Hidden topic link/);
   assert.equal(parseBlogPage(nav + '<a aria-labelledby="count" href="/">Home</a>').topicLinks.length, 1);
+});
+
+test("All topics needs a visible label and a matching accessible name", () => {
+  const label = (contents, attrs = "") => {
+    const html = `<nav class="journal-topics"><a href="/blog/" ${attrs}>${contents}</a></nav>`;
+    return parseBlogPage(html).topicLinks[0];
+  };
+  assert.equal(label("<span>All topics</span>").accessibleName, "All topics");
+  const hidden = '<span aria-hidden="true">All topics</span>';
+  assert.equal(label(hidden).text, "All topics");
+  assert.equal(label(hidden).accessibleName, "");
+  assert.equal(label('All <em aria-hidden=" TRUE ">topics</em>').accessibleName, "All ");
+  assert.equal(label(hidden, 'aria-label="All topics"').accessibleName, "All topics");
 });
 
 test("topic links generate static filtered pages and preserve every matching article", () => {
@@ -454,7 +511,7 @@ test("topic links generate static filtered pages and preserve every matching art
   const listings = new Map(filters.map(route => {
     const html = read(route.slice(1) + 'index.html');
     assert.match(html, /aria-label="Filter by topic"/);
-    return [route, parseBlogPage(html)];
+    return [route, parseBlogPage(html, route)];
   }));
   for (const [route, page] of listings) {
     assert.equal(page.canonical, 'https://patrykopilka.me' + route);
@@ -465,7 +522,7 @@ test("topic links generate static filtered pages and preserve every matching art
       assert.equal(link.current, link.href === route ? 'page' : undefined, route);
       if (link.href === '/blog/') {
         assert.equal(link.text, 'All topics');
-        assert.equal(link.ariaLabel ?? link.text, link.text);
+        assert.equal(link.accessibleName, link.text);
       } else assert.ok(matchesTopicLabel(link, listings.get(link.href).heading, byTopic.get(link.href).length),
         `${route} has an incorrect label or count for ${link.href}`);
     }

@@ -1,7 +1,7 @@
 import { mkdir, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { dirname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { matchesTopicLabel, parseBlogPage, site, sitemapLocations, verifyBlogLinks } from './blog-markup.mjs';
+import { matchesTopicLabel, parseBlogPage, site, sitemapLocations, verifyArticleLinks, verifyBlogLinks } from './blog-markup.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const destination = resolve(root, 'apps/web/src/content/blog/private');
@@ -125,7 +125,7 @@ function verifyListing(page, route, articles, topics) {
   for (const link of page.topicLinks) {
     if (!filters.delete(link.href)) throw new Error('Unexpected topic filter.');
     if (link.href === '/blog/') {
-      if (link.text !== 'All topics' || (link.ariaLabel ?? link.text) !== link.text)
+      if (link.text !== 'All topics' || link.accessibleName !== link.text)
         throw new Error('Invalid All topics filter.');
       continue;
     }
@@ -180,15 +180,7 @@ export async function verifyPrivateBlog(env = process.env) {
   // comparing the visible and accessible labels on the Journal and its siblings.
   const destinations = new Map();
   for (const topic of topics.keys()) destinations.set(topic, await checkPage(topic, 'website'));
-  // Prose may link to other topics, external sites or individual sections.
-  // Only local blog destinations must belong to this build.
-  for (const [article, modes] of articleLinks) {
-    for (const href of new Set(modes.flat())) {
-      const { origin, pathname } = new URL(href, site + article);
-      if (origin === site && pathname.startsWith('/blog/') && !routes.has(pathname))
-        throw new Error('Missing article link destination.');
-    }
-  }
+  for (const [article, modes] of articleLinks) verifyArticleLinks(modes, article, routes);
   verifyListing(journal, '/blog/', [...articleLinks.keys()], destinations);
   for (const [topic, articles] of topics)
     verifyListing(destinations.get(topic), topic, articles, destinations);

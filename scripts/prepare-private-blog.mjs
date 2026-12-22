@@ -1,4 +1,4 @@
-import { mkdir, readFile, realpath, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { dirname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -7,6 +7,7 @@ const destination = resolve(root, 'apps/web/src/content/blog/private');
 // Keep only the selected slugs outside both the content tree and the deployment.
 const expectedRoutes = resolve(root, 'apps/web/.astro/published-slugs.json');
 const validSlug = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const site = 'https://patrykopilka.me';
 const maximumBytes = 2 * 1024 * 1024;
 
 export function parseManifest(text) {
@@ -107,26 +108,80 @@ export async function preparePrivateBlog(env = process.env) {
   console.log(`Prepared ${articles.length} explicitly published article(s). Drafts were not fetched.`);
 }
 
+const anchors = html => html.matchAll(/<a\b[^>]*?\shref\s*=\s*["']?([^"'\s>]+)/gi);
+
+// A listing must cover its expected routes and cannot include stale ones.
+// Sitemap entries must also be absolute and unique.
+function verifyBlogLinks(links, routes, page) {
+  const sitemap = page === undefined;
+  const missing = new Set(routes);
+  for (const [, href] of links) {
+    if (!sitemap && href.startsWith('#')) continue;
+    const { pathname, origin } = new URL(href, sitemap ? undefined : site + page);
+    if (sitemap && origin !== site) throw new Error('Unexpected sitemap origin.');
+    if (pathname !== '/blog' && !pathname.startsWith('/blog/')) continue;
+    const relativeLink = !sitemap && href === pathname;
+    if (!routes.has(pathname) || (!relativeLink && href !== site + pathname))
+      throw new Error('Unexpected blog link.');
+    if (!missing.delete(pathname) && sitemap) throw new Error('Duplicate blog sitemap entry.');
+  }
+  if (missing.size) throw new Error('Missing blog link.');
+}
+
 // Use the prebuild selection, never a second fetch of a potentially newer main.
 export async function verifyPrivateBlog(env = process.env) {
   const source = chooseContentSource(env);
-  if (source.kind === 'none') return;
-  const slugs = JSON.parse(await readFile(expectedRoutes, 'utf8'));
+  const slugs = source.kind === 'none' ? [] : JSON.parse(await readFile(expectedRoutes, 'utf8'));
   if (!Array.isArray(slugs) || (source.kind === 'github' && slugs.length === 0))
     throw new Error('Missing publication selection.');
+
   const dist = resolve(root, 'apps/web/dist');
-  const journal = await readFile(resolve(dist, 'blog/index.html'), 'utf8');
-  const sitemap = await readFile(resolve(dist, 'sitemap.xml'), 'utf8');
-  for (const slug of slugs) {
-    if (typeof slug !== 'string' || !validSlug.test(slug)) throw new Error('Invalid article slug.');
-    const route = `/blog/${slug}/`;
-    const html = await readFile(resolve(dist, 'blog', slug, 'index.html'), 'utf8');
-    const canonical = /<link rel="canonical" href="(https:\/\/[^"]+)"/.exec(html)?.[1];
-    if (!canonical || new URL(canonical).pathname !== route ||
-        !html.includes('property="og:type" content="article"') ||
-        !journal.includes(`href="${route}"`) || !sitemap.includes(`<loc>${canonical}</loc>`))
-      throw new Error('Incomplete article output.');
+  const files = new Set();
+  for (const entry of await readdir(resolve(dist, 'blog'), { recursive: true, withFileTypes: true })) {
+    if (entry.isDirectory()) continue;
+    if (!entry.isFile()) throw new Error('Unexpected blog output.');
+    files.add(resolve(entry.parentPath ?? entry.path, entry.name));
   }
+
+  const routes = new Set();
+  async function checkPage(route, type) {
+    const file = resolve(dist, route.slice(1), 'index.html');
+    if (!files.delete(file)) throw new Error('Missing or duplicate blog page.');
+    const html = await readFile(file, 'utf8');
+    const head = html.split('</head>', 1)[0];
+    const canonicals = head.match(/<link\b[^>]*\srel\s*=\s*["']?canonical\b[^>]*>/gi) ?? [];
+    const hrefs = [...(canonicals[0] ?? '').matchAll(/\shref\s*=\s*["']?([^"'\s>]+)/gi)];
+    if (canonicals.length !== 1 || hrefs.length !== 1 || hrefs[0][1] !== site + route ||
+        !head.includes(`<meta property="og:type" content="${type}"`))
+      throw new Error('Invalid blog page metadata.');
+    routes.add(route);
+    return html;
+  }
+
+  const journal = await checkPage('/blog/', 'website');
+  const topics = new Map();
+  for (const slug of ['hello-world', ...slugs]) {
+    if (typeof slug !== 'string' || !validSlug.test(slug)) throw new Error('Invalid article slug.');
+    const article = `/blog/${slug}/`;
+    const html = await checkPage(article, 'article');
+    // Only generated tag navigation defines topics. Links in prose do not.
+    const nav = html.match(/<nav class="journal-topics"[^>]*>([\s\S]*?)<\/nav>/)?.[1] ?? '';
+    for (const [, topic] of anchors(nav)) {
+      if (!/^\/blog\/topics\/[a-z0-9-]+\/$/.test(topic)) throw new Error('Invalid topic link.');
+      if (!topics.has(topic)) topics.set(topic, []);
+      topics.get(topic).push(article);
+    }
+  }
+  for (const [topic, articles] of topics) {
+    const html = await checkPage(topic, 'website');
+    const expected = new Set(['/blog/', ...topics.keys(), ...articles]);
+    verifyBlogLinks(anchors(html), expected, topic);
+  }
+  if (files.size) throw new Error('Unexpected blog output.');
+
+  const sitemap = await readFile(resolve(dist, 'sitemap.xml'), 'utf8');
+  verifyBlogLinks(anchors(journal), routes, '/blog/');
+  verifyBlogLinks(sitemap.matchAll(/<loc\b[^>]*>\s*([^<]*?)\s*<\/loc>/gi), routes);
   console.log(`Verified ${slugs.length} selected article(s) in the build, Journal and sitemap.`);
 }
 

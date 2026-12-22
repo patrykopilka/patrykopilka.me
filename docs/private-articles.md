@@ -8,7 +8,8 @@ The portfolio/theme repository stays public. Article manuscripts and drafts belo
 - Every listed manuscript must have an explicit `draft: false` and matching `slug`. Unlisted drafts and companion source files are not fetched.
 - The fetched set is pinned to one commit. The build verifies that its source repository is private.
 - Production rejects an empty manifest, a missing file or a response with an incorrect byte count. The manifest remains the sole publication list.
-- Preparation saves just the selected slugs to ignored `apps/web/.astro/published-slugs.json`. After Astro builds, the workspace `postbuild` checks each selected article's HTML, canonical path, Journal link and sitemap entry against that same selection. It never fetches the branch again. The next preparation removes the previous selection, including on CI and previews.
+- Preparation saves just the selected slugs to ignored `apps/web/.astro/published-slugs.json`. The workspace `postbuild` uses the same selection without fetching again. CI, previews and public-only local builds always expect zero private articles, even if a stale selection exists.
+- Every build checks that `dist/blog/` contains only the Journal, Hello World, the selected articles and the topic pages listed in their tag navigation. Each page must declare its exact canonical URL under `https://patrykopilka.me` and the correct Open Graph type. The Journal and sitemap must cover the same blog routes. Each topic page must link to exactly the articles tagged with that topic. Missing pages, extra files, stale links and foreign blog URLs fail the build.
 - Generated manuscripts live in ignored `apps/web/src/content/blog/private/`. Rendered output stays in ignored `apps/web/dist/`. Do not force-add either directory.
 - No Markdown-source download endpoint is published. Readers can still inspect the rendered HTML and client-side presentation code.
 - The existing Hello World note remains public in this repository.
@@ -49,4 +50,8 @@ Remove an article from the private `published.json`, then rebuild production. It
 
 ## Checks
 
-Run the existing checks from `validation.md`. `test/private-blog.test.mjs` checks published-file allowlisting, draft rejection, CI/preview isolation, required production configuration and Git ignore rules. For an integration build, set `BLOG_EXPECT_ARTICLES` to the comma-separated slugs selected by the private manifest. Do not put real article text into public test fixtures or uploaded public CI artifacts.
+Run the existing checks from `validation.md`. `test/private-blog.test.mjs` uses synthetic fixtures to check published-file allowlisting, draft rejection, CI/preview isolation, production configuration, Git ignore rules and postbuild verification.
+
+If verification fails, compare the generated blog pages, Journal links and sitemap against the selection and check the canonical origin in `apps/web/astro.config.mjs`. Fix the build and rerun it without editing the generated selection.
+
+For an integration build, set `BLOG_EXPECT_ARTICLES` to the comma-separated slugs selected by the private manifest. Do not put real article text into public test fixtures or uploaded public CI artifacts.

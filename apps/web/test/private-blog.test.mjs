@@ -202,30 +202,121 @@ test('production rejects an empty selection, missing file or truncated body befo
   }
 });
 
-test('the pinned selection must render as articles linked by the Journal and sitemap', (t) => {
-  const { status, directory, copiedScript, selection } = runPreparation(t);
+const site = 'https://patrykopilka.me';
+
+function syntheticBuild(t, env = production) {
+  const { status, directory, copiedScript, selection } = runPreparation(t, { env });
   assert.equal(status, 0);
-  assert.equal(readFileSync(selection, 'utf8'), '["example"]');
-  const verify = () => spawnSync(process.execPath, [copiedScript, '--verify'], { env: production, encoding: 'utf8' });
   const dist = join(directory, 'apps/web/dist');
-  mkdirSync(join(dist, 'blog/example'), { recursive: true });
-  const url = 'https://patrykopilka.me/blog/example/';
-  const page = join(dist, 'blog/example/index.html');
+  const routes = ['/blog/', '/blog/hello-world/', '/blog/topics/intro/'];
+  if (existsSync(selection)) {
+    assert.equal(readFileSync(selection, 'utf8'), '["example"]');
+    routes.push('/blog/example/');
+  }
+  const link = route => `<a href="${route}">Link</a>`;
   const index = join(dist, 'blog/index.html');
+  const page = join(dist, 'blog/example/index.html');
   const sitemap = join(dist, 'sitemap.xml');
-  writeFileSync(index, '<a href="/blog/example/">Example</a>');
-  writeFileSync(sitemap, `<url><loc>${url}</loc></url>`);
-  assert.equal(verify().status, 1);
-  writeFileSync(page, `<link rel="canonical" href="${url}"><meta property="og:type" content="article">`);
-  assert.equal(verify().status, 0);
-  for (const file of [page, index, sitemap, selection]) {
-    const original = readFileSync(file);
-    writeFileSync(file, 'Synthetic manuscript sentinel');
-    const result = verify();
-    assert.equal(result.status, 1);
-    assert.match(result.stderr, /^Article verification failed\./);
+  const log = join(directory, 'requests.jsonl');
+  const preload = join(directory, 'mock-fetch.mjs');
+  const requests = () => existsSync(log) ? readFileSync(log, 'utf8') : '';
+  const beforeVerification = requests();
+  for (const route of routes) {
+    const type = route === '/blog/' || route.startsWith('/blog/topics/') ? 'website' : 'article';
+    const body = type === 'website'
+      ? ['#main', '/', ...routes].map(link).join('')
+      : `<nav class="journal-topics">${link('/blog/topics/intro/')}</nav>`;
+    mkdirSync(join(dist, route), { recursive: true });
+    writeFileSync(join(dist, route, 'index.html'),
+      `<head><link rel="canonical" href="${site}${route}"><meta property="og:type" content="${type}"></head>${body}`);
+  }
+  writeFileSync(sitemap, ['/', ...routes].map(route => `<url><loc>${site}${route}</loc></url>`).join('\n'));
+
+  function verify(expectedStatus) {
+    const result = spawnSync(process.execPath, ['--import', preload, copiedScript, '--verify'], { env, encoding: 'utf8' });
+    assert.equal(result.status, expectedStatus, result.stderr);
+    assert.equal(requests(), beforeVerification);
+    if (expectedStatus === 1) assert.match(result.stderr, /^Article verification failed\./);
     assert.doesNotMatch(result.stdout + result.stderr, /synthetic-test-token|sentinel/i);
+  }
+  return { verify, dist, index, page, sitemap, selection };
+}
+
+test('the pinned selection must render as articles linked by the Journal and sitemap', (t) => {
+  const { verify, page, index, sitemap, selection } = syntheticBuild(t);
+  verify(0);
+  for (const [file, from, to] of [
+    [page, 'content="article"', 'content="website"'],
+    [page, '</head>', '<link rel="canonical" href="https://foreign.invalid/blog/example/"></head>'],
+    [page, 'rel="canonical"', 'rel="canonical" href="https://foreign.invalid/blog/example/"'],
+    [page, '/blog/example/', '/blog/other/'],
+    [page, '/blog/example/', '/blog/example/?query'],
+    [index, 'href="/blog/example/"', 'href="/"'],
+    [sitemap, '<url><loc>https://patrykopilka.me/blog/example/</loc></url>', ''],
+    [selection, '["example"]', 'Synthetic manuscript sentinel'],
+  ]) {
+    const original = readFileSync(file, 'utf8');
+    writeFileSync(file, original.replace(from, to));
+    verify(1);
     writeFileSync(file, original);
+  }
+  rmSync(page);
+  verify(1);
+});
+
+test('matching article canonical and sitemap URLs on another HTTPS domain fail verification', (t) => {
+  const { verify, page, sitemap } = syntheticBuild(t);
+  for (const file of [page, sitemap]) {
+    writeFileSync(file, readFileSync(file, 'utf8').replace(`${site}/blog/example/`, 'https://foreign.invalid/blog/example/'));
+  }
+  verify(1);
+});
+
+test('extra files and stale or foreign links fail even when all selected articles are present', (t) => {
+  const { verify, dist, index, page, sitemap } = syntheticBuild(t);
+  const topic = join(dist, 'blog/topics/intro/index.html');
+  for (const path of ['blog/stale/index.html', 'blog/stale.html', 'blog/topics/stale/index.html']) {
+    const file = join(dist, path);
+    mkdirSync(dirname(file), { recursive: true });
+    copyFileSync(page, file);
+    verify(1);
+    rmSync(file);
+  }
+  for (const url of [`${site}/blog/stale/`, 'https://foreign.invalid/blog/example/']) {
+    for (const [file, extra] of [
+      [index, `<a href="${url.replace(site, '')}">Extra</a>`],
+      [topic, `<a href="${url.replace(site, '')}">Extra</a>`],
+      [sitemap, `<url><loc>${url}</loc></url>`],
+    ]) {
+      const original = readFileSync(file, 'utf8');
+      writeFileSync(file, original + extra);
+      verify(1);
+      writeFileSync(file, original);
+    }
+  }
+});
+
+test('an article body link cannot authorize a new topic route', (t) => {
+  const { verify, dist, index, page, sitemap } = syntheticBuild(t);
+  const route = '/blog/topics/other/';
+  const extra = `<a href="${route}">Other</a>`;
+  for (const file of [page, index, join(dist, 'blog/topics/intro/index.html')])
+    writeFileSync(file, readFileSync(file, 'utf8') + extra);
+  mkdirSync(join(dist, route), { recursive: true });
+  writeFileSync(join(dist, route, 'index.html'), readFileSync(index, 'utf8').replace(site + '/blog/', site + route));
+  writeFileSync(sitemap, readFileSync(sitemap, 'utf8') + `<url><loc>${site}${route}</loc></url>`);
+  verify(1);
+});
+
+test('preview, CI and public local builds verify only public routes without fetching', (t) => {
+  for (const env of [{ ...production, CF_PAGES_BRANCH: 'feature' }, { CI: 'true', ...credentials }, {}]) {
+    const { verify, page, selection } = syntheticBuild(t, env);
+    verify(0);
+    writeFileSync(selection, '["example"]');
+    verify(0);
+    mkdirSync(dirname(page), { recursive: true });
+    writeFileSync(page, 'Synthetic manuscript sentinel');
+    verify(1);
   }
 });
 

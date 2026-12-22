@@ -1,18 +1,41 @@
-import {decodeHex} from './byte-order';
-const input=document.querySelector<HTMLInputElement>('#hex-input');
-function updateLab(){
- if(!input)return;
- const result=decodeHex(input.value),error=document.querySelector<HTMLElement>('#hex-error')!;
- error.hidden=!!result;input.setAttribute('aria-invalid',String(!result));
- const big=document.querySelector('#big-bytes')!,little=document.querySelector('#little-bytes')!,decimal=document.querySelector('#decimal-value')!,message=document.querySelector('#lab-result')!;
- function showBytes(target:Element,bytes:string[]){target.replaceChildren(...bytes.map(value=>{const b=document.createElement('b');b.textContent=value;return b;}));}
- if(!result){showBytes(big,['—','—','—','—']);showBytes(little,['—','—','—','—']);decimal.textContent='—';message.textContent='Enter a valid 32-bit hexadecimal value to compare the byte sequences.';return;}
- const reverse=[...result.bytes].reverse();showBytes(big,result.bytes);showBytes(little,reverse);decimal.textContent=result.value.toLocaleString('en-US');
- const wrong=parseInt(reverse.join(''),16);message.textContent=wrong===result.value?'This pattern looks the same in both orders. Asymmetric values are better at exposing byte-order mistakes.':`Read the big-endian row as little-endian and you get 0x${reverse.join('')} (${wrong.toLocaleString('en-US')}), a different value.`;
+import { decodeHex } from './byte-order';
+
+const lab = document.querySelector<HTMLElement>('#byte-lab');
+if (lab) {
+  const input = lab.querySelector<HTMLInputElement>('#hex-input')!;
+  const reset = lab.querySelector<HTMLButtonElement>('#reset-value')!;
+  const prefix = lab.querySelector<HTMLElement>('#hex-prefix')!;
+  const help = lab.querySelector<HTMLElement>('#hex-help')!;
+  const error = lab.querySelector<HTMLElement>('#hex-error')!;
+  const big = lab.querySelectorAll('#big-bytes b');
+  const little = lab.querySelectorAll('#little-bytes b');
+  const decimal = lab.querySelector('#decimal-value')!;
+  const message = lab.querySelector('#lab-result')!;
+
+  function updateLab() {
+    const result = decodeHex(input.value);
+    prefix.hidden = /^0x/i.test(input.value.trim());
+    error.hidden = !!result;
+    input.setAttribute('aria-invalid', String(!result));
+    input.setAttribute('aria-describedby', result ? 'hex-help' : 'hex-help hex-error');
+    big.forEach((cell, index) => { cell.textContent = result?.bytes[index] ?? '—'; });
+    little.forEach((cell, index) => { cell.textContent = result?.reversed[index] ?? '—'; });
+    decimal.textContent = result?.value.toLocaleString('en-US') ?? '—';
+    message.textContent = result?.comparison ?? '';
+  }
+
+  input.addEventListener('input', updateLab);
+  reset.addEventListener('click', () => {
+    input.value = input.defaultValue;
+    updateLab();
+    input.focus();
+  });
+  input.readOnly = false;
+  reset.hidden = false;
+  help.textContent = 'Enter 1–8 hex digits. The 0x prefix is optional.';
+  if (input.value !== input.defaultValue) updateLab();
 }
-input?.addEventListener('input',updateLab);
-document.querySelector('#reset-value')?.addEventListener('click',()=>{if(input){input.value='12345678';updateLab();input.focus();}});
-updateLab();
+
 let toastTimeout:ReturnType<typeof setTimeout>;
 function toast(text:string){const el=document.querySelector<HTMLElement>('#toast');if(!el)return;el.textContent=text;el.classList.add('show');clearTimeout(toastTimeout);toastTimeout=setTimeout(()=>el.classList.remove('show'),2500);}
 document.querySelectorAll<HTMLElement>('.article-body pre').forEach((pre,index)=>{

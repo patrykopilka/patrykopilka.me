@@ -70,9 +70,26 @@ test("rendered IBM entry is limited to the approved sentence and start date", ()
     assert.doesNotMatch(read(path), /DMA|VFIO|IOMMU|\[Role title\]|\[Dates\]/);
 });
 
-test("existing blog post is discoverable on the homepage and blog index", () => {
+function assertHomeArticleLinks(html) {
+  // Match the environment used to build the artifact. Only a Pages branch
+  // preview can substitute the two public URLs for locally rendered articles.
+  const { CF_PAGES, CF_PAGES_BRANCH } = process.env;
+  if (CF_PAGES === "1" && CF_PAGES_BRANCH && CF_PAGES_BRANCH !== "main") {
+    const notes = html.match(/<section[^>]*\bdata-systems-notes[^>]*>[\s\S]*?<\/section>/)?.[0];
+    assert.ok(notes, "Preview must show the systems notes");
+    const links = [...notes.matchAll(/<a\b[^>]*\shref="([^"]+)"/g)].map(([, url]) => url);
+    assert.deepEqual(links.sort(), [
+      "https://patrykopilka.me/blog/endianness/",
+      "https://patrykopilka.me/blog/s390-linux-kernel/",
+    ]);
+  } else {
+    assert.match(html, /href="\/blog\/[^"]+\/"/);
+  }
+}
+
+test("the homepage links to Journal articles and the index includes the public note", () => {
   assert.match(read("blog/index.html"), /href="\/blog\/hello-world\/"/);
-  assert.match(read("index.html"), /href="\/blog\/[^"]+\/"/);
+  assertHomeArticleLinks(read("index.html"));
 });
 
 test("homepage ships decorative static waves, no rays, and the MIT notice", () => {
@@ -351,7 +368,7 @@ test("homepage alone integrates the footer with a static wave-tail field", () =>
   assert.match(tail, /aria-label="Around the site"/);
   assert.match(tail, /Beyond the orbit/);
   assert.match(tail, /href="\/projects\/"/);
-  assert.match(tail, /href="\/blog\/[^"]+\/"/);
+  assertHomeArticleLinks(tail);
   const footer = home.match(/<footer[^>]*class="site-footer site-footer--home"[^>]*>[\s\S]*?<\/footer>/)?.[0];
   assert.ok(footer);
   assert.match(footer, /Patryk Opilka/);

@@ -61,7 +61,7 @@ test("reduced motion, logo fallback, and header-only planting use the production
   keyboard.handlers.get("click")();
   assert.equal(draws,before+2);
   motion.handlers.get("click")();
-  assert.equal(logo.getAttribute("src"),"/images/trefoil-knot.gif");
+  assert.equal(logo.getAttribute("src"),"/images/trefoil-knot.webp");
   assert.equal(loops,1);
   motion.handlers.get("click")();
   assert.equal(logo.getAttribute("src"),"/images/trefoil-knot.png");

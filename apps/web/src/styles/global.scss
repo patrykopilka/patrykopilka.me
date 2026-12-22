@@ -179,8 +179,14 @@ h3 {
   color: var(--bg);
   transform: translateY(-180%);
 }
+.skip-link:hover {
+  color: var(--bg);
+}
 .skip-link:focus {
   transform: none;
+}
+main:focus-visible {
+  outline-offset: -2px;
 }
 .button {
   display: inline-flex;

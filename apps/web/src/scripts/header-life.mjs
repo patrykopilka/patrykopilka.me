@@ -51,7 +51,7 @@ export function setupHeaderLife(header, motion = document.querySelector("[data-h
     clearInterval(timer); timer = 0;
     const play = !paused && !document.hidden && visible;
     if (play && board) timer = setInterval(tick, 460);
-    const image = play ? "/images/trefoil-knot.gif" : "/images/trefoil-knot.png";
+    const image = play ? "/images/trefoil-knot.webp" : "/images/trefoil-knot.png";
     if (logo.getAttribute("src") !== image) logo.src = image;
     header.toggleAttribute("data-header-paused", paused);
     const label = paused ? "Play header motion" : "Pause header motion";

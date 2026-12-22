@@ -43,7 +43,7 @@ const links = [{url:"/blog/",label:"Journal"},{url:"/",label:"Portfolio"},{url:"
     <div class="progress-track" aria-hidden="true"><span id="reading-progress"></span></div>
     <div class="site-shell">
       <header class="site-header">
-        <a href="/blog/" class="brand" aria-label="Patryk Opilka journal"><span class="brand-symbol" aria-hidden="true">p/</span><span>Patryk Opilka<span class="brand-caption">AN INDEPENDENT TECHNICAL JOURNAL</span></span></a>
+        <a href="/blog/" class="brand"><span class="brand-symbol" aria-hidden="true">p/</span><span>Patryk Opilka<span class="brand-caption">AN INDEPENDENT TECHNICAL JOURNAL</span></span></a>
         <nav aria-label="Main navigation">
           {links.map((link) => (
             <a
@@ -54,7 +54,7 @@ const links = [{url:"/blog/",label:"Journal"},{url:"/",label:"Portfolio"},{url:"
           ))}
         </nav>
       </header>
-      <main id="main"><slot /></main>
+      <main id="main" tabindex="-1"><slot /></main>
       <footer class="site-footer"><a href="/">Patryk Opilka</a><span>INDEPENDENT TECHNICAL WRITING</span><a href="/blog-assets/fonts/LICENSES.txt">Font licenses</a><a href="#main">Back to top ↑</a></footer>
     </div>
     <div class="toast" id="toast" role="status" aria-live="polite"></div>

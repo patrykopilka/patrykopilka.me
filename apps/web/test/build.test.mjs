@@ -92,13 +92,23 @@ test("only the homepage opts into the full-width hero with a separate content co
     assert.doesNotMatch(read(path), /<main[^>]*container--full-bleed/);
 });
 
+test("the first link skips navigation and focuses the only main landmark", () => {
+  for (const path of files) {
+    const html = read(path);
+    assert.match(html, /<body\b[^>]*>\s*<a\b[^>]*href="#main"[^>]*>\s*Skip to content\s*<\/a>/, path);
+    const mains = html.match(/<main\b[^>]*>/g);
+    assert.equal(mains?.length, 1, path);
+    assert.match(mains[0], /id="main"[^>]*tabindex="-1"/, path);
+  }
+});
+
 test("Portfolio pages share the Green Console header while Journal output keeps its own header", () => {
   const home = read("index.html");
   for (const path of files) {
     const html = read(path);
     if (path.startsWith("blog/")) {
       assert.match(html, /<header class="site-header"/, path);
-      assert.match(html, /aria-label="Patryk Opilka journal"/, path);
+      assert.match(html, /<a href="\/blog\/" class="brand">.*?Patryk Opilka.*?TECHNICAL JOURNAL<\/span>/, path);
       assert.doesNotMatch(html, /data-green-console|trefoil-knot|data-header-life/, path);
       continue;
     }
@@ -140,12 +150,13 @@ test("Portfolio pages share the Green Console header while Journal output keeps 
 });
 
 test("the header trefoil has local animated and reduced-motion artwork with attribution", () => {
-  const img = readFileSync(resolve(dist, "images/trefoil-knot.gif"));
-  assert.equal(img.toString("ascii", 0, 6), "GIF89a");
-  assert.equal(img.readUInt16LE(6), 96);
-  assert.equal(img.readUInt16LE(8), 85);
-  assert.ok(img.length < 450_000);
-  assert.ok(img.includes("NETSCAPE2.0"));
+  const img = readFileSync(resolve(dist, "images/trefoil-knot.webp"));
+  assert.equal(img.toString("ascii", 8, 16), "WEBPVP8X");
+  // VP8X stores the canvas dimensions minus one in two 24-bit fields.
+  assert.equal(img.readUIntLE(24, 3) + 1, 96);
+  assert.equal(img.readUIntLE(27, 3) + 1, 85);
+  assert.ok(img.length < 320_000);
+  assert.ok(img.includes("ANIM") && img.includes("ANMF"));
   assert.equal(readFileSync(resolve(dist, "images/trefoil-knot.png")).toString("ascii", 1, 4), "PNG");
   const about = read("about/index.html");
   assert.match(about, /Raphaelaugusto/);

@@ -36,7 +36,7 @@ const links = [
       Skip to content
     </a>
     <GreenConsoleHeader links={links} path={path} />
-    <main id="main" class:list={["container", { "container--full-bleed": fullBleed }]}>
+    <main id="main" class:list={["container", { "container--full-bleed": fullBleed }]} tabindex="-1">
       <slot />
     </main>
     <footer class:list={["site-footer", { "site-footer--home": homeLanding }]}>

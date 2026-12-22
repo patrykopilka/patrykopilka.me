@@ -20,7 +20,7 @@ const destinations = Array.from(new Set([
 <button type="button" id="cube-trigger" hidden aria-label="Surprise me with a page on patrykopilka.me"></button>
 <span id="journey-status" class="sr-only" role="status"></span>
 <div id="preview-slot">
-<div id="reveal-card" class="reveal" hidden inert><p id="card-index" class="eyebrow"></p><h2 id="card-title"></h2><p id="card-copy"></p><a id="card-link" href="/blog/"></a><button id="close" type="button" aria-label="Close preview">×</button></div>
+<div id="reveal-card" class="reveal" tabindex="-1" hidden inert><p id="card-index" class="eyebrow"></p><h2 id="card-title"></h2><p id="card-copy"></p><a id="card-link" href="/blog/"></a><button id="close" type="button" aria-label="Close preview">×</button></div>
 </div>
 </div></section>
 <div class="orbit-caption"><span><a href="/licenses/solar-orbits.txt">Planet credits</a></span><button id="motion" type="button" hidden>Resume motion</button></div>
@@ -42,7 +42,7 @@ const destinations = Array.from(new Set([
 .reveal[hidden] { display:none }
 #preview-slot {
   position:absolute;
-  width:285px;
+  width:min(285px,100cqw - 15rem);
   height:max(164px,10.25rem);
   display:grid;
   place-items:center;
@@ -76,18 +76,40 @@ const destinations = Array.from(new Set([
 }
 @media(max-width:650px){#stage{height:407px}.chamber{width:100%;max-width:410px;top:50%;height:64%;aspect-ratio:auto}.orbit-path{width:100%;height:100%}#planet-group .planet-link{min-width:5.2rem;padding:.2rem .23rem}#planet-group small{font-size:.6rem}#planet-group strong{font-size:.86rem}.sphere{width:48px}}
 @media(max-width:650px) {
-  #preview-slot { width:min(265px,100cqw - 216px); height:max(154px,9.625rem) }
+  #preview-slot { width:min(265px,100cqw - max(216px,13.5rem)); height:max(154px,9.625rem) }
   .reveal { padding:.7rem }
   .reveal h2 { font-size:1.15rem }
   .reveal p:not(.eyebrow) { font-size:.85rem }
 }
 @container (max-width:25.625rem) {
-  #preview-slot { width:min(204px,100cqw - 132px) }
-  #planet-group .planet-link { min-width:64px }
+  /* Reserve a lane on each side of the card even with enlarged text. */
+  #planet-group, #preview-slot { --card-width:min(max(204px,9rem),100cqw - 132px) }
+  #preview-slot {
+    width:var(--card-width);
+    container-type:inline-size;
+  }
+  #planet-group .planet-link {
+    --lane:calc((100cqw - var(--card-width)) / 2 + 8px);
+    width:max-content;
+    min-width:64px;
+    max-width:var(--lane);
+    padding-inline:0;
+    text-align:center;
+    overflow-wrap:anywhere;
+  }
+  #planet-group strong { font-size:min(.86rem,(var(--lane) - 2px) / 4) }
   #planet-group small, .reveal .eyebrow { display:none }
 }
+@container (width < 14rem) {
+  #preview-slot { height:14rem }
+}
+/* When the heading and close button cannot share a line, give each a row. */
+@container (max-width:7.25rem) {
+  .reveal { padding:2.1rem .25rem .5rem; overflow-wrap:anywhere; letter-spacing:-.015em }
+  .reveal h2 { font-size:1.05rem }
+}
 @media(max-width:350px) {
-  #preview-slot { height:11.5rem }
+  #preview-slot { min-height:11.5rem }
 }
 
 .sphere img{object-fit:cover;object-position:51% 50%}.sphere:after{inset:0;background:radial-gradient(ellipse at 33% 25%,#92fde82e,transparent 28%,#071a1130 57%,#020b08bd 100%);box-shadow:inset 1px 1px 5px #8affc74d;mix-blend-mode:normal}.sphere.saturn:before{opacity:.75;inset:36% -24%;transform:rotate(-22deg);background:none;border:3px solid #aca082;box-shadow:0 0 0 1px #354c3e,inset 0 0 0 1px #5c5740;z-index:0}.sphere.saturn img{transform:scale(.88);border-radius:50%}.sphere.saturn:after{inset:6%}.chamber{z-index:3}

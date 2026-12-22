@@ -203,6 +203,8 @@ test("homepage uses four distinct locally hosted solar planets and the same link
   assert.match(home, /class="sphere saturn"/);
   assert.match(home, /data-liquid-orbit/);
   assert.match(home, /id="cube-trigger"[^>]*Surprise me/);
+  // Selecting preview text must keep focus within the stage without adding a Tab stop.
+  assert.match(home, /id="reveal-card"[^>]*tabindex="-1"/);
   assert.doesNotMatch(home, /Liquid Core studio|Previous homepage preview|data-variant=/);
   assert.match(home, /href="\/licenses\/solar-orbits\.txt"/);
   assert.match(read("licenses/solar-orbits.txt"), /Solar System Scope/);

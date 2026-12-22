@@ -33,6 +33,7 @@ function setCard(i){
   document.getElementById("card-title").textContent=title;
   document.getElementById("card-copy").textContent=copy;
   link.textContent=label;link.href=url;
+  reveal.scrollTop=0;
  }else if(paused||pref.matches){
   reveal.hidden=true;
  }else{
@@ -79,6 +80,8 @@ stage.addEventListener("keydown",e=>{
 cube.addEventListener("pointerenter",e=>{if(e.pointerType!=="touch"){cubeHover=true;refresh();}});
 cube.addEventListener("pointerleave",()=>{cubeHover=false;refresh();});
 cube.addEventListener("pointercancel",()=>{cubeHover=false;refresh();});
+// Tabbing past a hovered planet must expose the focused center control.
+cube.addEventListener("focus",()=>{if(active>=0&&pinned<0)dismiss();});
 cube.addEventListener("click",()=>{
  if(journey)return;
  const pick=chooseJourney();if(!pick)return;

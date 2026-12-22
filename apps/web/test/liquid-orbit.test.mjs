@@ -17,7 +17,7 @@ class Element {
  removeAttribute(k){delete this.attrs[k];}
  querySelector(){return this;}
  querySelectorAll(){return planets;}
- contains(){return false;}
+ contains(target){return this===stage && target===card;}
  getBoundingClientRect(){return{width:500,height:400};}
  getContext(){return{setTransform(){},clearRect(){}};}
  focus(){this.emit('focus');}
@@ -48,6 +48,8 @@ assert.equal(card.scrollRequest.block,'nearest');
 assert.equal(card.scrollRequest.inline,'nearest');
 assert.equal(card.scrollRequest.behavior,'instant');
 assert.equal(el('card-link').scrollRequest,undefined,'pointer pin keeps focus on the planet');
+stage.emit('focusout',{relatedTarget:card});
+assert.equal(stage.dataset.cardReady,'true','selecting preview text keeps the pin');
 assert.equal(cube.inert,true);const orbit=layout;tick(20);assert.equal(layout,orbit);assert.equal(observed,0);el('close').emit('click');assert.equal(cube.inert,false);tick(20);assert(layout>orbit);
 p.attrs[':focus-visible']=true;
 p.emit('click',{detail:0});
@@ -57,9 +59,12 @@ p.attrs[':focus-visible']=false;
 cube.emit('pointerenter',{pointerType:'touch'});tick(90);assert.equal(observed,0);
 cube.emit('pointerenter',mouse);tick(36);assert(observed>.55&&observed<.8);tick(36);assert(observed>.93);
 cube.emit('pointerleave',mouse);p.emit('pointerenter',mouse);const start=observed;tick(1);assert(observed<start);tick(180);assert(observed<.00001);
-p.emit('pointerleave',mouse);
+card.scrollTop=40;
+planets[3].emit('pointerenter',mouse);
+assert.equal(card.scrollTop,0,'a new preview starts at its heading');
 cube.attrs[':focus-visible']=true;
 cube.emit('focus');
+assert.equal(card.inert,true,'a lingering hover must not cover keyboard focus on the center');
 tick(100);
 assert(observed<.00001, 'keyboard focus leaves the center at rest');
 queue.clear();
@@ -79,6 +84,9 @@ test('a full orbit keeps previews, labels and the center clear without jumps', (
   for (const [width, height, hw, hh, sw, sh] of [
     [280, 407, 36, 37, 74, 92],
     [280, 500, 38, 41, 74, 115],
+    // 320px and 390px viewports with a doubled root font.
+    [280, 800, 37, 44, 74, 224],
+    [350, 800, 37, 44, 109, 224],
     [350, 407, 36, 37, 102, 77],
     [411, 407, 55.5, 44, 97.5, 77],
     [595, 430, 65.5, 50, 142.5, 82],

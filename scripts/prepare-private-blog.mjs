@@ -1,6 +1,7 @@
 import { mkdir, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { dirname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseBlogPage, sitemapLocations } from './blog-markup.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const destination = resolve(root, 'apps/web/src/content/blog/private');
@@ -108,14 +109,12 @@ export async function preparePrivateBlog(env = process.env) {
   console.log(`Prepared ${articles.length} explicitly published article(s). Drafts were not fetched.`);
 }
 
-const anchors = html => html.matchAll(/<a\b[^>]*?\shref\s*=\s*["']?([^"'\s>]+)/gi);
-
 // A listing must cover its expected routes and cannot include stale ones.
 // Sitemap entries must also be absolute and unique.
 function verifyBlogLinks(links, routes, page) {
   const sitemap = page === undefined;
   const missing = new Set(routes);
-  for (const [, href] of links) {
+  for (const href of links) {
     if (!sitemap && href.startsWith('#')) continue;
     const { pathname, origin } = new URL(href, sitemap ? undefined : site + page);
     if (sitemap && origin !== site) throw new Error('Unexpected sitemap origin.');
@@ -147,15 +146,11 @@ export async function verifyPrivateBlog(env = process.env) {
   async function checkPage(route, type) {
     const file = resolve(dist, route.slice(1), 'index.html');
     if (!files.delete(file)) throw new Error('Missing or duplicate blog page.');
-    const html = await readFile(file, 'utf8');
-    const head = html.split('</head>', 1)[0];
-    const canonicals = head.match(/<link\b[^>]*\srel\s*=\s*["']?canonical\b[^>]*>/gi) ?? [];
-    const hrefs = [...(canonicals[0] ?? '').matchAll(/\shref\s*=\s*["']?([^"'\s>]+)/gi)];
-    if (canonicals.length !== 1 || hrefs.length !== 1 || hrefs[0][1] !== site + route ||
-        !head.includes(`<meta property="og:type" content="${type}"`))
+    const page = parseBlogPage(await readFile(file, 'utf8'));
+    if (page.canonical !== site + route || page.ogType !== type)
       throw new Error('Invalid blog page metadata.');
     routes.add(route);
-    return html;
+    return page;
   }
 
   const journal = await checkPage('/blog/', 'website');
@@ -163,25 +158,23 @@ export async function verifyPrivateBlog(env = process.env) {
   for (const slug of ['hello-world', ...slugs]) {
     if (typeof slug !== 'string' || !validSlug.test(slug)) throw new Error('Invalid article slug.');
     const article = `/blog/${slug}/`;
-    const html = await checkPage(article, 'article');
-    // Only generated tag navigation defines topics. Links in prose do not.
-    const nav = html.match(/<nav class="journal-topics"[^>]*>([\s\S]*?)<\/nav>/)?.[1] ?? '';
-    for (const [, topic] of anchors(nav)) {
+    const { topicLinks } = await checkPage(article, 'article');
+    for (const topic of topicLinks) {
       if (!/^\/blog\/topics\/[a-z0-9-]+\/$/.test(topic)) throw new Error('Invalid topic link.');
       if (!topics.has(topic)) topics.set(topic, []);
       topics.get(topic).push(article);
     }
   }
   for (const [topic, articles] of topics) {
-    const html = await checkPage(topic, 'website');
+    const { links } = await checkPage(topic, 'website');
     const expected = new Set(['/blog/', ...topics.keys(), ...articles]);
-    verifyBlogLinks(anchors(html), expected, topic);
+    verifyBlogLinks(links, expected, topic);
   }
   if (files.size) throw new Error('Unexpected blog output.');
 
   const sitemap = await readFile(resolve(dist, 'sitemap.xml'), 'utf8');
-  verifyBlogLinks(anchors(journal), routes, '/blog/');
-  verifyBlogLinks(sitemap.matchAll(/<loc\b[^>]*>\s*([^<]*?)\s*<\/loc>/gi), routes);
+  verifyBlogLinks(journal.links, routes, '/blog/');
+  verifyBlogLinks(sitemapLocations(sitemap), routes);
   console.log(`Verified ${slugs.length} selected article(s) in the build, Journal and sitemap.`);
 }
 

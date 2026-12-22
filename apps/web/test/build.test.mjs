@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
+import { parseBlogPage } from "../../../scripts/blog-markup.mjs";
 
 const dist = fileURLToPath(new URL("../dist/", import.meta.url));
 const files = readdirSync(dist, { recursive: true }).filter((p) =>
@@ -296,9 +297,23 @@ test("Projects introduces SimpleJim as an early Android prototype and links its 
   assert.doesNotMatch(slot, /Play Store|Install now|Download APK/);
 });
 
+function topicRoutes(html) {
+  return new Set(parseBlogPage(html).topicLinks.filter(href => href !== "/blog/"));
+}
+
+test("article links to other topics do not change the article's tags", () => {
+  const body = `
+    <article class="article-body">
+      <p>Read the <a href="/blog/topics/intro/">introduction</a>.</p>
+      <nav class="journal-topics"><a href="/blog/topics/other/">Further reading</a></nav>
+    </article>`;
+  const tags = '<nav class="journal-topics"><a href="/blog/topics/linux/">Linux</a></nav>';
+  assert.deepEqual([...topicRoutes(tags + body)], ["/blog/topics/linux/"]);
+  assert.deepEqual([...topicRoutes(body)], []);
+});
+
 test("topic links generate static filtered pages and preserve every matching article", () => {
   const paths = files.filter(p => /^blog\/[^/]+\/index\.html$/.test(p));
-  const topicRoutes = html => new Set([...html.matchAll(/href="(\/blog\/topics\/[a-z0-9-]+\/)"/g)].map(([, route]) => route));
   const tags = new Map(paths.map(path => [
     '/' + path.replace(/index\.html$/, ''),
     topicRoutes(read(path)),
@@ -317,7 +332,7 @@ test("topic links generate static filtered pages and preserve every matching art
     assert.match(html, new RegExp('rel="canonical" href="https://patrykopilka.me' + route + '"'));
     assert.match(html, /aria-label="Filter by topic"/);
     const matches = [...tags].filter(([, topicSet]) => topicSet.has(route)).map(([post]) => post).sort();
-    const actual = [...html.matchAll(/href="(\/blog\/(?!topics\/)[^/"]+\/)"/g)].map(([, post]) => post).sort();
+    const actual = parseBlogPage(html).links.filter(href => /^\/blog\/[^/]+\/$/.test(href)).sort();
     assert.deepEqual(actual, matches, route);
     // Voice control needs the topic and its visible count as distinct words.
     const count = new RegExp('href="' + route + '"[^>]*aria-label="([^"]+), ' + matches.length +

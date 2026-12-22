@@ -3,14 +3,13 @@ import assert from 'node:assert/strict';
 import { parseManifest, validateArticle, chooseContentSource } from '../../../scripts/prepare-private-blog.mjs';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const entry = { slug: 'example', file: 'published/example.mdx' };
 const manifest = (articles) => JSON.stringify({ version: 1, articles });
 const article = '---\ntitle: Example\nslug: example\ndraft: false\ndate: 2026-01-01\n---\nA synthetic example.';
-const script = fileURLToPath(new URL('../../../scripts/prepare-private-blog.mjs', import.meta.url));
+const scriptsRoot = fileURLToPath(new URL('../../../scripts/', import.meta.url));
 const webRoot = fileURLToPath(new URL('../', import.meta.url));
 const base = 'https://api.github.com/repos/owner/private-content';
 const sha = 'a'.repeat(40);
@@ -31,7 +30,8 @@ const responses = () => ({
 // Run a copy of the real CLI in an isolated tree. The script derives its output
 // directory from import.meta.url, so these tests cannot alter a concurrent build.
 function runPreparation(t, { env = production, responseBodies = responses(), error } = {}) {
-  const directory = mkdtempSync(join(tmpdir(), 'private-blog-test-'));
+  // Keep the copy under the workspace so its imports resolve the installed parsers.
+  const directory = mkdtempSync(join(webRoot, '.private-blog-test-'));
   t.after(() => rmSync(directory, { recursive: true, force: true }));
   const copiedScript = join(directory, 'scripts', 'prepare-private-blog.mjs');
   const destination = join(directory, 'apps/web/src/content/blog/private');
@@ -40,7 +40,8 @@ function runPreparation(t, { env = production, responseBodies = responses(), err
   const selection = join(directory, 'apps/web/.astro/published-slugs.json');
   mkdirSync(dirname(selection), { recursive: true });
   writeFileSync(selection, '["stale"]');
-  copyFileSync(script, copiedScript);
+  for (const name of ['prepare-private-blog.mjs', 'blog-markup.mjs'])
+    copyFileSync(join(scriptsRoot, name), join(directory, 'scripts', name));
   writeFileSync(join(destination, 'stale.mdx'), 'Synthetic stale manuscript.');
   writeFileSync(join(directory, 'responses.json'), JSON.stringify({ responseBodies, error }));
   const preload = join(directory, 'mock-fetch.mjs');
@@ -203,6 +204,7 @@ test('production rejects an empty selection, missing file or truncated body befo
 });
 
 const site = 'https://patrykopilka.me';
+const sitemapEntry = url => `<url><loc>${url}</loc></url>`;
 
 function syntheticBuild(t, env = production) {
   const { status, directory, copiedScript, selection } = runPreparation(t, { env });
@@ -230,7 +232,12 @@ function syntheticBuild(t, env = production) {
     writeFileSync(join(dist, route, 'index.html'),
       `<head><link rel="canonical" href="${site}${route}"><meta property="og:type" content="${type}"></head>${body}`);
   }
-  writeFileSync(sitemap, ['/', ...routes].map(route => `<url><loc>${site}${route}</loc></url>`).join('\n'));
+  writeFileSync(sitemap, [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+    ...['/', ...routes].map(route => sitemapEntry(site + route)),
+    '</urlset>',
+  ].join('\n'));
 
   function verify(expectedStatus) {
     const result = spawnSync(process.execPath, ['--import', preload, copiedScript, '--verify'], { env, encoding: 'utf8' });
@@ -252,7 +259,7 @@ test('the pinned selection must render as articles linked by the Journal and sit
     [page, '/blog/example/', '/blog/other/'],
     [page, '/blog/example/', '/blog/example/?query'],
     [index, 'href="/blog/example/"', 'href="/"'],
-    [sitemap, '<url><loc>https://patrykopilka.me/blog/example/</loc></url>', ''],
+    [sitemap, sitemapEntry(site + '/blog/example/'), ''],
     [selection, '["example"]', 'Synthetic manuscript sentinel'],
   ]) {
     const original = readFileSync(file, 'utf8');
@@ -262,6 +269,62 @@ test('the pinned selection must render as articles linked by the Journal and sit
   }
   rmSync(page);
   verify(1);
+});
+
+test('verification requires live links, unambiguous head metadata and real sitemap entries', async (t) => {
+  const { verify, page, index, sitemap } = syntheticBuild(t);
+  const link = '<a href="/blog/example/">Link</a>';
+  const canonical = `<link rel="canonical" href="${site}/blog/example/">`;
+  const type = '<meta property="og:type" content="article">';
+  const entry = sitemapEntry(site + '/blog/example/');
+  for (const [name, file, from, to] of [
+    ['commented Journal link', index, link, '<!--$&-->'],
+    ['Journal link in script text', index, link, `<script>const link = '$&';</script>`],
+    ['Journal link in template', index, link, '<template>$&</template>'],
+    ['commented topic link', page, '<a href="/blog/topics/intro/">Link</a>', '<!--$&-->'],
+    ['commented canonical', page, canonical, '<!--$&-->'],
+    ['partial canonical token', page, 'rel="canonical"', "rel='canonical-broken'"],
+    ['duplicate canonical href', page, canonical, `<link rel="canonical" href="${site}/blog/example/" href="/">`],
+    ['og:type in script text', page, type, `<script>const type = '$&';</script>`],
+    ['og:type in template', page, type, '<template>$&</template>'],
+    ['og:type outside the head', page, type + '</head>', '</head><body>' + type],
+    ['duplicate og:type', page, type, type + type],
+    ['conflicting og:type', page, type, type + '<meta content="website" property="og:type">'],
+    ['duplicate og:type content', page, type, '<meta property="og:type" content="article" content="website">'],
+    ['commented sitemap entry', sitemap, entry, '<!--$&-->'],
+    ['missing live loc', sitemap, entry, `<url><!--<loc>${site}/blog/example/</loc>--></url>`],
+    ['misplaced loc', sitemap, entry, `<loc>${site}/blog/example/</loc>`],
+    ['duplicate sitemap entry', sitemap, entry, entry + entry],
+    ['wrong sitemap namespace', sitemap, 'www.sitemaps.org', 'foreign.invalid'],
+    ['malformed XML comment', sitemap, '</urlset>', '<!--sentinel -- invalid--></urlset>'],
+    ['unclosed sitemap root', sitemap, '</urlset>', ''],
+  ]) {
+    await t.test(name, () => {
+      const original = readFileSync(file, 'utf8');
+      assert.ok(original.includes(from));
+      writeFileSync(file, original.replace(from, to));
+      try { verify(1); } finally { writeFileSync(file, original); }
+    });
+  }
+});
+
+test('valid markup tolerates attribute order, HTML casing and inert decoys', (t) => {
+  const { verify, page, index, sitemap } = syntheticBuild(t);
+  const stale = '<a href="/blog/stale/">Stale</a>';
+  writeFileSync(index, readFileSync(index, 'utf8')
+    .replace('<a href="/blog/example/">', `<A title="1 > 0" HREF='/blog/example/'>`)
+    + `<!--${stale}--><script>const link = '${stale}';</script><template>${stale}</template>`);
+  writeFileSync(page, `
+    <head>
+      <!--<link rel="canonical" href="/blog/stale/">-->
+      <script>const text = '</head><meta property="og:type" content="website">';</script>
+      <LINK HREF='${site}/blog/example/' REL='alternate CANONICAL'>
+      <META CONTENT='article' PROPERTY='og:type'>
+    </head>
+    <nav aria-label="Article topics" class="journal-topics"><a href="/blog/topics/intro/">Intro</a></nav>`);
+  writeFileSync(sitemap, readFileSync(sitemap, 'utf8')
+    .replace('</urlset>', `<!--${sitemapEntry(site + '/blog/stale/')}--></urlset>`));
+  verify(0);
 });
 
 test('matching article canonical and sitemap URLs on another HTTPS domain fail verification', (t) => {
@@ -286,10 +349,10 @@ test('extra files and stale or foreign links fail even when all selected article
     for (const [file, extra] of [
       [index, `<a href="${url.replace(site, '')}">Extra</a>`],
       [topic, `<a href="${url.replace(site, '')}">Extra</a>`],
-      [sitemap, `<url><loc>${url}</loc></url>`],
+      [sitemap, sitemapEntry(url)],
     ]) {
       const original = readFileSync(file, 'utf8');
-      writeFileSync(file, original + extra);
+      writeFileSync(file, file === sitemap ? original.replace('</urlset>', extra + '</urlset>') : original + extra);
       verify(1);
       writeFileSync(file, original);
     }
@@ -304,7 +367,7 @@ test('an article body link cannot authorize a new topic route', (t) => {
     writeFileSync(file, readFileSync(file, 'utf8') + extra);
   mkdirSync(join(dist, route), { recursive: true });
   writeFileSync(join(dist, route, 'index.html'), readFileSync(index, 'utf8').replace(site + '/blog/', site + route));
-  writeFileSync(sitemap, readFileSync(sitemap, 'utf8') + `<url><loc>${site}${route}</loc></url>`);
+  writeFileSync(sitemap, readFileSync(sitemap, 'utf8').replace('</urlset>', sitemapEntry(site + route) + '</urlset>'));
   verify(1);
 });
 

@@ -39,8 +39,8 @@ export function setupProjectCarousel(root: HTMLElement) {
   let frame = 0;
   let wheelTimer: ReturnType<typeof setTimeout> | undefined;
   let wheelPending = false;
-  let suppressDragClick = false;
-  let pointer: { id: number; startX: number; startY: number; base: number; width: number; dragging: boolean } | undefined;
+  let suppressClick = false;
+  let pointer: { id: number; touch: boolean; startX: number; startY: number; base: number; width: number; dragging: boolean } | undefined;
 
   const render = () => {
     cards.forEach((card, index) => {
@@ -111,9 +111,9 @@ export function setupProjectCarousel(root: HTMLElement) {
   };
 
   cards.forEach((card, index) => card.addEventListener('click', (event) => {
-    // Ignore the compatibility click from a drag, never a keyboard activation
+    // Ignore the compatibility click from a drag or pinch, never a keyboard activation
     // or a new tap that arrives before a debounce timeout would have expired.
-    if (!suppressDragClick || event.detail === 0) pick(index);
+    if (!suppressClick || event.detail === 0) pick(index);
   }));
   previous.addEventListener('click', () => pick(selected - 1));
   next.addEventListener('click', () => pick(selected + 1));
@@ -154,9 +154,9 @@ export function setupProjectCarousel(root: HTMLElement) {
 
   stage.addEventListener('pointerdown', (event) => {
     if (pointer || !event.isPrimary || event.button !== 0) return;
-    suppressDragClick = false;
+    suppressClick = false;
     pointer = {
-      id: event.pointerId, startX: event.clientX, startY: event.clientY,
+      id: event.pointerId, touch: event.pointerType === 'touch', startX: event.clientX, startY: event.clientY,
       base: target, width: Math.max(120, cards[selected].offsetWidth * .81), dragging: false,
     };
   });
@@ -167,7 +167,7 @@ export function setupProjectCarousel(root: HTMLElement) {
     const dy = event.clientY - p.startY;
     if (!p.dragging) {
       if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { pointer = undefined; return; }
-      if (Math.abs(dx) < 8) return;
+      if (Math.abs(dx) < 8 || Math.abs(dx) <= Math.abs(dy)) return;
       cancelWheel();
       p.dragging = true;
       stage.setPointerCapture(event.pointerId);
@@ -175,26 +175,40 @@ export function setupProjectCarousel(root: HTMLElement) {
     }
     if (!motion.matches) move(p.base - dx / p.width);
   });
-  const finish = (event: PointerEvent, canceled: boolean) => {
+  // Chrome can treat a fast swipe as a native fling and consume the next tap.
+  // Only claim movement once this carousel owns a single-finger horizontal drag.
+  stage.addEventListener('touchmove', (event) => {
     const p = pointer;
-    if (!p || p.id !== event.pointerId) return;
+    if (!p?.touch || !p.dragging || !event.cancelable || event.touches.length !== 1) return;
+    // The first touchmove can arrive after a sideways nudge turned into a scroll.
+    const { clientX, clientY } = event.touches[0];
+    if (Math.abs(clientX - p.startX) > Math.abs(clientY - p.startY)) event.preventDefault();
+  }, { passive: false });
+
+  const finish = (id: number, endX?: number) => {
+    const p = pointer;
+    if (!p || p.id !== id) return;
     pointer = undefined;
+    suppressClick = p.dragging || endX === undefined;
     if (!p.dragging) return;
     delete root.dataset.dragging;
-    suppressDragClick = true;
-    const displacement = (p.startX - event.clientX) / p.width;
-    const index = canceled || Math.abs(displacement) < .14 ? selected
+    const displacement = endX === undefined ? 0 : (p.startX - endX) / p.width;
+    const index = Math.abs(displacement) < .14 ? selected
       : selected + Math.sign(displacement) * Math.max(1, Math.round(Math.abs(displacement)));
-    if (stage.hasPointerCapture(event.pointerId)) stage.releasePointerCapture(event.pointerId);
+    if (stage.hasPointerCapture(id)) stage.releasePointerCapture(id);
     pick(index);
   };
-  stage.addEventListener('pointerup', event => finish(event, false));
-  stage.addEventListener('pointercancel', event => finish(event, true));
+  // A pinch may start outside the stage and need not send pointercancel.
+  document.addEventListener('pointerdown', event => {
+    if (pointer?.touch && event.pointerType === 'touch' && !event.isPrimary) finish(pointer.id);
+  }, true);
+  stage.addEventListener('pointerup', event => finish(event.pointerId, event.clientX));
+  stage.addEventListener('pointercancel', event => finish(event.pointerId));
   stage.addEventListener('lostpointercapture', (event) => {
     // Touch starts with implicit capture on the hit card or its child. When
     // the stage takes over, that child's loss bubbles here; the stage has not
     // lost capture, so the gesture must continue.
-    if (event.target === stage) finish(event, true);
+    if (event.target === stage) finish(event.pointerId);
   });
   stage.addEventListener('pointerleave', event => {
     if (pointer && pointer.id === event.pointerId && !pointer.dragging) pointer = undefined;

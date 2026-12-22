@@ -49,7 +49,10 @@ function gestureFixture() {
     dataset = {};
     style = { setProperty() {} };
     offsetWidth = 200;
-    addEventListener(name, listener) { this.listeners.set(name, listener); }
+    addEventListener(name, listener, options) {
+      if (name === 'touchmove') assert.equal(options?.passive, false);
+      this.listeners.set(name, listener);
+    }
     setAttribute(name, value) { this.attributes.set(name, value); }
     emit(name, values = {}) { this.listeners.get(name)?.({ target: this, ...values }); }
     contains() { return false; }
@@ -77,15 +80,25 @@ function gestureFixture() {
   root.dataset.initialIndex = '1';
   root.querySelector = selector => nodes[selector];
   root.querySelectorAll = selector => selector === '[data-carousel-card]' ? cards : panels;
+  const document = new Node();
+  document.activeElement = null;
   Object.assign(sandbox, {
     matchMedia: () => ({ matches: true, addEventListener() {} }),
-    document: { activeElement: null }, clearTimeout,
+    document, clearTimeout,
   });
   sandbox.exports.setupProjectCarousel(root);
   return {
-    root, stage, count, cards, nodes, selection,
+    root, stage, count, cards, nodes, selection, document,
+    touchMove(clientX, clientY, fingers = 1, cancelable = true) {
+      let prevented = false;
+      const touches = Array(fingers).fill({ clientX, clientY });
+      stage.emit('touchmove', { touches, cancelable, preventDefault() { prevented = true; } });
+      return prevented;
+    },
     event(type, x, y, target = stage) {
-      stage.emit(type, { pointerId: 7, pointerType: 'touch', clientX: x, clientY: y, isPrimary: true, button: 0, target });
+      const event = { pointerId: 7, pointerType: 'touch', clientX: x, clientY: y, isPrimary: true, button: 0, target };
+      if (type === 'pointerdown') document.emit(type, event);
+      stage.emit(type, event);
     },
   };
 }
@@ -122,6 +135,7 @@ test("vertical touch movement is left to the browser, and a subsequent swipe sti
   const f = gestureFixture();
   f.event('pointerdown', 170, 100, f.cards[1]);
   f.event('pointermove', 165, 128, f.cards[1]);
+  assert.equal(f.touchMove(165, 128), false);
   f.event('pointercancel', 165, 128);
   assert.equal(f.stage.captured, null);
   assert.equal(f.count.textContent, '02 / 03');
@@ -129,6 +143,58 @@ test("vertical touch movement is left to the browser, and a subsequent swipe sti
   f.event('pointermove', 80, 101, f.cards[1]);
   f.event('pointerup', 80, 101);
   assert.equal(f.count.textContent, '03 / 03');
+});
+
+test("a horizontal swipe prevents native fling only during a cancelable single-touch drag", () => {
+  const f = gestureFixture();
+  f.event('pointerdown', 235, 100, f.cards[1]);
+  f.event('pointermove', 231, 102, f.cards[1]);
+  assert.equal(f.touchMove(231, 102), false, 'leave a tentative tap alone');
+  f.event('pointermove', 110, 100, f.cards[1]);
+  assert.equal(f.touchMove(110, 100), true, 'Chrome would consume the following tap to stop a fling');
+  assert.equal(f.touchMove(110, 100, 1, false), false);
+  assert.equal(f.touchMove(110, 100, 2), false);
+  f.event('pointerup', 110, 100);
+  assert.equal(f.touchMove(110, 100), false);
+  assert.equal(f.count.textContent, '03 / 03');
+  f.event('pointerdown', 40, 100, f.cards[1]);
+  f.event('pointerup', 40, 100, f.cards[1]);
+  f.cards[1].emit('click', { detail: 1 });
+  assert.equal(f.count.textContent, '02 / 03');
+});
+
+test("an initial sideways nudge does not block the first vertical touchmove", () => {
+  const f = gestureFixture();
+  f.event('pointerdown', 195, 555, f.cards[1]);
+  f.event('pointermove', 207, 555);
+  assert.equal(f.stage.captured, 7);
+  f.event('pointermove', 208, 535);
+  assert.equal(f.touchMove(208, 535), false);
+  f.event('pointercancel', 208, 535);
+  assert.equal(f.count.textContent, '02 / 03');
+});
+
+test("a second touch cancels even a captured drag without waiting for pointercancel", () => {
+  for (const dragging of [false, true]) {
+    const f = gestureFixture();
+    f.event('pointerdown', 200, 100, f.cards[1]);
+    if (dragging) f.event('pointermove', 160, 100);
+    // The other finger can land outside the carousel. Chrome may then send
+    // ordinary pointerup events with coordinates changed by the page zoom.
+    f.document.emit('pointerdown', { pointerId: 8, pointerType: 'touch', isPrimary: false });
+    assert.equal(f.stage.captured, null);
+    assert.equal('dragging' in f.root.dataset, false);
+    f.event('pointermove', 64, 100);
+    assert.equal(f.touchMove(64, 100), false);
+    f.event('pointerup', 64, 100);
+    f.cards[0].emit('click', { detail: 1 });
+    assert.equal(f.count.textContent, '02 / 03');
+    assert.equal(f.selection.textContent, undefined);
+    f.event('pointerdown', 200, 100, f.cards[1]);
+    f.event('pointermove', 100, 100);
+    f.event('pointerup', 100, 100);
+    assert.equal(f.count.textContent, '03 / 03');
+  }
 });
 
 test("a tap can select by click without switching into drag mode", () => {

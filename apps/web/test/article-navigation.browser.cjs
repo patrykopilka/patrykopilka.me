@@ -146,6 +146,8 @@ async function wheelIntoSection(page, id) {
   }, id);
   await page.mouse.move(1250, 400);
   await page.mouse.wheel(0, delta);
+  // Chrome may return from mouse.wheel before the scroll event reaches the page.
+  await page.waitForFunction(y => scrollY === y, expected, { timeout: 3000 });
   await waitForScroll(page);
   assert.equal(await page.evaluate(() => scrollY), expected);
   return expected;

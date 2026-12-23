@@ -5,7 +5,8 @@ import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { serializeOuter } from "parse5";
 import {
-  attr, elements, matchesTopicLabel, parseBlogPage, parseHtmlDocuments, verifyArticleLinks, verifyBlogLinks, verifyHeadingsAndIds,
+  articleSections, attr, elements, hiddenFromOutline, matchesTopicLabel, parseBlogPage,
+  parseHtmlDocuments, verifyArticleLinks, verifyBlogLinks, verifyHeadingsAndIds,
 } from "../../../scripts/blog-markup.mjs";
 
 const dist = fileURLToPath(new URL("../dist/", import.meta.url));
@@ -391,7 +392,7 @@ test("public output never includes raw article manuscripts or design controls", 
 });
 
 function headingText(node, scriptingEnabled) {
-  if (node.nodeName === "#text") return node.value;
+  if (node.nodeName === "#text") return hiddenFromOutline(node.parentNode) ? "" : node.value;
   if (!node.tagName || ["script", "style", "template"].includes(node.tagName)) return "";
   if (scriptingEnabled && node.tagName === "noscript") return "";
   return node.childNodes.map(child => headingText(child, scriptingEnabled)).join("");
@@ -417,13 +418,8 @@ function assertNumberedHeadings(html, path) {
         entries.set(href, link);
       }
     }
-    // Raw HTML and component headings can render exactly like Markdown.
-    // Only the headings collected by Astro belong to the generated outline.
-    const body = [...elements(article)];
-    const targets = body.filter(node => node.tagName === "h2"
-      && (!needsContents || attr(node, "data-article-section") !== undefined));
-    const lab = body.find(node => node.tagName === "section" && attr(node, "id") === "byte-lab"
-      && attr(node, "data-byte-lab") !== undefined);
+    const { headings, lab } = articleSections(article, path);
+    const targets = needsContents ? headings : [...elements(article)].filter(node => node.tagName === "h2");
     const labJump = nodes.some(node => node.tagName === "a" && attr(node, "href") === "#byte-lab"
       && hasClass(node.parentNode, "article-meta"));
     if (labJump) assert.ok(lab, `${path}: Byte lab contents link has no widget`);
@@ -530,6 +526,27 @@ test("every contents link needs a rendered article destination in the same scrip
   assert.throws(() => check(`<noscript>${stale}</noscript>`), /stale contents link/);
 });
 
+test("contents destinations must be visible through their ancestors in each scripting mode", () => {
+  const link = '<a href="#example"><span></span>Example</a>';
+  const heading = '<h2 data-article-section id="example">Example</h2>';
+  const check = (body, entry = link) => assertNumberedHeadings(
+    `<aside class="contents"><nav>${entry}</nav></aside><article class="article-body">${body}</article>`, "example");
+  check(`<div aria-hidden="false">${heading}</div><div hidden><h2>Raw example</h2></div>`);
+  check(`<div style="display:none; display:block">${heading}</div>`);
+  check(`<div style="visibility:hidden"><div style="visibility:visible">${heading}</div></div>`);
+  check(heading.replace("Example", '<span hidden>Decoration</span>Example'));
+  assert.throws(() => check(heading.replace("Example", '<span hidden>Example</span>')), /contents title/);
+  assert.throws(() => check(`<div style="display:none"><div style="visibility:visible">${heading}</div></div>`),
+    /hidden article destination/i);
+  for (const attrs of ['hidden', 'inert', 'aria-hidden="TRUE"', 'style="display: none !important"',
+    'style="display:none !important;display:block"', 'style="visibility:hidden"', 'style="content-visibility: hidden"']) {
+    assert.throws(() => check(heading.replace("<h2 ", `<h2 ${attrs} `)), /hidden article destination/i);
+    const wrapped = `<div ${attrs}><section>${heading}</section></div>`;
+    assert.throws(() => check(wrapped), /hidden article destination/i);
+    assert.throws(() => check(`<noscript>${wrapped}</noscript>`, `<noscript>${link}</noscript>`), /hidden article destination/i);
+  }
+});
+
 test("the Byte lab entry targets the widget and leaves its internal title alone", () => {
   const link = '<a href="#byte-lab"><span>↔</span>Interactive byte lab</a>';
   const widget = '<section id="byte-lab" data-byte-lab aria-labelledby="byte-lab-title"><h2 id="byte-lab-title">Byte lab</h2></section>';
@@ -542,6 +559,8 @@ test("the Byte lab entry targets the widget and leaves its internal title alone"
      </article>`, "example");
   check(link, widget);
   check("", widget, ["Intro"]);
+  assert.throws(() => check(link, `<div hidden>${widget}</div>`), /hidden article destination/i);
+  assert.throws(() => check("", `<div hidden>${widget}</div>`, ["Intro"]), /hidden article destination/i);
   assert.throws(() => check("", widget), /contents link/);
   assert.throws(() => check(link, ""), /contents link/);
   assert.throws(() => check(link, '<p id="byte-lab">Byte lab</p>'), /contents link/);

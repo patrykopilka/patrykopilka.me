@@ -272,6 +272,21 @@ function syntheticBuild(t, env = production) {
   return { verify, expectRejections, dist, index, topic, page, sitemap, selection };
 }
 
+test('postbuild rejects hidden article destinations without rejecting unrelated raw HTML', async (t) => {
+  const { page, verify, expectRejections } = syntheticBuild(t);
+  const heading = '<h2 data-article-section id="example">Example</h2>';
+  const body = `<aside class="contents"><nav>${linkTo('#example')}</nav></aside>
+    <article class="article-body"><div hidden><h2>Raw example</h2></div>${heading}</article>`;
+  writeFileSync(page, readFileSync(page, 'utf8').replace('<article></article>', body));
+  verify(0);
+  await expectRejections([
+    ['hidden section ancestor', page, heading, '<div hidden>$&</div>'],
+    ['inert heading', page, heading, heading.replace('<h2 ', '<h2 inert ')],
+    ['hidden fallback section', page, '</article>', '<noscript><div hidden><h2 data-article-section id="more">More</h2></div></noscript>$&'],
+    ['hidden widget', page, '</article>', '<section hidden id="byte-lab" data-byte-lab></section>$&'],
+  ]);
+});
+
 test('the pinned selection must render as articles linked by the Journal and sitemap', (t) => {
   const { verify, page, index, sitemap, selection } = syntheticBuild(t);
   verify(0);
@@ -605,10 +620,10 @@ test('preview, CI and public local builds verify only public routes without fetc
   }
 });
 
-test('the Pages web workspace installs both build-time parsers directly', () => {
+test('the Pages web workspace installs all build-time parsers directly', () => {
   // Pages runs npm install in apps/web, which skips root-only dependencies.
   const { dependencies, devDependencies } = JSON.parse(readFileSync(join(webRoot, 'package.json'), 'utf8'));
-  for (const parser of ['parse5', 'saxes']) {
+  for (const parser of ['inline-style-parser', 'parse5', 'saxes']) {
     assert.ok(dependencies?.[parser] || devDependencies?.[parser], `Missing web dependency: ${parser}`);
   }
 });

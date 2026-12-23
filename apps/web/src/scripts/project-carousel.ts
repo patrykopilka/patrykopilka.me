@@ -127,7 +127,11 @@ export function setupProjectCarousel(root: HTMLElement) {
     if (revealFrame) cancelAnimationFrame(revealFrame);
     revealFrame = 0;
   };
-  document.addEventListener('keydown', cancelReveal, true);
+  document.addEventListener('keydown', event => {
+    // A modifier alone leaves focus in place. The next key (e.g. Shift+Tab) can still take over.
+    if (['Shift', 'Control', 'Alt', 'Meta', 'AltGraph'].includes(event.key)) return;
+    cancelReveal();
+  }, true);
   document.addEventListener('wheel', cancelReveal, { capture: true, passive: true });
   const pick = (index: number, event?: KeyboardEvent | MouseEvent) => {
     cancelReveal();

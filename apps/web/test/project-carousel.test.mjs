@@ -174,8 +174,18 @@ test("pinch zoom pans to the largest readable focus target without scrolling the
   }
 });
 
-test("pinch zoom waits for the card to settle and respects later scrolling or focus changes", () => {
-  for (const action of [null, 'focus', 'keydown', 'wheel', 'pointerdown']) {
+test("zoomed focus waits for the card through modifier presses but yields to scrolling and navigation", () => {
+  for (const [action, expectedPans, event] of [
+    [null, 1], ['focus', 0], ['wheel', 0], ['pointerdown', 0],
+    ['keydown', 1, { key: 'Shift', shiftKey: true }],
+    ['keydown', 1, { key: 'Control', ctrlKey: true }],
+    ['keydown', 1, { key: 'Alt', altKey: true }],
+    ['keydown', 1, { key: 'Meta', metaKey: true }],
+    ['keydown', 1, { key: 'AltGraph' }],
+    ['keydown', 0, { key: 'PageDown' }],
+    ['keydown', 0, { key: 'Tab', shiftKey: true }],
+    ['keydown', 0, { key: 'End', ctrlKey: true }],
+  ]) {
     const f = gestureFixture(false);
     sandbox.window.visualViewport = { scale: 2, width: 512, height: 683 };
     const card = f.cards[2];
@@ -188,9 +198,9 @@ test("pinch zoom waits for the card to settle and respects later scrolling or fo
     f.paint();
     assert.equal(pans, 0);
     if (action === 'focus') f.nodes['[data-carousel-prev]'].focus();
-    else if (action) f.document.emit(action, { key: 'PageDown' });
+    else if (action) f.document.emit(action, event);
     for (let i = 0; i < 40; i++) f.paint();
-    assert.equal(pans, action ? 0 : 1, action);
+    assert.equal(pans, expectedPans, event?.key ?? action);
   }
 });
 

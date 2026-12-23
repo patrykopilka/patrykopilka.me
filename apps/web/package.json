@@ -20,6 +20,7 @@
     "tslib": "^2.6.2"
   },
   "devDependencies": {
+    "inline-style-parser": "0.2.6",
     "parse5": "7.3.0",
     "sass": "^1.94.0",
     "saxes": "6.0.0",

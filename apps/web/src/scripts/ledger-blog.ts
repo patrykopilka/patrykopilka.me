@@ -49,12 +49,26 @@ document.querySelectorAll<HTMLElement>('.article-body pre').forEach((pre,index)=
 
 const article = document.querySelector('.article-body');
 const progressBar = document.querySelector<HTMLElement>('#reading-progress');
-// The Byte lab's nested heading names the section but has no contents link.
-const sections = Array.from(document.querySelectorAll<HTMLAnchorElement>('.contents nav a[href^="#"]')).flatMap(link => {
-  const target = document.getElementById(link.getAttribute('href')!.slice(1));
-  return target ? [{ link, target }] : [];
+// Read in article order. The lab can move independently of its contents link,
+// and its internal title is not a section of its own.
+const links = new Map(Array.from(
+  document.querySelectorAll<HTMLAnchorElement>('.reading-layout > .contents > nav a[href^="#"]'),
+  link => [link.getAttribute('href')!.slice(1), link],
+));
+const sections = Array.from(article?.querySelectorAll<HTMLElement>(
+  'h2[data-article-section][id], section[data-byte-lab][id]',
+) ?? []).flatMap(target => {
+  const link = links.get(target.id);
+  return link ? [{ link, target }] : [];
 });
 let current = -1;
+
+function visibleTop(target: HTMLElement) {
+  // A hidden heading can report top=0 at every scroll position.
+  if (target.closest('[hidden], [inert], [aria-hidden="true" i]')) return null;
+  const visible = target.checkVisibility?.({ visibilityProperty: true }) ?? target.getClientRects().length;
+  return visible ? target.getBoundingClientRect().top : null;
+}
 
 function progress() {
   if (!progressBar && !sections.length) return;
@@ -63,15 +77,26 @@ function progress() {
   // against one reading line, even when several short chapters fit onscreen.
   const line = 80;
   let next = current;
-  while (next >= 0 && sections[next].target.getBoundingClientRect().top > line) next--;
-  while (next + 1 < sections.length && sections[next + 1].target.getBoundingClientRect().top <= line) next++;
-
-  // At the bottom, multiple anchors can land at the same scroll position.
   if (window.scrollY >= height - 1) {
-    const requested = sections.findIndex(({ target }) =>
-      target.matches(':target') && target.getBoundingClientRect().top >= 0);
-    if (requested !== -1) next = requested;
-    else if (height > 0) next = sections.length - 1;
+    // Several anchors can land at the bottom. Prefer the requested one
+    // while it is in view, otherwise use the last visible destination.
+    next = -1;
+    for (let i = sections.length - 1; i >= 0; i--) {
+      const { target } = sections[i];
+      const top = visibleTop(target);
+      if (top === null) continue;
+      if (next === -1 && (height > 0 || top <= line)) next = i;
+      if (top < 0) break;
+      if (target.matches(':target')) { next = i; break; }
+    }
+  } else {
+    while (next >= 0 && (visibleTop(sections[next].target) ?? Infinity) > line) next--;
+    for (let i = next + 1; i < sections.length; i++) {
+      const top = visibleTop(sections[i].target);
+      if (top === null) continue;
+      if (top > line) break;
+      next = i;
+    }
   }
 
   if (progressBar) {

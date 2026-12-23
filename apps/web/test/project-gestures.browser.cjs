@@ -29,8 +29,12 @@ async function openCarousel(t, options = {}) {
   return { page, touch, x, y, left, selected };
 }
 
-async function activateCard(page, key = 'Space', id = 'project-tools') {
+async function activateCard(page, key = 'Space', id) {
   await page.keyboard.press(key);
+  await waitForSettledCard(page, id);
+}
+
+async function waitForSettledCard(page, id = 'project-tools') {
   // With reduced motion the card centers synchronously, before the focus scroll runs.
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(resolve)));
   await page.waitForFunction(id => {
@@ -108,6 +112,27 @@ for (const [steps, target] of [[3, 'card'], [8, 'caption'], [9, 'title']]) {
     await assertVisible(active, scale, target);
   });
 }
+
+test('Shift during keyboard selection still reveals the zoomed project title', async t => {
+  const { page, touch } = await openCarousel(t, { viewport: { width: 844, height: 390 }, reducedMotion: 'no-preference' });
+  const { active, scale } = await pinchCard(page, touch, 8, 400, 180);
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  // Let Chrome pan to Next, then press Shift while the selected card is moving.
+  await page.waitForFunction(() => {
+    const next = document.querySelector('[data-carousel-next]:focus');
+    return next && next.getBoundingClientRect().bottom <= visualViewport.offsetTop + visualViewport.height;
+  }, null, { timeout: 1500 });
+  await page.keyboard.press('Space');
+  await page.waitForFunction(() => {
+    const card = document.querySelector('[aria-controls="project-tools"]:focus');
+    const shift = parseFloat(card?.style.getPropertyValue('--shift-x'));
+    return shift > 0 && shift < 12;
+  }, null, { timeout: 1500 });
+  await page.keyboard.press('Shift');
+  await waitForSettledCard(page);
+  await assertVisible(active, scale, 'title');
+});
 
 test('quick Tab then Space keeps the title in view on a zoomed tablet', async t => {
   const { page, touch } = await openCarousel(t, { viewport: { width: 834, height: 1194 }, reducedMotion: 'no-preference' });

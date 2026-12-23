@@ -42,7 +42,7 @@ test("wheel consumes only while moving toward an available slot", () => {
   }
 });
 
-function gestureFixture() {
+function gestureFixture(reducedMotion = true) {
   class Node {
     listeners = new Map();
     attributes = new Map();
@@ -55,6 +55,7 @@ function gestureFixture() {
     }
     setAttribute(name, value) { this.attributes.set(name, value); }
     emit(name, values = {}) { this.listeners.get(name)?.({ target: this, ...values }); }
+    getBoundingClientRect() { return { width: this.offsetWidth, height: this.offsetHeight }; }
     contains() { return false; }
     focus() { sandbox.document.activeElement = this; }
   }
@@ -87,8 +88,9 @@ function gestureFixture() {
   document.activeElement = null;
   const frames = [];
   Object.assign(sandbox, {
-    matchMedia: () => ({ matches: true, addEventListener() {} }),
+    matchMedia: () => ({ matches: reducedMotion, addEventListener() {} }),
     requestAnimationFrame: callback => frames.push(callback),
+    cancelAnimationFrame: id => { frames[id - 1] = null; },
     window: {
       innerHeight: 390,
       scrollBy({ top, behavior }) {
@@ -101,7 +103,7 @@ function gestureFixture() {
   sandbox.exports.setupProjectCarousel(root);
   return {
     root, stage, count, cards, nodes, selection, document,
-    paint() { frames.splice(0).forEach(callback => callback()); },
+    paint() { frames.splice(0).forEach(callback => callback?.()); },
     touchMove(clientX, clientY, fingers = 1, cancelable = true) {
       let prevented = false;
       const touches = Array(fingers).fill({ clientX, clientY });
@@ -135,36 +137,60 @@ test("keyboard activation reveals the focused card without moving the page on a 
   }
 });
 
-test("focus scrolling uses the visible part of a pinched page and preserves pointer placement", () => {
-  for (const height of [331.5, 78]) {
+test("pinch zoom pans to the largest readable focus target without scrolling the layout viewport", () => {
+  for (const [width, height, target, inline] of [
+    [201, 308, 'card', 'center'],
+    [201, 306.8, 'card', 'center'],
+    [220, 110, 'caption', 'center'],
+    [148, 72, 'caption', 'start'],
+    [148, 52, 'title', 'start'],
+  ]) {
     for (const detail of [0, 1]) {
       const f = gestureFixture();
-      const viewport = { scale: 390 / height, height, width: 844 * height / 390, offsetTop: 20 };
-      f.cards[2].querySelector = () => ({ offsetWidth: 170 });
-      f.stage.style.scrollMarginInlineStart = '0px';
-      sandbox.window.visualViewport = viewport;
-      let panned = false;
-      f.stage.scrollIntoView = ({ inline, behavior }) => {
-        assert.equal(inline, 'center');
-        assert.equal(behavior, 'instant');
-        assert.equal(parseFloat(f.stage.style.scrollMarginInlineStart) > 0, viewport.width < 170);
-        panned = true;
-        viewport.offsetTop = 390 - height; // Panning can also move the visual viewport vertically.
-      };
+      const card = f.cards[2];
+      // offsetHeight rounds the actual height up to 307.
+      card.getBoundingClientRect = () => ({ width: 200, height: 306.66 });
+      const title = { style: {}, getBoundingClientRect: () => ({ width: 170, height: 40 }) };
+      const caption = { style: {}, getBoundingClientRect: () => ({ width: 170, height: 57 }), querySelector: () => title };
+      card.querySelector = () => caption;
+      sandbox.window.visualViewport = { scale: 390 / height, width, height };
+      let panned;
+      for (const [name, node] of Object.entries({ card, caption, title })) {
+        node.style.scrollMarginInlineStart = '0px';
+        node.scrollIntoView = options => {
+          panned = name;
+          assert.deepEqual({ ...options }, { inline, block: 'center', behavior: 'instant' });
+          assert.equal(node.style.scrollMarginInlineStart, inline === 'start' ? '1px' : '0px');
+        };
+      }
       const next = f.nodes['[data-carousel-next]'];
       next.focus();
       next.emit('click', { detail });
       f.paint();
-      assert.equal(panned, detail === 0);
-      assert.equal(f.stage.style.scrollMarginInlineStart, '0px');
-      if (detail === 1) assert.equal(f.stage.top, -238);
-      else {
-        const card = f.cards[2];
-        const top = f.stage.top + card.offsetTop - viewport.offsetTop;
-        if (card.offsetHeight <= height) assert.ok(top >= 0 && top + card.offsetHeight <= height);
-        else assert.equal(top + card.offsetHeight, height);
-      }
+      assert.equal(panned, detail === 0 ? target : undefined);
+      assert.equal(f.stage.top, -238);
+      for (const node of [card, caption, title]) assert.equal(node.style.scrollMarginInlineStart, '0px');
     }
+  }
+});
+
+test("pinch zoom waits for the card to settle and respects later scrolling or focus changes", () => {
+  for (const action of [null, 'focus', 'keydown', 'wheel', 'pointerdown']) {
+    const f = gestureFixture(false);
+    sandbox.window.visualViewport = { scale: 2, width: 512, height: 683 };
+    const card = f.cards[2];
+    card.querySelector = () => null;
+    let pans = 0;
+    card.scrollIntoView = () => pans++;
+    const next = f.nodes['[data-carousel-next]'];
+    next.focus();
+    next.emit('click', { detail: 0 });
+    f.paint();
+    assert.equal(pans, 0);
+    if (action === 'focus') f.nodes['[data-carousel-prev]'].focus();
+    else if (action) f.document.emit(action, { key: 'PageDown' });
+    for (let i = 0; i < 40; i++) f.paint();
+    assert.equal(pans, action ? 0 : 1, action);
   }
 });
 

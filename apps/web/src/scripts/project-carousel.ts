@@ -19,6 +19,24 @@ export function carouselWheel(
   return { next, consume: next !== position };
 }
 
+function revealZoomedCard(card: HTMLButtonElement, viewport: VisualViewport) {
+  // scrollIntoView can pan the visual viewport even when the whole document
+  // fits the layout viewport. Show the caption or just its title if needed.
+  const caption = card.querySelector<HTMLElement>('.card-caption') ?? card;
+  const box = card.getBoundingClientRect();
+  let target: HTMLElement = card;
+  if (box.width > viewport.width || box.height > viewport.height) {
+    target = caption.getBoundingClientRect().height <= viewport.height
+      ? caption : caption.querySelector('strong') ?? caption;
+  }
+  // Leave room for pixel rounding at the start of an oversized line of text.
+  const wide = target.getBoundingClientRect().width > viewport.width;
+  const margin = target.style.scrollMarginInlineStart;
+  if (wide) target.style.scrollMarginInlineStart = '1px';
+  target.scrollIntoView({ inline: wide ? 'start' : 'center', block: 'center', behavior: 'instant' });
+  if (wide) target.style.scrollMarginInlineStart = margin;
+}
+
 export function setupProjectCarousel(root: HTMLElement) {
   const stage = root.querySelector<HTMLElement>('[data-carousel-stage]');
   const controls = root.querySelector<HTMLElement>('[data-carousel-controls]');
@@ -103,7 +121,16 @@ export function setupProjectCarousel(root: HTMLElement) {
     clearTimeout(wheelTimer);
     wheelPending = false;
   };
+  // While a card is moving, let the next user action take over scrolling.
+  let revealFrame = 0;
+  const cancelReveal = () => {
+    if (revealFrame) cancelAnimationFrame(revealFrame);
+    revealFrame = 0;
+  };
+  document.addEventListener('keydown', cancelReveal, true);
+  document.addEventListener('wheel', cancelReveal, { capture: true, passive: true });
   const pick = (index: number, event?: KeyboardEvent | MouseEvent) => {
+    cancelReveal();
     cancelWheel();
     const shortcut = event?.type === 'keydown';
     updateSelected(index, shortcut);
@@ -113,20 +140,17 @@ export function setupProjectCarousel(root: HTMLElement) {
     // Only keyboard shortcuts and zero-detail clicks need focus scrolling.
     if (!shortcut && event?.detail !== 0) return;
     const card = cards[selected];
-    // Tab can leave a pending smooth scroll. Wait for its next frame and
-    // measure the resting slot while the selected card is still moving.
-    requestAnimationFrame(() => {
-      if (document.activeElement !== card) return;
+    // Tab can leave a pending smooth scroll. Wait at least one frame.
+    revealFrame = requestAnimationFrame(function reveal() {
+      revealFrame = 0;
+      if (document.activeElement !== card || pointer || wheelPending) return;
       const viewport = window.visualViewport;
       if (viewport && viewport.scale > 1) {
-        // Pinch zoom can leave the resting slot off to one side. Center the
-        // stage before measuring, since this can also change the vertical pan.
-        // If the caption itself is too wide, align its start with a pixel to spare.
-        const width = card.querySelector<HTMLElement>('.card-caption')?.offsetWidth ?? 0;
-        const margin = stage.style.scrollMarginInlineStart;
-        if (width > viewport.width) stage.style.scrollMarginInlineStart = `${width - viewport.width + 2}px`;
-        stage.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'instant' });
-        stage.style.scrollMarginInlineStart = margin;
+        // Native panning follows the transformed bounds, so wait for the
+        // selected card to reach its resting position.
+        if (frame) revealFrame = requestAnimationFrame(reveal);
+        else revealZoomedCard(card, viewport);
+        return;
       }
       const top = stage.getBoundingClientRect().top + card.offsetTop - (viewport?.offsetTop ?? 0);
       const room = (viewport?.height ?? window.innerHeight) - card.offsetHeight;
@@ -227,6 +251,7 @@ export function setupProjectCarousel(root: HTMLElement) {
   };
   // A pinch may start outside the stage and need not send pointercancel.
   document.addEventListener('pointerdown', event => {
+    cancelReveal();
     if (pointer?.touch && event.pointerType === 'touch' && !event.isPrimary) finish(pointer.id);
   }, true);
   stage.addEventListener('pointerup', event => finish(event.pointerId, event.clientX));

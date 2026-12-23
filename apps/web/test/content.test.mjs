@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import vm from "node:vm";
 import { existsSync, readFileSync } from "node:fs";
 import ts from "typescript";
-import { articleOutline } from "../src/scripts/article-outline.mjs";
+import { articleOutline, markArticleSections } from "../src/scripts/article-outline.mjs";
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 const data = read("../src/data/experience.ts");
@@ -16,6 +16,19 @@ const output = ts.transpileModule(data, {
 const context = { exports: {} };
 vm.runInNewContext(output, context);
 const entry = context.exports.ibmExperience;
+
+test("only headings collected by Astro receive the article section marker", () => {
+  const heading = { type: "element", tagName: "h2", properties: { id: "intro" } };
+  const nodes = [
+    { type: "raw", value: '<h2 id="raw">Example</h2>' },
+    { type: "mdxJsxFlowElement", name: "h2" },
+    { type: "element", tagName: "h3", properties: {} },
+  ];
+  const unchanged = structuredClone(nodes);
+  markArticleSections()({ type: "root", children: [...nodes, { type: "element", tagName: "section", children: [heading] }] });
+  assert.deepEqual(nodes, unchanged);
+  assert.deepEqual(heading.properties, { id: "intro", "data-article-section": "" });
+});
 
 test("article contents preserve authored chapter numbers, titles and anchors", () => {
   const headings = [

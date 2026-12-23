@@ -12,6 +12,8 @@ Run the ordered commands in the [README](../README.md#check-a-change). The [CI w
 
 CI runs simulated gesture tests. The optional Chrome checks below cover browser behavior. A physical phone still helps verify touch input and scrolling.
 
+In an article build, `test:build` checks the contents in both directions. Each section collected by Astro needs a matching link, and each link must resolve to a rendered section or the Byte lab widget. A rehype plugin marks the collected headings with `data-article-section` so raw HTML and component headings can appear without a contents entry.
+
 ## Chrome gesture tests
 
 With Google Chrome installed, build the site and run `npm --workspace web run preview`. In a second terminal, run the following from the repository root. Set `TEST_SITE` if the local preview uses a URL other than `http://localhost:4321`.
@@ -22,7 +24,9 @@ npm install --prefix "$test_tools" --no-save playwright-core@1.66.1
 NODE_PATH="$test_tools/node_modules" node --test apps/web/test/project-gestures.browser.cjs
 ```
 
-The tests send native touch and keyboard input to headless Chrome. They check a rapid tap after a swipe, pinch zoom with the second finger inside and outside the carousel, and vertical scrolling after a sideways nudge. At 844 × 390 they also check that keyboard activation brings the focused card fully into view with motion enabled and reduced. After a pinch, the checks use the visual viewport and verify that the zoom level stays unchanged. When the card is too large to fit, they check its caption or project name.
+The tests send native touch and keyboard input to headless Chrome. They check a rapid tap after a swipe, pinch zoom with the second finger inside and outside the carousel, and vertical scrolling after a sideways nudge.
+
+Keyboard tests cover landscape phones and portrait tablets, including a page with no vertical scroll range. They check focus with normal and reduced motion, rapid Tab followed by Space, and pressing Enter on an already readable caption. After a pinch, the focused card should fit inside the visual viewport at the same zoom level. When space is limited, the caption or project name should remain visible.
 
 ## Browser checklist
 

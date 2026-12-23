@@ -404,7 +404,7 @@ function assertNumberedHeadings(html, path) {
     if (!article) continue;
     const textOf = (...parts) => parts.map(part => headingText(part, scriptingEnabled))
       .join("").replace(/\s+/g, " ").trim();
-    const contents = nodes.find(node => node.tagName === "aside" && hasClass(node, "contents"));
+    const contents = article.parentNode.childNodes.find(node => node.tagName === "aside" && hasClass(node, "contents"));
     const needsContents = contents || hasClass(article.parentNode, "reading-layout");
     const entries = new Map();
     if (contents) {
@@ -417,20 +417,26 @@ function assertNumberedHeadings(html, path) {
         entries.set(href, link);
       }
     }
-    for (const node of elements(article)) {
-      if (node.tagName !== "h2") continue;
+    // Raw HTML and component headings can render exactly like Markdown.
+    // Only the headings collected by Astro belong to the generated outline.
+    const body = [...elements(article)];
+    const targets = body.filter(node => node.tagName === "h2"
+      && (!needsContents || attr(node, "data-article-section") !== undefined));
+    const lab = body.find(node => node.tagName === "section" && attr(node, "id") === "byte-lab"
+      && attr(node, "data-byte-lab") !== undefined);
+    const labJump = nodes.some(node => node.tagName === "a" && attr(node, "href") === "#byte-lab"
+      && hasClass(node.parentNode, "article-meta"));
+    if (labJump) assert.ok(lab, `${path}: Byte lab contents link has no widget`);
+    // The byte-order template inserts the widget link after its second heading.
+    if (lab && (entries.has("#byte-lab") || (labJump && targets.length >= 2))) targets.push(lab);
+    for (const node of targets) {
       const id = attr(node, "id");
-      const text = textOf(node);
+      const text = node === lab ? "Interactive byte lab" : textOf(node);
       const prefix = /^(\d+)\. (?=\S)/.exec(text);
       // A dot between digits belongs to the title, as in "4.2 limits".
       if (!prefix && /^\d+(?:[:) ]|\.(?!\d))/.test(text)) {
         assert.fail(`${path}: section number needs a period separator`);
       }
-      const link = entries.get(`#${id}`);
-      // Inline widgets such as the Byte lab can supply their own section title.
-      // Astro includes its generated footnote section in the outline.
-      if (!link && !prefix && node.parentNode.tagName === "section"
-        && attr(node.parentNode, "data-footnotes") === undefined) continue;
       if (!needsContents && !prefix) continue;
       assert.ok(id, `${path}: section anchor is missing`);
       if (!needsContents) {
@@ -438,13 +444,16 @@ function assertNumberedHeadings(html, path) {
           `${path}: section link is missing`);
         continue;
       }
+      const link = entries.get(`#${id}`);
       assert.ok(link, `${path}: contents link is missing`);
+      entries.delete(`#${id}`);
       const label = link.childNodes.find(child => child.tagName === "span");
-      const expected = prefix ? prefix[1].padStart(2, "0") : "";
+      const expected = node === lab ? "↔" : prefix ? prefix[1].padStart(2, "0") : "";
       assert.equal(label && textOf(label), expected, `${path}: contents number must match its heading`);
       const title = textOf(...link.childNodes.filter(child => child !== label));
       assert.equal(title, prefix ? text.slice(prefix[0].length) : text, `${path}: contents title must match its heading`);
     }
+    assert.equal(entries.size, 0, `${path}: stale contents link`);
   }
 }
 
@@ -460,7 +469,8 @@ test("contents numbers follow the linked heading even with unnumbered sections",
     <a href="#lab"><span></span>Example</a>
     <a href="#next"><span>10</span>Next</a>
   </nav></aside><article class="article-body">
-    <h2 id="first">01. First</h2><h2 id="lab">Example</h2><h2 id="next">10. Next</h2>
+    <h2 data-article-section id="first">01. First</h2><h2 data-article-section id="lab">Example</h2>
+    <h2 data-article-section id="next">10. Next</h2>
   </article>`;
   assertNumberedHeadings(html, "example");
   assert.throws(() => assertNumberedHeadings(html.replace(">01<", ">00<"), "example"), /contents number/);
@@ -474,14 +484,14 @@ test("contents numbers follow the linked heading even with unnumbered sections",
   assert.throws(() => check(example + example), /duplicate contents link/);
   assert.throws(() => check(`<noscript>${example}</noscript>`), /contents link/);
   assert.throws(() => check(example.replace("<span></span>", "<span><noscript>05</noscript></span>")), /contents number/);
-  const missing = '<div class="reading-layout"><article class="article-body"><h2 id="lab">Example</h2></article></div>';
+  const missing = '<div class="reading-layout"><article class="article-body"><h2 data-article-section id="lab">Example</h2></article></div>';
   assert.throws(() => assertNumberedHeadings(missing, "example"), /contents link/);
 });
 
 test("decimal headings keep their full title and an empty contents number", () => {
   const check = (text, number = "") => assertNumberedHeadings(
     `<aside class="contents"><nav><a href="#limits"><span>${number}</span>${text}</a></nav></aside>
-     <article class="article-body"><h2 id="limits"><em>${text}</em></h2></article>`, "example");
+     <article class="article-body"><h2 data-article-section id="limits"><em>${text}</em></h2></article>`, "example");
   for (const title of ["4.2 limits", "4.2.1 details", "3.14", "0.5 GB &amp; up"]) {
     check(title);
     assert.throws(() => check(title, "04"), /contents number/);
@@ -491,14 +501,53 @@ test("decimal headings keep their full title and an empty contents number", () =
   }
 });
 
-test("the Byte lab's nested title is separate from an ordinary unnumbered heading", () => {
-  const contents = '<aside class="contents"><nav><a href="#byte-lab"><span>↔</span>Interactive byte lab</a></nav></aside>';
-  const title = '<h2 id="byte-lab-title">Byte lab</h2>';
-  const check = body => assertNumberedHeadings(`${contents}<article class="article-body">${body}</article>`, "example");
-  check(`<section id="byte-lab" data-byte-lab aria-labelledby="byte-lab-title">${title}</section>`);
-  check('<section><h2 id="sample">Demo example</h2></section>');
-  assert.throws(() => check('<section data-footnotes><h2 id="footnote-label">Footnotes</h2></section>'), /contents link/);
-  assert.throws(() => check(title), /contents link/);
+test("raw HTML and component headings can coexist with generated article sections", () => {
+  const raw = '<h2 id="demo">Demo</h2><h2>1 Intro</h2><section><div><h2>Nested example</h2></div></section>';
+  const check = (body, nav = "") => assertNumberedHeadings(
+    `<div class="reading-layout">${nav}<article class="article-body">${body}</article></div>`, "example");
+  const nav = '<aside class="contents"><nav><a href="#intro"><span></span>Intro</a></nav></aside>';
+  const intro = '<h2 data-article-section="" id="intro">Intro</h2>';
+  check(raw);
+  check(`<aside class="contents"><nav><a href="#demo">Example</a></nav>${raw}</aside>`);
+  check(raw + intro, nav);
+  assert.throws(() => check(raw + intro, nav.replace("#intro", "#demo")), /contents link/);
+  assert.throws(() => check(raw + `<section>${intro}</section>`), /contents link/);
+  assert.throws(() => check('<section data-footnotes><h2 data-article-section id="footnote-label">Footnotes</h2></section>'), /contents link/);
+});
+
+test("every contents link needs a rendered article destination in the same scripting mode", () => {
+  const check = (extra, target = "") => assertNumberedHeadings(
+    `<aside class="contents"><nav><a href="#intro"><span></span>Intro</a>${extra}</nav></aside>
+     <article class="article-body"><h2 data-article-section id="intro">Intro</h2>${target}</article>`, "example");
+  const stale = '<a href="#omitted"><span></span>Omitted</a>';
+  const heading = '<h2 data-article-section id="omitted">Omitted</h2>';
+  check(stale, heading);
+  check(`<noscript>${stale}</noscript>`, `<noscript>${heading}</noscript>`);
+  for (const target of ["", '<p id="omitted">Omitted</p>', '<h2 id="omitted">Omitted</h2>',
+    `<template>${heading}</template>`, `<noscript>${heading}</noscript>`]) {
+    assert.throws(() => check(stale, target), /stale contents link/);
+  }
+  assert.throws(() => check(`<noscript>${stale}</noscript>`), /stale contents link/);
+});
+
+test("the Byte lab entry targets the widget and leaves its internal title alone", () => {
+  const link = '<a href="#byte-lab"><span>↔</span>Interactive byte lab</a>';
+  const widget = '<section id="byte-lab" data-byte-lab aria-labelledby="byte-lab-title"><h2 id="byte-lab-title">Byte lab</h2></section>';
+  const check = (entry, body, titles = ["Intro", "Example"]) => assertNumberedHeadings(
+    `<div class="article-meta"><a href="#byte-lab">Jump to byte lab</a></div>
+     <aside class="contents"><nav>
+       ${titles.map(t => `<a href="#${t}"><span></span>${t}</a>`).join("")}${entry}
+     </nav></aside><article class="article-body">
+       ${titles.map(t => `<h2 data-article-section id="${t}">${t}</h2>`).join("")}${body}
+     </article>`, "example");
+  check(link, widget);
+  check("", widget, ["Intro"]);
+  assert.throws(() => check("", widget), /contents link/);
+  assert.throws(() => check(link, ""), /contents link/);
+  assert.throws(() => check(link, '<p id="byte-lab">Byte lab</p>'), /contents link/);
+  assert.throws(() => check(link.replace("↔", "02"), widget), /contents number/);
+  assert.throws(() => check(link.replace("#byte-lab", "#byte-lab-title"), widget), /contents link/);
+  assert.throws(() => check(link, widget + '<h2 data-article-section id="another">Another section</h2>'), /contents link/);
 });
 
 test("only article sections need numbering and live anchor links", () => {

@@ -1,1 +1,30 @@
-<section id="byte-lab" class="byte-lab" aria-labelledby="byte-lab-title"><p class="section-number">INTERACTIVE / THE BYTE LAB</p><h2 id="byte-lab-title">See the same value<br>from both sides.</h2><p>Edit a 32-bit hexadecimal value. The rows below show the actual byte sequence from the lowest address to the highest.</p><div class="lab"><div class="lab-top"><label for="hex-input">UNSIGNED 32-BIT VALUE</label><span>LIVE / INTERACTIVE</span></div><div class="hex-field"><span>0x</span><input id="hex-input" aria-describedby="hex-help hex-error" value="12345678" maxlength="10" inputmode="text" spellcheck="false" autocapitalize="characters" autocomplete="off"><button id="reset-value" title="Reset value" aria-label="Reset value to 12345678">↺</button></div><p id="hex-help">1–8 hex digits. An optional 0x prefix is accepted.</p><p id="hex-error" role="alert" hidden>Use 1–8 hexadecimal digits (0–9, A–F).</p><div class="lab-address"><span>ADDRESS</span><span>+0</span><span>+1</span><span>+2</span><span>+3</span></div><div class="lab-row"><span>BIG<span class="lab-endian">-ENDIAN</span></span><output id="big-bytes" aria-live="polite"></output></div><div class="lab-row"><span>LITTLE<span class="lab-endian">-ENDIAN</span></span><output id="little-bytes" aria-live="polite"></output></div><div class="lab-explainer"><span>DECIMAL VALUE</span><output id="decimal-value"></output></div><p class="lab-result" id="lab-result"></p></div></section>
+---
+import { decodeHex } from '../../scripts/byte-order';
+const example = decodeHex('12345678')!;
+---
+<section id="byte-lab" class="byte-lab" data-byte-lab aria-labelledby="byte-lab-title">
+  <p class="section-number">THE BYTE LAB / SYNTHETIC EXAMPLE</p>
+  <h2 id="byte-lab-title">See the same value<br />from both sides.</h2>
+  <p>Read each row from the lowest address to the highest. Both rows store the same unsigned 32-bit value.</p>
+  <div class="lab">
+    <div class="lab-top"><label for="hex-input">UNSIGNED 32-BIT VALUE</label></div>
+    <div class="hex-field">
+      <span id="hex-prefix" aria-hidden="true">0x</span>
+      <input id="hex-input" aria-describedby="hex-help" value={example.hex} readonly spellcheck="false" autocapitalize="characters" autocomplete="off" />
+      <button type="button" id="reset-value" title="Reset value" aria-label={`Reset value to ${example.hex}`} hidden>↺</button>
+    </div>
+    <p id="hex-help">The input is in hexadecimal.</p>
+    <p id="hex-error" role="alert" hidden>Use 1–8 hexadecimal digits (0–9, A–F).</p>
+    <div class="lab-address"><span>ADDRESS</span><span>+0</span><span>+1</span><span>+2</span><span>+3</span></div>
+    <div class="lab-row">
+      <span>BIG-ENDIAN</span>
+      <output for="hex-input" id="big-bytes" aria-label="Big-endian bytes" aria-live="off">{example.bytes.map(byte => <b>{byte}</b>)}</output>
+    </div>
+    <div class="lab-row">
+      <span>LITTLE-ENDIAN</span>
+      <output for="hex-input" id="little-bytes" aria-label="Little-endian bytes" aria-live="off">{example.reversed.map(byte => <b>{byte}</b>)}</output>
+    </div>
+    <div class="lab-explainer"><span>DECIMAL VALUE</span><output for="hex-input" id="decimal-value" aria-label="Decimal value" aria-live="off">{example.value.toLocaleString('en-US')}</output></div>
+    <p class="lab-result" role="status" id="lab-result">{example.comparison}</p>
+  </div>
+</section>

@@ -10,7 +10,19 @@ Run the ordered commands in the [README](../README.md#check-a-change). The [CI w
 - `web run test:build`: generated route list, headings/IDs, internal page links/assets, canonical URLs, selected content, planet artwork, and the bundled wave license.
 - `api test`: TypeScript compilation and Hono route tests. The Durable Object binding is mocked; these tests do not verify real Cloudflare persistence, concurrency, or deployment.
 
-There is no configured lint script, full accessibility audit, or automated browser suite. Unit tests with simulated touch events do not replace a physical-phone test.
+CI runs simulated gesture tests. The optional Chrome checks below cover browser behavior. A physical phone still helps verify touch input and scrolling.
+
+## Chrome gesture tests
+
+With Google Chrome installed, build the site and run `npm --workspace web run preview`. In a second terminal, run the following from the repository root. Set `TEST_SITE` if the local preview uses a URL other than `http://localhost:4321`.
+
+```sh
+test_tools=$(mktemp -d)
+npm install --prefix "$test_tools" --no-save playwright-core@1.66.1
+NODE_PATH="$test_tools/node_modules" node --test apps/web/test/project-gestures.browser.cjs
+```
+
+The tests send native touch input to headless Chrome. They check a rapid tap after a swipe, pinch zoom with the second finger inside and outside the carousel, and vertical scrolling after a sideways nudge.
 
 ## Browser checklist
 

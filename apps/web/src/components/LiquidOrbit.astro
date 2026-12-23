@@ -3,7 +3,7 @@ import { getCollection } from "astro:content";
 import { topicLinks } from "../scripts/blog-topics";
 const published = await getCollection("blog", ({ data }) => !data.draft);
 const destinations = Array.from(new Set([
-  "/", "/about/", "/blog/", "/projects/", "/resume/",
+  "/about/", "/blog/", "/projects/", "/resume/",
   ...published.map(({ slug }) => `/blog/${slug}/`),
   ...topicLinks(published.flatMap(({ data }) => data.tags)).map(({ href }) => href),
 ])).sort();
@@ -11,29 +11,112 @@ const destinations = Array.from(new Set([
 <section id="stage" aria-label="Orbit and liquid Core" data-orbit-scene data-motion="paused" data-reveal="closed" data-card-ready="false" data-liquid-orbit data-destinations={JSON.stringify(destinations)}>
 <svg class="orbit-path" viewBox="0 0 900 470" preserveAspectRatio="none" aria-hidden="true"><ellipse cx="450" cy="235" rx="344" ry="170"/><ellipse cx="450" cy="235" rx="369" ry="189"/><path d="M450 37v396M61 235h778"/></svg>
 <div id="planet-group" role="group" aria-label="Choose a planet">
-<a class="planet-link" href="/blog/" data-planet="neptune" aria-controls="reveal-card" aria-expanded="false" style="--x:78%;--y:24%;--planetglow:#80cbb4"><span class="sphere"><img src="/images/solar-planets/neptune.webp" alt="" width="76" height="76"></span><strong>Writing</strong><small>01 / FIELD NOTES</small></a>
-<a class="planet-link" href="/resume/" data-planet="saturn" aria-controls="reveal-card" aria-expanded="false" style="--x:77%;--y:76%;--planetglow:#dbbd83"><span class="sphere saturn"><img src="/images/solar-planets/saturn.webp" alt="" width="76" height="76"></span><strong>Résumé</strong><small>02 / EXPERIENCE</small></a>
-<a class="planet-link" href="/about/" data-planet="earth" aria-controls="reveal-card" aria-expanded="false" style="--x:22%;--y:24%;--planetglow:#81da92"><span class="sphere"><img src="/images/solar-planets/earth.webp" alt="" width="76" height="76"></span><strong>About</strong><small>03 / BACKGROUND</small></a>
-<a class="planet-link" href="/projects/" data-planet="jupiter" aria-controls="reveal-card" aria-expanded="false" style="--x:23%;--y:76%;--planetglow:#d2b291"><span class="sphere"><img src="/images/solar-planets/jupiter.webp" alt="" width="76" height="76"></span><strong>Projects</strong><small>04 / WORKBENCH</small></a>
+<a class="planet-link" href="/blog/" data-planet="neptune" style="--x:78%;--y:24%;--planetglow:#80cbb4"><span class="sphere"><img src="/images/solar-planets/neptune.webp" alt="" width="76" height="76"></span><strong>Writing</strong><small>01 / FIELD NOTES</small></a>
+<a class="planet-link" href="/resume/" data-planet="saturn" style="--x:77%;--y:76%;--planetglow:#dbbd83"><span class="sphere saturn"><img src="/images/solar-planets/saturn.webp" alt="" width="76" height="76"></span><strong>Résumé</strong><small>02 / EXPERIENCE</small></a>
+<a class="planet-link" href="/about/" data-planet="earth" style="--x:22%;--y:24%;--planetglow:#81da92"><span class="sphere"><img src="/images/solar-planets/earth.webp" alt="" width="76" height="76"></span><strong>About</strong><small>03 / BACKGROUND</small></a>
+<a class="planet-link" href="/projects/" data-planet="jupiter" style="--x:23%;--y:76%;--planetglow:#d2b291"><span class="sphere"><img src="/images/solar-planets/jupiter.webp" alt="" width="76" height="76"></span><strong>Projects</strong><small>04 / WORKBENCH</small></a>
 </div>
 <div class="chamber"><svg class="core-fallback" viewBox="0 0 160 160" aria-hidden="true"><path d="m80 24 47 28v55l-47 28-47-28V52z M33 52l47 28 47-28 M80 80v55 M80 24v56"/></svg><canvas id="core" width="620" height="530" aria-hidden="true"></canvas>
 <button type="button" id="cube-trigger" hidden aria-label="Surprise me with a page on patrykopilka.me"></button>
 <span id="journey-status" class="sr-only" role="status"></span>
-<div id="reveal-card" class="reveal" hidden inert><p id="card-index" class="eyebrow"></p><h3 id="card-title"></h3><p id="card-copy"></p><a id="card-link" href="/blog/"></a><button id="close" type="button" aria-label="Close preview">×</button></div>
+<div id="preview-slot">
+<div id="reveal-card" class="reveal" tabindex="-1" hidden inert><p id="card-index" class="eyebrow"></p><h2 id="card-title"></h2><p id="card-copy"></p><a id="card-link" href="/blog/"></a><button id="close" type="button" aria-label="Close preview">×</button></div>
+</div>
 </div></section>
-<div class="orbit-caption"><span><a href="/licenses/solar-orbits.txt">Planet credits</a></span><button id="motion" type="button" aria-pressed="true" hidden>Resume motion</button></div>
+<div class="orbit-caption"><span><a href="/licenses/solar-orbits.txt">Planet credits</a></span><button id="motion" type="button" hidden>Resume motion</button></div>
 
 <script>
   import "../scripts/liquid-orbit/app.mjs";
 </script>
 <style>
-#stage{width:min(100%,960px);height:clamp(375px,48vw,500px);margin:0 auto;position:relative;isolation:isolate;touch-action:pan-y}.orbit-path{position:absolute;width:100%;height:100%;overflow:visible;pointer-events:none;fill:none;stroke:#47745e;stroke-width:1;opacity:.58}.orbit-path ellipse:nth-of-type(2){stroke-dasharray:3 10;opacity:.56}.orbit-path path{stroke-dasharray:1 11;opacity:.53}.chamber{width:51%;aspect-ratio:1.18;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);display:grid;place-items:center;pointer-events:none}.chamber:before{content:"";position:absolute;inset:8%;background:radial-gradient(ellipse,#12291e 0%,#071610b0 48%,transparent 70%);z-index:-1}#core{width:100%;height:100%;position:absolute;inset:0}
+#stage{container-type:inline-size;width:min(100%,960px);height:clamp(430px,48vw,500px);min-height:25rem;margin:0 auto;position:relative;isolation:isolate;touch-action:pan-y pinch-zoom}.orbit-path{position:absolute;width:100%;height:100%;overflow:visible;pointer-events:none;fill:none;stroke:#47745e;stroke-width:1;opacity:.58}.orbit-path ellipse:nth-of-type(2){stroke-dasharray:3 10;opacity:.56}.orbit-path path{stroke-dasharray:1 11;opacity:.53}.chamber{width:51%;aspect-ratio:1.18;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);display:grid;place-items:center;pointer-events:none}.chamber:before{content:"";position:absolute;inset:8%;background:radial-gradient(ellipse,#12291e 0%,#071610b0 48%,transparent 70%);z-index:-1}#core{width:100%;height:100%;position:absolute;inset:0}
 #planet-group{position:absolute;inset:0;z-index:2;pointer-events:none}#planet-group .planet-link{position:absolute;left:var(--x);top:var(--y);transform:translate(-50%,-50%);pointer-events:auto;display:grid;justify-items:center;gap:.12rem;min-width:7.2rem;background:transparent;border:1px solid transparent;border-radius:.48rem;color:#e2f4e7;text-decoration:none;padding:.32rem .45rem .42rem;line-height:1.15}#planet-group strong{font-size:.93rem}#planet-group small{color:#b3d4bf;font:.68rem/1.2 var(--mono);letter-spacing:.06em;white-space:nowrap}.sphere{position:relative;display:block;width:clamp(52px,7.4vw,88px);aspect-ratio:1;border-radius:50%;isolation:isolate}.sphere img{width:100%;height:100%;display:block;object-fit:contain;filter:saturate(.61) contrast(1.12) brightness(.84) drop-shadow(0 0 .45rem var(--planetglow));border-radius:50%}.sphere:after{content:"";border-radius:50%;position:absolute;inset:6%;box-shadow:inset 1px 1px 9px #53d39b46,inset -4px -5px 9px #05130b9e;mix-blend-mode:screen;pointer-events:none}.saturn img{border-radius:0;transform:scale(1.18)}.saturn:after{inset:26%}.sphere:before{content:"";position:absolute;inset:-11%;border-radius:50%;background:radial-gradient(var(--planetglow),transparent 66%);opacity:.16;z-index:-1}
-.reveal[hidden]{display:none}.reveal{position:absolute;width:min(67%,285px);padding:1rem 1.3rem 1rem .85rem;border:1px solid #9ce5bd;background:#0b1c15fa;box-shadow:0 0 28px #69e8a23f;color:#e7faec;z-index:3;pointer-events:auto;animation:arrive .25s ease-out}.reveal .eyebrow{font-size:.72rem;margin-bottom:.28rem}.reveal h3{font-size:1.38rem;line-height:1.16;margin:0}.reveal p:not(.eyebrow){font-size:.9rem;line-height:1.38;color:#c8e1d2;margin:.4rem 0 .58rem}.reveal a{font-size:.88rem;font-weight:650}.reveal #close{position:absolute;right:.25rem;top:.25rem;background:none;border:0;color:#c8e9d5;width:1.55rem;padding:.05rem 0}@keyframes arrive{from{opacity:0;transform:scale(.97)}to{opacity:1;transform:scale(1)}}
-@media(max-width:650px){#stage{height:407px}.chamber{width:100%;max-width:410px;top:50%;height:64%;aspect-ratio:auto}.reveal{width:min(62%,265px)}.orbit-path{width:100%;height:100%}#planet-group .planet-link{min-width:5.2rem;padding:.2rem .23rem}#planet-group small{font-size:.6rem}#planet-group strong{font-size:.86rem}.sphere{width:48px}}
-@media(prefers-reduced-motion:reduce){.reveal{animation:none}}#stage[data-motion=paused] .reveal{animation:none}
+/* Keep both traces behind the art as the orbit makes room for the card. */
+#stage[data-core-rendered=true] .orbit-path ellipse {
+  transform-origin:center;
+  transform:scale(1.05);
+}
+@media(max-width:850px) {
+  #stage[data-core-rendered=true] .orbit-path ellipse { transform:scale(1.16) }
+}
+.reveal[hidden] { display:none }
+#preview-slot {
+  position:absolute;
+  width:min(285px,100cqw - 15rem);
+  height:max(164px,10.25rem);
+  display:grid;
+  place-items:center;
+  z-index:3;
+}
+.reveal {
+  width:100%;
+  min-width:0;
+  max-height:100%;
+  overflow:auto;
+  padding:.85rem;
+  border:1px solid #9ce5bd;
+  background:#0b1c15fa;
+  box-shadow:0 0 28px #69e8a23f;
+  color:#e7faec;
+}
+.reveal .eyebrow { font-size:.7rem; margin:0 1.75rem .25rem 0 }
+.reveal h2 { font-size:1.38rem; line-height:1.16; margin:0 }
+.reveal p:not(.eyebrow) { text-wrap:balance; font-size:.9rem; line-height:1.38; color:#c8e1d2; margin:.4rem 0 }
+.reveal a { display:inline-block; min-height:24px; font-size:.88rem; font-weight:650 }
+.reveal #close {
+  position:absolute;
+  right:.1rem;
+  top:.1rem;
+  background:none;
+  border:0;
+  color:#c8e9d5;
+  width:2rem;
+  height:2rem;
+  padding:0;
+}
+@media(max-width:650px){#stage{height:407px}.chamber{width:100%;max-width:410px;top:50%;height:64%;aspect-ratio:auto}.orbit-path{width:100%;height:100%}#planet-group .planet-link{min-width:5.2rem;padding:.2rem .23rem}#planet-group small{font-size:.6rem}#planet-group strong{font-size:.86rem}.sphere{width:48px}}
+@media(max-width:650px) {
+  #preview-slot { width:min(265px,100cqw - max(216px,13.5rem)); height:max(154px,9.625rem) }
+  .reveal { padding:.7rem }
+  .reveal h2 { font-size:1.15rem }
+  .reveal p:not(.eyebrow) { font-size:.85rem }
+}
+@container (max-width:25.625rem) {
+  /* Reserve a lane on each side of the card even with enlarged text. */
+  #planet-group, #preview-slot { --card-width:min(max(204px,9rem),100cqw - 132px) }
+  #preview-slot {
+    width:var(--card-width);
+    container-type:inline-size;
+  }
+  #planet-group .planet-link {
+    --lane:calc((100cqw - var(--card-width)) / 2 + 8px);
+    width:max-content;
+    min-width:64px;
+    max-width:var(--lane);
+    padding-inline:0;
+    text-align:center;
+    overflow-wrap:anywhere;
+  }
+  #planet-group strong { font-size:min(.86rem,(var(--lane) - 2px) / 4) }
+  #planet-group small, .reveal .eyebrow { display:none }
+}
+@container (width < 14rem) {
+  #preview-slot { height:14rem }
+}
+/* When the heading and close button cannot share a line, give each a row. */
+@container (max-width:7.25rem) {
+  .reveal { padding:2.1rem .25rem .5rem; overflow-wrap:anywhere; letter-spacing:-.015em }
+  .reveal h2 { font-size:1.05rem }
+}
+@media(max-width:350px) {
+  #preview-slot { min-height:11.5rem }
+}
+
 .sphere img{object-fit:cover;object-position:51% 50%}.sphere:after{inset:0;background:radial-gradient(ellipse at 33% 25%,#92fde82e,transparent 28%,#071a1130 57%,#020b08bd 100%);box-shadow:inset 1px 1px 5px #8affc74d;mix-blend-mode:normal}.sphere.saturn:before{opacity:.75;inset:36% -24%;transform:rotate(-22deg);background:none;border:3px solid #aca082;box-shadow:0 0 0 1px #354c3e,inset 0 0 0 1px #5c5740;z-index:0}.sphere.saturn img{transform:scale(.88);border-radius:50%}.sphere.saturn:after{inset:6%}.chamber{z-index:3}
 /* Keep the padded interaction target invisible; light the artwork's contour instead. */
+/* Reduced-motion duration resets must not animate the first JS coordinates. */
+.planet-link { transition-property:none }
+.planet-link, .reveal, .reveal a { scroll-margin-block:8px }
 .planet-link:focus-visible { outline: none; }
 .planet-link:is(:hover,:focus-visible,[aria-expanded=true]) .sphere {
   --lit-rim: color-mix(in srgb, var(--planetglow), #f1fff7 34%);
@@ -55,7 +138,7 @@ const destinations = Array.from(new Set([
 @media (forced-colors: active) {
   .planet-link:focus-visible .sphere { outline: 2px solid Highlight; outline-offset: 2px; }
 }
-#stage .reveal{animation:none;opacity:0;visibility:hidden;transform:translateY(5px) scale(.985);transition:opacity .21s cubic-bezier(.27,0,.44,1),transform .23s cubic-bezier(.2,.8,.26,1),visibility 0s linear .23s;pointer-events:none}
+#stage .reveal{position:relative;opacity:0;visibility:hidden;transform:translateY(5px) scale(.985);transition:opacity .21s cubic-bezier(.27,0,.44,1),transform .23s cubic-bezier(.2,.8,.26,1),visibility 0s linear .23s;pointer-events:none}
 #stage[data-card-ready=true] .reveal{opacity:1;visibility:visible;transform:none;pointer-events:auto;transition-delay:0s}
 @media(prefers-reduced-motion:reduce){#stage .reveal{transition:none}}
 #stage#stage[data-motion=paused] .reveal{transition:none}
@@ -75,10 +158,7 @@ const destinations = Array.from(new Set([
 @keyframes trip-echo{0%{transform:none}50%{transform:skewX(-16deg);filter:drop-shadow(7px 0 #57b2a9) drop-shadow(-7px 0 #90fcb060)}100%{transform:skewX(22deg) scaleY(.18);opacity:0}}
 @keyframes trip-fold{0%{transform:none}35%{transform:perspective(400px) rotateY(34deg) scale(.94);filter:contrast(1.35)}100%{transform:perspective(400px) rotateY(88deg) scale(.42);opacity:0}}
 @media(prefers-reduced-motion:reduce){#stage[data-journey] #core{animation:none}}
-/* Offset the planet card so the core is still visible above it. */
-#stage .reveal{transform:translateY(23px) scale(.985)}
-#stage[data-card-ready=true] .reveal{transform:translateY(18px)}
-@starting-style{#stage[data-card-ready=true] .reveal{opacity:0;transform:translateY(23px) scale(.985)}}
+@starting-style{#stage[data-card-ready=true] .reveal{opacity:0;transform:translateY(5px) scale(.985)}}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .core-fallback{width:44%;max-width:148px;fill:none;stroke:#8fe8bc;stroke-width:1.3;opacity:.6}
 #stage[data-core-rendered=true] .core-fallback{display:none}

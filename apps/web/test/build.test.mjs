@@ -3,12 +3,60 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
+import { serializeOuter } from "parse5";
+import {
+  attr, elements, matchesTopicLabel, parseBlogPage, parseHtmlDocuments, verifyArticleLinks, verifyBlogLinks, verifyHeadingsAndIds,
+} from "../../../scripts/blog-markup.mjs";
 
 const dist = fileURLToPath(new URL("../dist/", import.meta.url));
 const files = readdirSync(dist, { recursive: true }).filter((p) =>
   p.endsWith(".html"),
 );
 const read = (p) => readFileSync(resolve(dist, p), "utf8");
+
+// Independent element checks may visit both renderings together. Heading
+// order, IDs and section links must instead be checked per document.
+function* renderedElements(html) {
+  for (const { document } of parseHtmlDocuments(html)) yield* elements(document);
+}
+
+function* references(html) {
+  for (const node of renderedElements(html)) {
+    if (node.tagName === "base") continue;
+    for (const name of ["href", "src"]) {
+      const value = attr(node, name);
+      if (value !== undefined) yield value;
+    }
+  }
+}
+
+const hasClass = (node, name) => attr(node, "class")?.split(/[\t\n\f\r ]+/).includes(name);
+
+function assertHeadingsAndIds(html, path) {
+  for (const { document } of parseHtmlDocuments(html)) verifyHeadingsAndIds(document, path);
+}
+
+test("only parsed headings and IDs count toward the page structure", () => {
+  const page = '<h1>Title</h1><h2 id="intro">Intro</h2>';
+  const example = '<h5>Example</h5><h1 id="intro">Title</h1>';
+  assertHeadingsAndIds(`${page}<!--${example}--><script>const markup = '${example}';</script>
+    <template>${example}</template><textarea>${example}</textarea>
+    <p title='${example}'>Example</p><h3>Detail</h3>`, "example");
+  assert.throws(() => assertHeadingsAndIds(page + "<H5>Detail</H5>", "example"), /heading jumps/);
+  assert.throws(() => assertHeadingsAndIds(page + "<h1>Extra</h1>", "example"), /expected one h1/);
+  assert.throws(() => assertHeadingsAndIds(page + "<p id='intro'>Copy</p>", "example"), /duplicate ID/);
+});
+
+test("fallback headings and IDs belong to their own rendering of the page", () => {
+  const check = content => assertHeadingsAndIds(
+    `<h1 id="main">Title</h1><NoScript>${content}</NoScript><h2>Next</h2>`, "example");
+  check('<h2 id="alternative">Alternative</h2><template><h1 id="main">Example</h1></template>');
+  assert.throws(() => check("<h1>Alternative</h1>"), /expected one h1/);
+  assert.throws(() => check("<h3>Alternative</h3>"), /heading jumps/);
+  assert.throws(() => check('<div id="main">Alternative</div>'), /duplicate ID/);
+  assert.throws(() => assertHeadingsAndIds(
+    "<h1>Title</h1><noscript><h2>Alternative</h2></noscript><h3>Detail</h3>", "example"), /heading jumps/);
+});
 
 test("production output has expected published pages and no review interface", () => {
   const articlePages = process.env.BLOG_EXPECT_ARTICLES ? process.env.BLOG_EXPECT_ARTICLES.split(",").map(slug => `blog/${slug}/index.html`) : [];
@@ -24,39 +72,145 @@ test("production output has expected published pages and no review interface", (
   ].sort());
   for (const path of files) {
     const html = read(path);
-    assert.equal((html.match(/<h1(?:\s|>)/g) || []).length, 1, path);
+    assertHeadingsAndIds(html, path);
     if (path === "404.html") continue;
     assert.doesNotMatch(
       html,
       /Private review|Choose a direction|\/explore\/|name="robots" content="noindex/,
     );
     assert.match(html, /rel="canonical" href="https:\/\/patrykopilka\.me\//);
-    const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]);
-    assert.equal(new Set(ids).size, ids.length, `${path}: duplicate IDs`);
   }
 });
 
-test("every local page link and asset resolves in the production output", () => {
-  for (const path of files) {
-    const html = read(path);
-    for (const [, reference] of html.matchAll(/\s(?:href|src)="([^"]+)"/g)) {
-      if (/^(?:https?:|mailto:|data:|#|\/\/)/.test(reference)) continue;
-      const pathname = decodeURI(reference.split(/[?#]/)[0]);
-      const target = pathname.startsWith("/")
-        ? resolve(dist, pathname.slice(1))
-        : resolve(dist, dirname(path), pathname);
+test("only live links and assets need local files", () => {
+  const example = '<a href="/blog/stale/">Example</a>';
+  const html = `<!--${example}--><template>${example}</template><script>const sample = '${example}';</script>
+    <base href="/"><a href="/blog/">Journal</a><img src="/image.webp">`;
+  assert.deepEqual([...references(html)], ["/blog/", "/image.webp"]);
+});
+
+test("SVG links prefer href in either attribute order and scripting mode", () => {
+  for (const [attrs, target] of [
+    ['xlink:href="/unused/" href="/blog/"', "/blog/"],
+    ['href="/blog/" xlink:href="/unused/"', "/blog/"],
+    ['xlink:href="/unused/" href=""', ""],
+    ['xlink:href="/blog/"', "/blog/"],
+    ['href="/blog/"', "/blog/"],
+  ]) {
+    const svg = `<svg><a ${attrs}><text>Read</text></a></svg>`;
+    const fallback = `<noscript>${svg}</noscript>`;
+    assert.deepEqual(parseBlogPage(svg + fallback).linksByMode, [[target], [target, target]], attrs);
+    assert.deepEqual([...references(svg)], [target], attrs);
+    assert.deepEqual([...references(fallback)], [target], attrs);
+  }
+});
+
+test("local SVG references check only the active destination", () => {
+  assertLocalReferences('<svg><image xlink:href="/missing.svg" href="/favicon.svg"/></svg>', "index.html");
+  assert.throws(() => assertLocalReferences(
+    '<noscript><svg><a xlink:href="/blog/" href="/missing/">Missing</a></svg></noscript>', "index.html"),
+    /missing \/missing\//);
+});
+
+test("fallback links and assets must resolve when scripting is disabled", () => {
+  const check = html => assertLocalReferences(`<main><noscript>${html}</noscript></main>`, "index.html");
+  check('<a href="/projects/">Projects</a><template><a href="/missing/">Example</a></template>');
+  assert.throws(() => check('<a href="/blog/stale/">Old</a>'), /missing \/blog\/stale\//);
+  assert.throws(() => check('<img src="/missing-fallback.webp">'), /missing \/missing-fallback.webp/);
+});
+
+function assertLocalReferences(html, path) {
+  for (const reference of new Set(references(html))) {
+    if (/^(?:https?:|mailto:|data:|#|\/\/)/.test(reference)) continue;
+    const pathname = decodeURI(reference.split(/[?#]/)[0]);
+    const target = pathname.startsWith("/")
+      ? resolve(dist, pathname.slice(1))
+      : resolve(dist, dirname(path), pathname);
+    assert.ok(
+      existsSync(target) || existsSync(resolve(target, "index.html")),
+      `${path}: missing ${reference}`,
+    );
+    if (existsSync(target) && statSync(target).isDirectory()) {
       assert.ok(
-        existsSync(target) || existsSync(resolve(target, "index.html")),
-        `${path}: missing ${reference}`,
+        existsSync(resolve(target, "index.html")),
+        `${path}: directory without index ${reference}`,
       );
-      if (existsSync(target) && statSync(target).isDirectory()) {
-        assert.ok(
-          existsSync(resolve(target, "index.html")),
-          `${path}: directory without index ${reference}`,
-        );
-      }
     }
   }
+}
+
+test("every local page link and asset resolves in the production output", () => {
+  for (const path of files) assertLocalReferences(read(path), path);
+});
+
+test("article links resolve to published blog pages in both scripting modes", () => {
+  const routes = new Set(files.filter(path => path.startsWith("blog/")).map(path => "/" + path.replace(/index\.html$/, "")));
+  for (const route of routes) {
+    if (!/^\/blog\/[^/]+\/$/.test(route)) continue;
+    const html = read(route.slice(1) + "index.html");
+    verifyArticleLinks(parseBlogPage(html, route).linksByMode, route, routes);
+  }
+});
+
+test("article aliases and fragment links keep their intended destinations", () => {
+  const route = "/blog/notes/";
+  const routes = new Set([route, "/blog/hello-world/"]);
+  const check = contents => {
+    const page = parseBlogPage(`<main><h1 id="main">Notes</h1><a href="#main">Top</a>${contents}</main>`, route);
+    verifyArticleLinks(page.linksByMode, route, routes);
+  };
+  check('<base href="./"><a href="../hello-world">Sibling</a>');
+  check('<noscript><base href="/blog/notes/"><a href="../%68ello-world/index.html?q=1#main">Sibling</a></noscript>');
+  check('<a href="https://patrykopilka.me/%62log/hello-world">Sibling</a>');
+  check('<a href="https://patrykopilka.me/%62logger%2Fother/">Elsewhere</a>');
+  check('<a href="../hello-world/?from=%2Fblog%2Fnotes#main">Sibling</a>');
+  check('<a href="https://example.org/blog%2Felsewhere/">External</a>');
+  assert.throws(() => check('<a href="https://patrykopilka.me/blog%2Fhello-world/">Bad separator</a>'),
+    /Missing article link/);
+  assert.throws(() => check('<noscript><base href="../hello-world/"></noscript>'), /Unexpected blog base/);
+  assert.throws(() => check('<base href="/blog/stale/">'), /Unexpected blog base/);
+  assert.throws(() => check('<a href="../hello-world%2F">Bad separator</a>'), /Missing article link/);
+  assert.throws(() => check('<noscript><svg><a href="https://patrykopilka.me/blog/stale/">Old</a></svg></noscript>'),
+    /Missing article link/);
+});
+
+const mappedImage = '<img src="/favicon.svg" usemap="#posts" alt="Posts">';
+const postMap = href => `<map name="posts"><area shape="default" href="${href}" alt="More"></map>`;
+const imageMap = href => mappedImage + postMap(href);
+
+test("absolute image map links in articles resolve in both scripting modes", () => {
+  const article = "/blog/notes/";
+  const check = html => {
+    const page = parseBlogPage(`<main id="main"><h1>Notes</h1><article>${html}</article></main>`, article);
+    verifyArticleLinks(page.linksByMode, article, new Set([article]));
+  };
+  check(imageMap("https://patrykopilka.me/blog/notes/#main"));
+  check(imageMap("https://patrykopilka.me/%62log/notes/index.html"));
+  check(imageMap("https://example.org/blog/elsewhere/"));
+  const encoded = imageMap("https://patrykopilka.me/%62log%2fnotes/index.html#main");
+  assert.throws(() => check(`<noscript>${encoded}</noscript>`), /Missing article link/);
+  const stale = imageMap("https://patrykopilka.me/blog/stale/");
+  assert.throws(() => check(stale), /Missing article link/);
+  assert.throws(() => check(`<noscript>${stale}</noscript>`), /Missing article link/);
+});
+
+test("image maps cannot add a second live link to an article result", () => {
+  const row = (extra, outside = "") => parseBlogPage(`<main><section class="older-posts"><article data-article-slug="notes">
+    <h2><a href="/blog/notes/">Notes</a></h2>${extra}</article></section>${outside}</main>`);
+  const map = postMap("https://patrykopilka.me/blog/notes/");
+  const duplicate = mappedImage + map;
+  assert.deepEqual(row(`<template>${duplicate}</template>`).resultLinks, ["/blog/notes/"]);
+  assert.deepEqual(row('<img src="/favicon.svg" alt="">', duplicate).resultLinks, ["/blog/notes/"]);
+  assert.deepEqual(row(mappedImage, '<map name="posts"><area alt="No link"></map>').resultLinks, ["/blog/notes/"]);
+  assert.deepEqual(row(mappedImage, `<template>${map}</template>`).resultLinks, ["/blog/notes/"]);
+  assert.deepEqual(row(mappedImage.replace("<img ", "<img hidden "), map).resultLinks, ["/blog/notes/"]);
+  assert.throws(() => row(duplicate), /Duplicate article link/);
+  assert.throws(() => row(duplicate.replace("<map ", "<map hidden ")), /Duplicate article link/);
+  assert.throws(() => row(duplicate.replace("<area ", "<area hidden ")), /Duplicate article link/);
+  assert.throws(() => row(mappedImage, map), /Duplicate article link/);
+  assert.throws(() => row(mappedImage, map.replace('name="posts"', 'name="#posts"')), /Duplicate article link/);
+  assert.throws(() => row(mappedImage, `<noscript>${map.replace("name=", "hidden id=")}</noscript>`), /Duplicate article link/);
+  assert.throws(() => row(`<noscript>${mappedImage}</noscript>`, map), /Duplicate article link/);
 });
 
 test("rendered IBM entry is limited to the approved sentence and start date", () => {
@@ -70,9 +224,26 @@ test("rendered IBM entry is limited to the approved sentence and start date", ()
     assert.doesNotMatch(read(path), /DMA|VFIO|IOMMU|\[Role title\]|\[Dates\]/);
 });
 
-test("existing blog post is discoverable on the homepage and blog index", () => {
+function assertHomeArticleLinks(html) {
+  // Match the environment used to build the artifact. Only a Pages branch
+  // preview can substitute the two public URLs for locally rendered articles.
+  const { CF_PAGES, CF_PAGES_BRANCH } = process.env;
+  if (CF_PAGES === "1" && CF_PAGES_BRANCH && CF_PAGES_BRANCH !== "main") {
+    const notes = html.match(/<section[^>]*\bdata-systems-notes[^>]*>[\s\S]*?<\/section>/)?.[0];
+    assert.ok(notes, "Preview must show the systems notes");
+    const links = [...notes.matchAll(/<a\b[^>]*\shref="([^"]+)"/g)].map(([, url]) => url);
+    assert.deepEqual(links.sort(), [
+      "https://patrykopilka.me/blog/endianness/",
+      "https://patrykopilka.me/blog/s390-linux-kernel/",
+    ]);
+  } else {
+    assert.match(html, /href="\/blog\/[^"]+\/"/);
+  }
+}
+
+test("the homepage links to Journal articles and the index includes the public note", () => {
   assert.match(read("blog/index.html"), /href="\/blog\/hello-world\/"/);
-  assert.match(read("index.html"), /href="\/blog\/[^"]+\/"/);
+  assertHomeArticleLinks(read("index.html"));
 });
 
 test("homepage ships decorative static waves, no rays, and the MIT notice", () => {
@@ -92,13 +263,23 @@ test("only the homepage opts into the full-width hero with a separate content co
     assert.doesNotMatch(read(path), /<main[^>]*container--full-bleed/);
 });
 
+test("the first link skips navigation and focuses the only main landmark", () => {
+  for (const path of files) {
+    const html = read(path);
+    assert.match(html, /<body\b[^>]*>\s*<a\b[^>]*href="#main"[^>]*>\s*Skip to content\s*<\/a>/, path);
+    const mains = html.match(/<main\b[^>]*>/g);
+    assert.equal(mains?.length, 1, path);
+    assert.match(mains[0], /id="main"[^>]*tabindex="-1"/, path);
+  }
+});
+
 test("Portfolio pages share the Green Console header while Journal output keeps its own header", () => {
   const home = read("index.html");
   for (const path of files) {
     const html = read(path);
     if (path.startsWith("blog/")) {
       assert.match(html, /<header class="site-header"/, path);
-      assert.match(html, /aria-label="Patryk Opilka journal"/, path);
+      assert.match(html, /<a href="\/blog\/" class="brand">.*?Patryk Opilka.*?TECHNICAL JOURNAL<\/span>/, path);
       assert.doesNotMatch(html, /data-green-console|trefoil-knot|data-header-life/, path);
       continue;
     }
@@ -140,12 +321,13 @@ test("Portfolio pages share the Green Console header while Journal output keeps 
 });
 
 test("the header trefoil has local animated and reduced-motion artwork with attribution", () => {
-  const img = readFileSync(resolve(dist, "images/trefoil-knot.gif"));
-  assert.equal(img.toString("ascii", 0, 6), "GIF89a");
-  assert.equal(img.readUInt16LE(6), 96);
-  assert.equal(img.readUInt16LE(8), 85);
-  assert.ok(img.length < 450_000);
-  assert.ok(img.includes("NETSCAPE2.0"));
+  const img = readFileSync(resolve(dist, "images/trefoil-knot.webp"));
+  assert.equal(img.toString("ascii", 8, 16), "WEBPVP8X");
+  // VP8X stores the canvas dimensions minus one in two 24-bit fields.
+  assert.equal(img.readUIntLE(24, 3) + 1, 96);
+  assert.equal(img.readUIntLE(27, 3) + 1, 85);
+  assert.ok(img.length < 320_000);
+  assert.ok(img.includes("ANIM") && img.includes("ANMF"));
   assert.equal(readFileSync(resolve(dist, "images/trefoil-knot.png")).toString("ascii", 1, 4), "PNG");
   const about = read("about/index.html");
   assert.match(about, /Raphaelaugusto/);
@@ -170,6 +352,8 @@ test("homepage uses four distinct locally hosted solar planets and the same link
   assert.match(home, /class="sphere saturn"/);
   assert.match(home, /data-liquid-orbit/);
   assert.match(home, /id="cube-trigger"[^>]*Surprise me/);
+  // Selecting preview text must keep focus within the stage without adding a Tab stop.
+  assert.match(home, /id="reveal-card"[^>]*tabindex="-1"/);
   assert.doesNotMatch(home, /Liquid Core studio|Previous homepage preview|data-variant=/);
   assert.match(home, /href="\/licenses\/solar-orbits\.txt"/);
   assert.match(read("licenses/solar-orbits.txt"), /Solar System Scope/);
@@ -206,38 +390,109 @@ test("public output never includes raw article manuscripts or design controls", 
   }
 });
 
-test("numbered article headings use periods without changing their anchors", () => {
-  for (const path of files.filter(path => path.startsWith("blog/"))) {
-    const html = read(path);
-    for (const [, attributes, content] of html.matchAll(/<h2\b([^>]*)>([\s\S]*?)<\/h2>/g)) {
-      const text = content.replace(/<[^>]*>/g, "").trim();
+function headingText(node, scriptingEnabled) {
+  if (node.nodeName === "#text") return node.value;
+  if (!node.tagName || ["script", "style", "template"].includes(node.tagName)) return "";
+  if (scriptingEnabled && node.tagName === "noscript") return "";
+  return node.childNodes.map(child => headingText(child, scriptingEnabled)).join("");
+}
+
+function assertNumberedHeadings(html, path) {
+  for (const { document, scriptingEnabled } of parseHtmlDocuments(html)) {
+    const nodes = [...elements(document)];
+    const article = nodes.find(node => node.tagName === "article" && hasClass(node, "article-body"));
+    if (!article) continue;
+    const links = new Set(nodes.filter(node => node.tagName === "a").map(node => attr(node, "href")));
+    for (const node of elements(article)) {
+      if (node.tagName !== "h2") continue;
+      const text = headingText(node, scriptingEnabled).trim();
       if (!/^\d+(?:[:.)]|\s)/.test(text)) continue;
       assert.match(text, /^\d+\.\s+\S/, `${path}: section number needs a period separator`);
-      const id = /\bid="([^"]+)"/.exec(attributes)?.[1];
+      const id = attr(node, "id");
       assert.ok(id, `${path}: section anchor is missing`);
-      assert.match(html, new RegExp(`href="#${id}"`), `${path}: section link is missing`);
+      assert.ok(links.has(`#${id}`), `${path}: section link is missing`);
     }
+  }
+}
+
+test("numbered article headings use periods without changing their anchors", () => {
+  for (const path of files.filter(path => path.startsWith("blog/"))) {
+    assertNumberedHeadings(read(path), path);
   }
 });
 
-test("rendered portfolio and journal navigation use direct directory URLs", () => {
-  for (const path of files) {
-    const html = read(path);
-    for (const [, href] of html.matchAll(/<a\b[^>]*\shref="([^"]+)"/g)) {
-      if (!/^\/(?:about|projects|resume|blog)(?:\/|[?#]|$)/.test(href)) continue;
-      assert.match(href.split(/[?#]/)[0], /\/$/, `${path}: noncanonical link ${href}`);
-    }
+test("only article sections need numbering and live anchor links", () => {
+  const heading = '<article class="article-body"><h2 id="one"><span>1.</span> Intro</h2><!--<h2>2) Example</h2>--></article>';
+  const link = '<a href="#one">Intro</a>';
+  assertNumberedHeadings(`<h2>2026 in review</h2>${heading}${link}`, "example");
+  assert.throws(() => assertNumberedHeadings(heading.replace("1.", "1)") + link, "example"), /period separator/);
+  assert.throws(() => assertNumberedHeadings(`${heading}<!--${link}-->`, "example"), /section link is missing/);
+});
+
+test("section numbers and anchors must work together in each scripting mode", () => {
+  const check = content => assertNumberedHeadings(`<article class="article-body">${content}</article>`, "example");
+  const section = '<h2 id="one">1. Intro</h2>';
+  const link = '<a href="#one">Intro</a>';
+  check(`<noscript>${section}${link}</noscript>`);
+  assert.throws(() => check(`${section}<noscript>${link}</noscript>`), /section link is missing/);
+  assert.throws(() => check(`<noscript>${section}</noscript>`), /section link is missing/);
+  check(`<noscript>${section}<svg><a xlink:href="#old" href="#one">Intro</a></svg></noscript>`);
+  assert.throws(() => check(`${section}<svg><a xlink:href="#one" href="#old">Old</a></svg>`), /section link is missing/);
+  assert.throws(() => check("<h2><noscript>1) </noscript>Intro</h2>"), /period separator/);
+});
+
+function inArticleBody(node) {
+  for (let parent = node.parentNode; parent; parent = parent.parentNode) {
+    if (parent.tagName === "article" && hasClass(parent, "article-body")) return true;
   }
+  return false;
+}
+
+function assertNavigationUrls(html, path) {
+  for (const node of renderedElements(html)) {
+    if (node.tagName !== "a") continue;
+    const href = attr(node, "href");
+    if (!/^\/(?:about|projects|resume|blog)(?:\/|[?#]|$)/.test(href)) continue;
+    if (/^\/blog(?:\/|[?#]|$)/.test(href) && inArticleBody(node)) continue;
+    assert.match(href.split(/[?#]/)[0], /\/$/, `${path}: noncanonical link ${href}`);
+  }
+}
+
+test("blog aliases are allowed in article prose but not generated navigation", () => {
+  for (const href of ["/blog", "/blog#main", "/blog?view=all", "/blog/hello-world/index.html"]) {
+    const link = `<a href="${href}">Read more</a>`;
+    assertNavigationUrls(`<article class="article-body">${link}</article>`, "example");
+    assert.throws(() => assertNavigationUrls(`<nav>${link}</nav>`, "example"), /noncanonical link/);
+  }
+});
+
+test("extra listing links cannot disguise blog routes with an encoded prefix", () => {
+  const check = href => {
+    const html = `<a href="/blog/">Journal</a><footer><a href="${href}">More</a></footer>`;
+    const [links] = parseBlogPage(html).linksByMode;
+    verifyBlogLinks(links, new Set(["/blog/"]), "/blog/");
+  };
+  check("https://patrykopilka.me/%62logger/");
+  assert.throws(() => check("https://patrykopilka.me/%62log/stale/"), /Unexpected blog link/);
+  assert.throws(() => check("/bl%6Fg/"), /Unexpected blog link/);
+  assert.throws(() => check("/%62log%2Fstale/"), /Unexpected blog link/);
+});
+
+test("rendered portfolio and journal navigation use direct directory URLs", () => {
+  for (const path of files) assertNavigationUrls(read(path), path);
   for (const section of ["about", "projects", "resume", "blog"]) {
     assert.match(read(`${section}/index.html`), new RegExp(`href="/${section}/" aria-current="page"`));
   }
   const journal = read("blog/index.html");
-  const featured = /<a class="featured-article[^"]*" href="([^"]+)"/.exec(journal);
-  assert.ok(featured, "Journal latest article link is missing");
+  const { featuredLinks, resultLinks } = parseBlogPage(journal);
+  assert.equal(featuredLinks.length, 1, "Journal must have one featured article");
+  const articles = files.filter(path => /^blog\/[^/]+\/index\.html$/.test(path));
+  assert.deepEqual([...featuredLinks, ...resultLinks].sort(),
+    articles.map(path => "/" + path.replace(/index\.html$/, "")).sort());
   const home = read("index.html");
   const systemsNotes = home.match(/<section[^>]*\bdata-systems-notes[^>]*>[\s\S]*?<\/section>/)?.[0];
   if (!systemsNotes) {
-    assert.ok(home.includes(`href="${featured[1]}"`), "Fallback preserves the latest article link");
+    assert.ok(home.includes(`href="${featuredLinks[0]}"`), "Fallback preserves the latest article link");
   }
   for (const slug of ["endianness", "s390-linux-kernel"]) {
     const published = files.includes(`blog/${slug}/index.html`);
@@ -255,35 +510,176 @@ test("Projects introduces SimpleJim as an early Android prototype and links its 
     .map(([card]) => card).find((card) => /<h2\b[^>]*>SimpleJim<\/h2>/.test(card));
   assert.ok(slot, "SimpleJim project card missing");
   assert.match(slot, /Early Android prototype/);
-  assert.match(slot, /offline lift log for Android.*sets, reps, and weight.*saved workout history/);
-  assert.match(slot, /href="https:\/\/github\.com\/po63njit\/SimpleJim"/);
+  assert.match(slot, /offline on Android without an account/);
+  assert.match(slot, /href="https:\/\/github\.com\/patrykopilka\/SimpleJim"/);
   assert.match(slot, /SimpleJim source on GitHub/);
   assert.doesNotMatch(slot, /Play Store|Install now|Download APK/);
 });
 
+function topicRoutes(html) {
+  return new Set(parseBlogPage(html).topicLinks.map(link => link.href).filter(href => href !== "/blog/"));
+}
+
+test("article links to other topics do not change the article's tags", () => {
+  const body = `
+    <article class="article-body">
+      <p>Read the <a href="/blog/topics/intro/">introduction</a>.</p>
+      <nav class="journal-topics"><a href="/blog/topics/other/">Further reading</a></nav>
+    </article>`;
+  const tags = '<nav class="journal-topics"><a href="/blog/topics/linux/">Linux</a></nav>';
+  assert.deepEqual([...topicRoutes(tags + body)], ["/blog/topics/linux/"]);
+  assert.deepEqual([...topicRoutes(body)], []);
+});
+
+test("topic filters match decoded destination headings and article counts", () => {
+  const destination = '<main><section class="journal-intro"><h1>Input &amp; "Output"</h1></section></main>';
+  const html = `<nav class="journal-topics">
+    <a href="/blog/topics/input-output/" aria-label="Input &#38; &quot;Output&quot;, 2 articles">Input &amp; &#34;Output&#34; <span class="topic-count" aria-hidden="true">2</span></a>
+  </nav>`;
+  const matches = (markup, target = destination) =>
+    matchesTopicLabel(parseBlogPage(markup).topicLinks[0], parseBlogPage(target).heading, 2);
+  assert.ok(matches(html));
+  assert.ok(!matches(html.replaceAll("Input", "Other")));
+  assert.ok(!matches(html, destination.replace("Input", "Other")));
+  assert.ok(!matches(html.replace("&#38;", "and")));
+  assert.ok(!matches(html.replace(">2<", ">3<")));
+  assert.ok(!matches(html.replace(" <span", "<span")));
+});
+
+test("topic filters cannot take their accessible names from other elements", () => {
+  const nav = '<nav class="journal-topics"><a href="/blog/topics/intro/" aria-label="Intro, 1 article">' +
+    'Intro <span id="count" class="topic-count" aria-hidden="true">1</span></a></nav>';
+  const labelled = id => nav.replace("<a ", `<a aria-labelledby="${id}" `);
+  assert.throws(() => parseBlogPage(labelled("count")), /topic label override/);
+  assert.throws(() => parseBlogPage(labelled("count").replace("aria-labelledby", "aria-labeledby")), /topic label override/);
+  assert.throws(() => parseBlogPage(labelled("other") +
+    '<noscript><span hidden id="other">Other</span></noscript>'), /topic label override/);
+  assert.throws(() => parseBlogPage(nav.replace("<nav ", '<nav aria-hidden="true" ')), /Hidden topic link/);
+  assert.equal(parseBlogPage(nav + '<a aria-labelledby="count" href="/">Home</a>').topicLinks.length, 1);
+});
+
+test("All topics needs a visible label and a matching accessible name", () => {
+  const label = (contents, attrs = "") => {
+    const html = `<nav class="journal-topics"><a href="/blog/" ${attrs}>${contents}</a></nav>`;
+    return parseBlogPage(html).topicLinks[0];
+  };
+  assert.equal(label("<span>All topics</span>").accessibleName, "All topics");
+  const hidden = '<span aria-hidden="true">All topics</span>';
+  assert.equal(label(hidden).text, "All topics");
+  assert.equal(label(hidden).accessibleName, "");
+  assert.equal(label('All <em aria-hidden=" TRUE ">topics</em>').accessibleName, "All ");
+  assert.equal(label(hidden, 'aria-label="All topics"').accessibleName, "All topics");
+  const nested = '<strong><span aria-label="Wrong">All topics</span></strong>';
+  assert.equal(label(nested, 'aria-label="All topics"').accessibleName, "All topics");
+  assert.equal(label('All topics<span aria-hidden="true" aria-label="Wrong"></span>').accessibleName, "All topics");
+  assert.equal(label('All topics<img src="/favicon.svg" alt="" title="Decoration">').accessibleName, "All topics");
+  const titledImage = '<span role="img" title="Wrong">All topics</span>';
+  assert.equal(label('<span title="A note">All topics</span>').accessibleName, "All topics");
+  assert.equal(label('All topics<img role="presentation" alt="" title="Decoration">').accessibleName, "All topics");
+  assert.equal(label(titledImage, 'aria-label="All topics"').accessibleName, "All topics");
+  assert.equal(label('All topics<span role="img" title="Decoration" aria-hidden="true"></span>').accessibleName, "All topics");
+  assert.throws(() => label(titledImage), /topic label override/);
+  assert.throws(() => label('All <b><span role="unknown ImG" title="Wrong">topics</span></b>'), /topic label override/);
+  assert.throws(() => label(nested), /topic label override/);
+  for (const attribute of ["aria-labelledby", "aria-labeledby"])
+    assert.throws(() => label(`<span ${attribute}="other">All topics</span><span hidden id="other">Wrong</span>`),
+      /topic label override/);
+  for (const extra of [
+    '<img src="/favicon.svg" alt="Wrong">',
+    '<span role="img" title="Wrong"></span>',
+    '<progress value="5" max="10"></progress>',
+    '<input type="button" value="Wrong">',
+    '<noscript><span aria-label="Wrong"></span></noscript>',
+  ]) assert.throws(() => label("All topics" + extra), /topic label override/, extra);
+});
+
 test("topic links generate static filtered pages and preserve every matching article", () => {
   const paths = files.filter(p => /^blog\/[^/]+\/index\.html$/.test(p));
-  const topicRoutes = html => new Set([...html.matchAll(/href="(\/blog\/topics\/[a-z0-9-]+\/)"/g)].map(([, route]) => route));
   const tags = new Map(paths.map(path => [
     '/' + path.replace(/index\.html$/, ''),
     topicRoutes(read(path)),
   ]));
-  const allTopics = new Set([...tags.values()].flatMap(topicSet => [...topicSet]));
-  assert.ok(allTopics.has('/blog/topics/intro/'));
-  assert.deepEqual(topicRoutes(read('blog/index.html')), allTopics);
-  assert.match(read('blog/index.html'), /href="\/blog\/" aria-current="page">All topics<\/a>/);
+  const byTopic = new Map();
+  for (const [post, routes] of tags) {
+    for (const route of routes) {
+      if (!byTopic.has(route)) byTopic.set(route, []);
+      byTopic.get(route).push(post);
+    }
+  }
+  assert.ok(byTopic.has('/blog/topics/intro/'));
   assert.deepEqual(
     files.filter(p => p.startsWith('blog/topics/')).sort(),
-    [...allTopics].map(route => route.slice(1) + 'index.html').sort()
+    [...byTopic.keys()].map(route => route.slice(1) + 'index.html').sort()
   );
-  for (const route of allTopics) {
+  const filters = ['/blog/', ...byTopic.keys()];
+  const listings = new Map(filters.map(route => {
     const html = read(route.slice(1) + 'index.html');
-    assert.match(html, new RegExp('href="' + route + '" aria-current="page"'));
-    assert.match(html, new RegExp('rel="canonical" href="https://patrykopilka.me' + route + '"'));
     assert.match(html, /aria-label="Filter by topic"/);
-    const matches = [...tags].filter(([, topicSet]) => topicSet.has(route)).map(([post]) => post).sort();
-    const actual = [...html.matchAll(/href="(\/blog\/(?!topics\/)[^/"]+\/)"/g)].map(([, post]) => post).sort();
-    assert.deepEqual(actual, matches, route);
+    return [route, parseBlogPage(html, route)];
+  }));
+  for (const [route, page] of listings) {
+    assert.equal(page.canonical, 'https://patrykopilka.me' + route);
+    const expected = new Set([...filters, ...(route === '/blog/' ? tags.keys() : byTopic.get(route))]);
+    for (const links of page.linksByMode) verifyBlogLinks(links, expected, route);
+    assert.deepEqual(page.topicLinks.map(link => link.href).sort(), [...filters].sort(), route);
+    for (const link of page.topicLinks) {
+      assert.equal(link.current, link.href === route ? 'page' : undefined, route);
+      if (link.href === '/blog/') {
+        assert.equal(link.text, 'All topics');
+        assert.equal(link.accessibleName, link.text);
+      } else assert.ok(matchesTopicLabel(link, listings.get(link.href).heading, byTopic.get(link.href).length),
+        `${route} has an incorrect label or count for ${link.href}`);
+    }
+    if (route !== '/blog/') {
+      assert.deepEqual(page.featuredLinks, [], route);
+      assert.deepEqual(page.resultLinks.sort(), byTopic.get(route).sort(), route);
+    }
+  }
+});
+
+function assertIoRoutes(node) {
+  if (node.tagName !== "figure" || !hasClass(node, "s390-figure") || attr(node, "id") !== "s390-io-routes") return;
+  const details = [...elements(node)].find(child => child.tagName === "details" && hasClass(child, "dma-check"));
+  assert.equal(details?.childNodes.find(child => child.tagName)?.tagName, "summary", "Missing DMA summary");
+  const sources = [...elements(details)].filter(child => child.tagName === "a")
+    .map(link => attr(link, "href")?.split("#")[0]);
+  assert.ok(sources.includes("https://docs.kernel.org/6.12/core-api/dma-api-howto.html"), "Missing DMA guide");
+  assert.ok(sources.includes("https://github.com/torvalds/linux/blob/v6.12/arch/s390/pci/pci.c"), "Missing PCI source");
+}
+
+test("only the S390 I/O figure requires its own DMA summary and source links", () => {
+  const check = html => {
+    for (const node of renderedElements(html)) assertIoRoutes(node);
+  };
+  const figure = '<figure class="s390-figure" id="s390-io-routes">';
+  const details = `<details class="dma-check"><summary>DMA</summary>
+    <a href="https://docs.kernel.org/6.12/core-api/dma-api-howto.html#using-streaming-dma-mappings">Guide</a>
+    <a href="https://github.com/torvalds/linux/blob/v6.12/arch/s390/pci/pci.c#L286-L296">Source</a></details>`;
+  check('<h2 id="s390-io-routes">S390 I/O routes</h2>');
+  check('<figure id="s390-io-routes"></figure>');
+  check(`<!--${figure}</figure>--><template>${figure}</figure></template>`);
+  check(`${figure}${details}</figure>`);
+  assert.throws(() => check(`<main><noscript>${figure}</figure></noscript></main>`), /Missing DMA summary/);
+  assert.throws(() => check(`${figure}</figure>${details}`), /Missing DMA summary/);
+  assert.throws(() => check(`${figure}${details.replace("dma-api-howto", "other")}</figure>${details}`), /Missing DMA guide/);
+  assert.throws(() => check(`${figure}${details.replace("pci.c", "other.c")}</figure>${details}`), /Missing PCI source/);
+});
+
+test("Journal demos include decoded bytes and source links without scripting", () => {
+  const articles = files.filter(p => /^blog\/[^/]+\/index\.html$/.test(p)).map(read);
+  for (const html of articles) {
+    for (const node of renderedElements(html)) {
+      assertIoRoutes(node);
+      if (node.tagName !== "section" || !node.attrs.some(attr => attr.name === "data-byte-lab")) continue;
+      const lab = serializeOuter(node);
+      assert.match(lab, /id="byte-lab"/);
+      assert.match(lab, /id="hex-input"[^>]*readonly/);
+      assert.match(lab, /id="reset-value"[^>]*hidden/);
+      assert.match(lab, /id="big-bytes"[^>]*><b>12<\/b><b>34<\/b><b>56<\/b><b>78<\/b>/);
+      assert.match(lab, /id="little-bytes"[^>]*><b>78<\/b><b>56<\/b><b>34<\/b><b>12<\/b>/);
+      assert.match(lab, /id="decimal-value"[^>]*>305,419,896/);
+      assert.match(lab, /id="lab-result"[^>]*>[^<]*0x78563412 \(2,018,915,346\)/);
+    }
   }
 });
 
@@ -318,7 +714,7 @@ test("homepage alone integrates the footer with a static wave-tail field", () =>
   assert.match(tail, /aria-label="Around the site"/);
   assert.match(tail, /Beyond the orbit/);
   assert.match(tail, /href="\/projects\/"/);
-  assert.match(tail, /href="\/blog\/[^"]+\/"/);
+  assertHomeArticleLinks(tail);
   const footer = home.match(/<footer[^>]*class="site-footer site-footer--home"[^>]*>[\s\S]*?<\/footer>/)?.[0];
   assert.ok(footer);
   assert.match(footer, /Patryk Opilka/);
@@ -399,9 +795,12 @@ test("Projects uses a local diagonal carousel around SimpleJim with a readable n
   assert.match(articles[0], /s390x Kernel Lab/);
   assert.match(articles[0], /QEMU/);
   assert.match(articles[0], /href="https:\/\/patrykopilka\.me\/blog\/s390-linux-kernel\/"/);
-  assert.match(articles[1], /Record sets, reps, and weight\.[\s\S]*Autosave workout drafts locally\.[\s\S]*Revisit saved workout history\./);
+  assert.match(articles[1], /Record sets, reps and weight in pounds\.[\s\S]*local draft\.[\s\S]*each exercise\./);
   assert.match(articles[2], /WADAFUK!\?/);
-  assert.match(articles[2], /Edition Watch/);
+  assert.match(articles[2], /Independent research prototype/);
+  assert.match(articles[2], /Compare editions of the WADA Prohibited List/);
+  assert.match(gallery, /role="status" data-carousel-selection/);
+  assert.match(gallery, /href="https:\/\/github\.com\/patrykopilka\/patrykopilka\.me"/);
   assert.match(articles[2], /href="https:\/\/wadafuk\.org\/"/);
   for (const item of articles) {
     assert.equal((item.match(/<li\b[^>]*>/g) ?? []).length, 3);

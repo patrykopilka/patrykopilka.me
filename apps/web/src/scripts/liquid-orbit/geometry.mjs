@@ -1,19 +1,27 @@
-export function planetPosition(i,t){
- const a=[-.84,.90,3.99,2.29][i]+t*.155;
- return [50+36*Math.cos(a),50+35*Math.sin(a)];
+const phases = [-.84, .90, 3.99, 2.29];
+
+export function orbitBounds(width, height, nodes, slot) {
+  // Reserve the preview footprint even while closed. Opening it cannot move
+  // the hovered link out from under the pointer and repeatedly retrigger it.
+  const safeX = slot[0] + Math.max(...nodes.map(([hw]) => hw)) + 6;
+  const safeY = slot[1] + Math.max(...nodes.map(([, hh]) => hh)) + 6;
+  const rx = Math.max(width * .36, safeX + 4);
+  const ry = Math.max(height * .35, safeY + 4);
+  // The ellipse only needs rounding out where it would clip a card corner.
+  // Pick the smallest superellipse exponent that encloses that corner.
+  let power = 2;
+  while ((safeX / rx) ** power + (safeY / ry) ** power > 1) power++;
+  return { rx, ry, power, nodes };
 }
 
-export function orbitClearance(width,height,time,nodes,card,gap=10){
- const centers=nodes.map(([hw,hh],i)=>{
-  const [px,py]=planetPosition(i,time);
-  const x=(px/100-.5)*width;
-  let y=(py/100-.5)*height;
-  if(card && Math.abs(x)<card[0]+hw+gap && Math.abs(y)<card[1]+hh+gap){
-   y=(y<0?-1:1)*(card[1]+hh+gap);
-  }
-  return {x,y,hw,hh};
- });
- const clearance=Math.min(...centers.map(({x,y,hw,hh})=>
-  Math.hypot(Math.max(0,Math.abs(x)-hw),Math.max(0,Math.abs(y)-hh))));
- return {centers,clearance};
+export function orbitClearance(time, { rx, ry, power, nodes }) {
+  const centers = nodes.map(([hw, hh], i) => {
+    const angle = phases[i] + time * .155;
+    const x = Math.cos(angle), y = Math.sin(angle);
+    const norm = (Math.abs(x) ** power + Math.abs(y) ** power) ** (1 / power);
+    return { x: rx * x / norm, y: ry * y / norm, hw, hh };
+  });
+  const clearance = Math.min(...centers.map(({ x, y, hw, hh }) =>
+    Math.hypot(Math.max(0, Math.abs(x) - hw), Math.max(0, Math.abs(y) - hh))));
+  return { centers, clearance };
 }

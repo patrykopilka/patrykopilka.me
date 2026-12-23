@@ -3,7 +3,7 @@ export function destinationsFor(root = globalThis.document?.querySelector("[data
   try {
     const values = JSON.parse(root?.dataset.destinations || "[]");
     if (!Array.isArray(values)) return [];
-    return values.filter(value => typeof value === "string" && /^\/(?:[a-z0-9][a-z0-9-]*\/)*$/.test(value));
+    return values.filter(value => typeof value === "string" && /^\/(?:[a-z0-9][a-z0-9-]*\/)+$/.test(value));
   } catch {
     return [];
   }

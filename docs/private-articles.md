@@ -7,6 +7,16 @@ The portfolio/theme repository stays public. Article manuscripts and drafts belo
 - `scripts/prepare-private-blog.mjs` fetches `published.json`, then only the files it names under `published/`.
 - Every listed manuscript must have an explicit `draft: false` and matching `slug`. Unlisted drafts and companion source files are not fetched.
 - The fetched set is pinned to one commit. The build verifies that its source repository is private.
+- Production rejects an empty manifest, a missing file or a response with an incorrect byte count. The manifest remains the sole publication list.
+- Preparation saves just the selected slugs to ignored `apps/web/.astro/published-slugs.json`. The workspace `postbuild` uses the same selection without fetching again. CI, previews and public-only local builds always expect zero private articles, even if a stale selection exists.
+- Every build checks that `dist/blog/` contains only the Journal, Hello World, the selected articles and the topic pages listed in their tag navigation. Each page must declare its exact canonical URL under `https://patrykopilka.me` and the correct Open Graph type. The Journal and sitemap must cover the same blog routes. Each topic page must link to exactly the articles tagged with that topic. Missing pages, extra files, stale links and foreign blog URLs fail the build.
+- Verification reads HTML elements and the generated XML sitemap. Each page needs one canonical link and one Open Graph type in its head. Only the topic navigation outside the article body defines tags. Links in prose, comments, scripts or templates cannot add tags. The sitemap requires one `loc` per `url` in the sitemap namespace.
+- A live `<base href>` must resolve to the same document, including inside `<noscript>`. Pointing it at another page on the same site can redirect skip links and the table of contents.
+- For inline SVG, the verifier uses `href` whenever it is present, even if empty. It checks `xlink:href` only when `href` is absent. Attribute order has no effect.
+- The Journal must feature one article. Each result row must have exactly one link, on its title, matching its `data-article-slug`. Listing links must stay within the expected blog routes even outside result rows. Image maps follow the same rules as anchors. An image in a result or feature can activate an extra link even if the map or area is hidden or the map is defined elsewhere on the page.
+- Article prose may link to other sites or sections. Local blog links must resolve to published pages. For example, `../hello-world`, `../hello-world/` and `../hello-world/index.html#main` all refer to the same published note. Use literal directory separators. An encoded slash such as `/blog%2Fhello-world/` fails even when the article exists. Generated listings, canonicals and the sitemap also require the exact directory URL, including the literal `/blog/` prefix.
+- Pages containing `<noscript>` are checked with scripting enabled and disabled. Each rendering needs one `h1`, ordered heading levels and unique IDs. The output tests also check local assets and numbered section anchors in both modes.
+- Every topic filter’s visible and accessible labels must match the destination page’s heading and article count. Equivalent HTML character references are accepted. Generated topic links use direct labels, so the checks reject `aria-labelledby` overrides and links hidden from assistive technology. When “All topics” derives its name from its contents, use plain text or simple inline formatting. The verifier ignores `aria-hidden` decoration and rejects nested labels, image roles and controls that can change what a screen reader announces.
 - Generated manuscripts live in ignored `apps/web/src/content/blog/private/`. Rendered output stays in ignored `apps/web/dist/`. Do not force-add either directory.
 - No Markdown-source download endpoint is published. Readers can still inspect the rendered HTML and client-side presentation code.
 - The existing Hello World note remains public in this repository.
@@ -43,8 +53,12 @@ A change to the content repository does not automatically trigger this existing 
 
 ## Unpublishing is not access control
 
-Remove an article from the private `published.json`, then rebuild production. Its current static route disappears. This does not recall existing copies, search caches, browser caches, or old Cloudflare deployment URLs. Never publish a draft that must remain secret. True reader access control is a separate feature and is not configured here.
+Remove an article from the private `published.json`, then rebuild production. Its current static route disappears. To retire the final article, also review the empty-manifest guard before release. This does not recall existing copies, search caches, browser caches, or old Cloudflare deployment URLs. Never publish a draft that must remain secret. True reader access control is a separate feature and is not configured here.
 
 ## Checks
 
-Run the existing checks from `validation.md`. `test/private-blog.test.mjs` checks published-file allowlisting, draft rejection, CI/preview isolation, required production configuration and Git ignore rules. For an integration build, set `BLOG_EXPECT_ARTICLES` to the comma-separated slugs selected by the private manifest. Do not put real article text into public test fixtures or uploaded public CI artifacts.
+Run the existing checks from `validation.md`. `test/private-blog.test.mjs` uses synthetic fixtures to check published-file allowlisting, draft rejection, CI/preview isolation, production configuration, Git ignore rules and postbuild verification.
+
+If verification fails, compare the generated blog pages, Journal links and sitemap against the selection and check the canonical origin in `apps/web/astro.config.mjs`. Fix the build and rerun it without editing the generated selection.
+
+For an integration build, set `BLOG_EXPECT_ARTICLES` to the comma-separated slugs selected by the private manifest. Do not put real article text into public test fixtures or uploaded public CI artifacts.

@@ -1,9 +1,13 @@
-import { mkdir, readFile, realpath, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { dirname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { matchesTopicLabel, parseBlogPage, site, sitemapLocations, verifyArticleLinks, verifyBlogLinks } from './blog-markup.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const destination = resolve(root, 'apps/web/src/content/blog/private');
+// Keep only the selected slugs outside both the content tree and the deployment.
+const expectedRoutes = resolve(root, 'apps/web/.astro/published-slugs.json');
+const validSlug = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const maximumBytes = 2 * 1024 * 1024;
 
 export function parseManifest(text) {
@@ -12,8 +16,8 @@ export function parseManifest(text) {
     throw new Error('Invalid published article manifest.');
   const slugs = new Set();
   for (const entry of manifest.articles) {
-    if (!entry || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(entry.slug) ||
-        !/^published\/[a-z0-9]+(?:-[a-z0-9]+)*\.mdx?$/.test(entry.file) ||
+    if (typeof entry?.slug !== 'string' || !validSlug.test(entry.slug) ||
+        typeof entry.file !== 'string' || !/^published\/[a-z0-9]+(?:-[a-z0-9]+)*\.mdx?$/.test(entry.file) ||
         slugs.has(entry.slug) || entry.slug === 'hello-world')
       throw new Error('Invalid or duplicate published article entry.');
     slugs.add(entry.slug);
@@ -76,13 +80,16 @@ async function githubReader(source) {
     const data = await request(`/contents/${file}?ref=${commit.sha}`);
     if (data.type !== 'file' || data.encoding !== 'base64' || typeof data.content !== 'string' || data.size > maximumBytes)
       throw new Error('Invalid private content file response.');
-    return Buffer.from(data.content, 'base64').toString('utf8');
+    const bytes = Buffer.from(data.content, 'base64');
+    if (bytes.length !== data.size) throw new Error('Incomplete private content file.');
+    return bytes.toString('utf8');
   };
 }
 
 export async function preparePrivateBlog(env = process.env) {
   // Clear the old set first: a skipped or failed fetch cannot reuse stale articles.
   await rm(destination, { recursive: true, force: true });
+  await rm(expectedRoutes, { force: true });
   const source = chooseContentSource(env);
   if (source.kind === 'none') {
     console.log('Building the public theme without private articles.');
@@ -90,15 +97,108 @@ export async function preparePrivateBlog(env = process.env) {
   }
   const read = source.kind === 'local' ? await localReader(source.directory) : await githubReader(source);
   const entries = parseManifest(await read('published.json'));
+  if (source.kind === 'github' && entries.length === 0)
+    throw new Error('Production requires a nonempty publication manifest.');
   const articles = [];
   for (const entry of entries) articles.push({ ...entry, text: validateArticle(await read(entry.file), entry.slug) });
   await mkdir(destination, { recursive: true });
   for (const entry of articles) await writeFile(resolve(destination, `${entry.slug}.${entry.file.endsWith('.mdx') ? 'mdx' : 'md'}`), entry.text);
+  await mkdir(dirname(expectedRoutes), { recursive: true });
+  await writeFile(expectedRoutes, JSON.stringify(entries.map(entry => entry.slug)));
   console.log(`Prepared ${articles.length} explicitly published article(s). Drafts were not fetched.`);
 }
 
+function verifyListing(page, route, articles, topics) {
+  // Keep checking all links for stale routes, including links outside the list.
+  const expected = new Set(['/blog/', ...topics.keys(), ...articles]);
+  for (const links of page.linksByMode) verifyBlogLinks(links, expected, route);
+  if (page.featuredLinks.length !== (route === '/blog/' ? 1 : 0))
+    throw new Error('Unexpected featured article count.');
+  const missing = new Set(articles);
+  for (const article of [...page.featuredLinks, ...page.resultLinks]) {
+    if (!missing.delete(article))
+      throw new Error('Unexpected or duplicate article result.');
+  }
+  if (missing.size) throw new Error('Missing article result.');
+
+  const filters = new Set(['/blog/', ...topics.keys()]);
+  for (const link of page.topicLinks) {
+    if (!filters.delete(link.href)) throw new Error('Unexpected topic filter.');
+    if (link.href === '/blog/') {
+      if (link.text !== 'All topics' || link.accessibleName !== link.text)
+        throw new Error('Invalid All topics filter.');
+      continue;
+    }
+    const destination = topics.get(link.href);
+    if (!matchesTopicLabel(link, destination.heading, destination.resultLinks.length))
+      throw new Error('Invalid topic filter.');
+  }
+  if (filters.size) throw new Error('Missing topic filter.');
+}
+
+// Use the prebuild selection, never a second fetch of a potentially newer main.
+export async function verifyPrivateBlog(env = process.env) {
+  const source = chooseContentSource(env);
+  const slugs = source.kind === 'none' ? [] : JSON.parse(await readFile(expectedRoutes, 'utf8'));
+  if (!Array.isArray(slugs) || (source.kind === 'github' && slugs.length === 0))
+    throw new Error('Missing publication selection.');
+
+  const dist = resolve(root, 'apps/web/dist');
+  const files = new Set();
+  for (const entry of await readdir(resolve(dist, 'blog'), { recursive: true, withFileTypes: true })) {
+    if (entry.isDirectory()) continue;
+    if (!entry.isFile()) throw new Error('Unexpected blog output.');
+    files.add(resolve(entry.parentPath ?? entry.path, entry.name));
+  }
+
+  const routes = new Set();
+  async function checkPage(route, type) {
+    const file = resolve(dist, route.slice(1), 'index.html');
+    if (!files.delete(file)) throw new Error('Missing or duplicate blog page.');
+    const page = parseBlogPage(await readFile(file, 'utf8'), route);
+    if (page.canonical !== site + route || page.ogType !== type)
+      throw new Error('Invalid blog page metadata.');
+    routes.add(route);
+    return page;
+  }
+
+  const journal = await checkPage('/blog/', 'website');
+  const articleLinks = new Map();
+  const topics = new Map();
+  for (const slug of ['hello-world', ...slugs]) {
+    if (typeof slug !== 'string' || !validSlug.test(slug)) throw new Error('Invalid article slug.');
+    const article = `/blog/${slug}/`;
+    const { topicLinks, linksByMode } = await checkPage(article, 'article');
+    articleLinks.set(article, linksByMode);
+    for (const { href: topic } of topicLinks) {
+      if (!/^\/blog\/topics\/[a-z0-9-]+\/$/.test(topic)) throw new Error('Invalid topic link.');
+      if (!topics.has(topic)) topics.set(topic, []);
+      topics.get(topic).push(article);
+    }
+  }
+  // Each filter bar links to every topic. Read their headings once before
+  // comparing the visible and accessible labels on the Journal and its siblings.
+  const destinations = new Map();
+  for (const topic of topics.keys()) destinations.set(topic, await checkPage(topic, 'website'));
+  for (const [article, modes] of articleLinks) verifyArticleLinks(modes, article, routes);
+  verifyListing(journal, '/blog/', [...articleLinks.keys()], destinations);
+  for (const [topic, articles] of topics)
+    verifyListing(destinations.get(topic), topic, articles, destinations);
+  if (files.size) throw new Error('Unexpected blog output.');
+
+  const sitemap = await readFile(resolve(dist, 'sitemap.xml'), 'utf8');
+  verifyBlogLinks(sitemapLocations(sitemap), routes);
+  console.log(`Verified ${slugs.length} selected article(s) in the build, Journal and sitemap.`);
+}
+
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  try { await preparePrivateBlog(); }
+  const verify = process.argv[2] === '--verify';
+  try { await (verify ? verifyPrivateBlog() : preparePrivateBlog()); }
   // Never echo arbitrary network, header, parser or file errors: they can contain secrets or manuscript text.
-  catch { console.error('Private content preparation failed. Check the production-only configuration, repository visibility and published manifest.'); process.exitCode = 1; }
+  catch {
+    console.error(verify
+      ? 'Article verification failed. Check the selected routes, Journal and sitemap.'
+      : 'Private content preparation failed. Check the production-only configuration, repository visibility and published manifest.');
+    process.exitCode = 1;
+  }
 }

@@ -103,20 +103,36 @@ export function setupProjectCarousel(root: HTMLElement) {
     clearTimeout(wheelTimer);
     wheelPending = false;
   };
-  const pick = (index: number, focus = false) => {
+  const pick = (index: number, event?: KeyboardEvent | MouseEvent) => {
     cancelWheel();
-    updateSelected(index, focus);
+    const shortcut = event?.type === 'keydown';
+    updateSelected(index, shortcut);
     wheelTarget = selected;
     move(selected);
+
+    // Only keyboard shortcuts and zero-detail clicks need focus scrolling.
+    if (!shortcut && event?.detail !== 0) return;
+    const card = cards[selected];
+    // Tab can leave a pending smooth scroll. Wait for its next frame and
+    // measure the resting slot while the selected card is still moving.
+    requestAnimationFrame(() => {
+      if (document.activeElement !== card) return;
+      const top = stage.getBoundingClientRect().top + card.offsetTop;
+      const room = window.innerHeight - card.offsetHeight;
+      // Allow for rounding and keep the caption visible on very short screens.
+      const inset = clamp(room / 2, 0, 1);
+      const visibleTop = Math.min(Math.max(top, inset), room - inset);
+      window.scrollBy({ top: top - visibleTop, behavior: 'instant' });
+    });
   };
 
   cards.forEach((card, index) => card.addEventListener('click', (event) => {
     // Ignore the compatibility click from a drag or pinch, never a keyboard activation
     // or a new tap that arrives before a debounce timeout would have expired.
-    if (!suppressClick || event.detail === 0) pick(index);
+    if (!suppressClick || event.detail === 0) pick(index, event);
   }));
-  previous.addEventListener('click', () => pick(selected - 1));
-  next.addEventListener('click', () => pick(selected + 1));
+  previous.addEventListener('click', event => pick(selected - 1, event));
+  next.addEventListener('click', event => pick(selected + 1, event));
   root.addEventListener('keydown', (event) => {
     if (!(event.target instanceof Element) || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     if (!event.target.closest('[data-carousel-stage], [data-carousel-controls]')) return;
@@ -125,7 +141,7 @@ export function setupProjectCarousel(root: HTMLElement) {
       : event.key === 'Home' ? 0 : event.key === 'End' ? final : null;
     if (index === null) return;
     event.preventDefault();
-    pick(index, true);
+    pick(index, event);
   });
 
   stage.addEventListener('wheel', (event) => {

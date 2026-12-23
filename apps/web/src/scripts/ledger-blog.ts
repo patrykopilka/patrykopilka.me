@@ -46,7 +46,45 @@ document.querySelectorAll<HTMLElement>('.article-body pre').forEach((pre,index)=
  header.append(label,button);pre.before(wrapper);wrapper.append(header,pre);
  button.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(code.textContent??'');toast('Code copied');}catch{const selection=window.getSelection();const range=document.createRange();range.selectNodeContents(code);selection?.removeAllRanges();selection?.addRange(range);toast('Code selected. Use your copy shortcut.');}});
 });
-const article=document.querySelector('.article-body');
-function progress(){const el=document.querySelector<HTMLElement>('#reading-progress');if(!el)return;const height=document.documentElement.scrollHeight-window.innerHeight;el.style.width=(article&&height>0?Math.min(100,Math.max(0,window.scrollY/height*100)):0)+'%';}
-window.addEventListener('scroll',progress,{passive:true});window.addEventListener('resize',progress);progress();
-if('IntersectionObserver'in window){const observer=new IntersectionObserver(entries=>entries.forEach(entry=>{if(entry.isIntersecting)document.querySelectorAll<HTMLAnchorElement>('.contents nav a').forEach(a=>{const active=a.hash==='#'+entry.target.id;a.classList.toggle('current',active);if(active)a.setAttribute('aria-current','location');else a.removeAttribute('aria-current');});}),{rootMargin:'-10% 0px -75% 0px'});document.querySelectorAll('.article-body h2[id],[data-byte-lab]').forEach(h=>observer.observe(h));}
+
+const article = document.querySelector('.article-body');
+const progressBar = document.querySelector<HTMLElement>('#reading-progress');
+// The Byte lab's nested heading names the section but has no contents link.
+const sections = Array.from(document.querySelectorAll<HTMLAnchorElement>('.contents nav a[href^="#"]')).flatMap(link => {
+  const target = document.getElementById(link.getAttribute('href')!.slice(1));
+  return target ? [{ link, target }] : [];
+});
+let current = -1;
+
+function progress() {
+  if (!progressBar && !sections.length) return;
+  const height = document.documentElement.scrollHeight - window.innerHeight;
+  // Anchors land 53–63px down. Check the current and adjacent destinations
+  // against one reading line, even when several short chapters fit onscreen.
+  const line = 80;
+  let next = current;
+  while (next >= 0 && sections[next].target.getBoundingClientRect().top > line) next--;
+  while (next + 1 < sections.length && sections[next + 1].target.getBoundingClientRect().top <= line) next++;
+
+  // At the bottom, multiple anchors can land at the same scroll position.
+  if (window.scrollY >= height - 1) {
+    const requested = sections.findIndex(({ target }) =>
+      target.matches(':target') && target.getBoundingClientRect().top >= 0);
+    if (requested !== -1) next = requested;
+    else if (height > 0) next = sections.length - 1;
+  }
+
+  if (progressBar) {
+    progressBar.style.width = (article && height > 0 ? Math.min(100, Math.max(0, window.scrollY / height * 100)) : 0) + '%';
+  }
+  if (next === current) return;
+  sections[current]?.link.classList.remove('current');
+  sections[current]?.link.removeAttribute('aria-current');
+  sections[next]?.link.classList.add('current');
+  sections[next]?.link.setAttribute('aria-current', 'location');
+  current = next;
+}
+window.addEventListener('scroll', progress, { passive: true });
+window.addEventListener('resize', progress);
+window.addEventListener('hashchange', progress);
+progress();

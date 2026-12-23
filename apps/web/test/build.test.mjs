@@ -403,6 +403,15 @@ function assertNumberedHeadings(html, path) {
     const article = nodes.find(node => node.tagName === "article" && hasClass(node, "article-body"));
     if (!article) continue;
     const links = new Set(nodes.filter(node => node.tagName === "a").map(node => attr(node, "href")));
+    const contents = nodes.find(node => node.tagName === "aside" && hasClass(node, "contents"));
+    const numbers = new Map();
+    if (contents) {
+      for (const link of elements(contents)) {
+        if (link.tagName !== "a") continue;
+        const label = link.childNodes.find(child => child.tagName === "span");
+        numbers.set(attr(link, "href"), label && headingText(label, scriptingEnabled).trim());
+      }
+    }
     for (const node of elements(article)) {
       if (node.tagName !== "h2") continue;
       const text = headingText(node, scriptingEnabled).trim();
@@ -411,6 +420,10 @@ function assertNumberedHeadings(html, path) {
       const id = attr(node, "id");
       assert.ok(id, `${path}: section anchor is missing`);
       assert.ok(links.has(`#${id}`), `${path}: section link is missing`);
+      if (contents) {
+        const expected = text.split(".", 1)[0].padStart(2, "0");
+        assert.equal(numbers.get(`#${id}`), expected, `${path}: contents number must match its heading`);
+      }
     }
   }
 }
@@ -419,6 +432,19 @@ test("numbered article headings use periods without changing their anchors", () 
   for (const path of files.filter(path => path.startsWith("blog/"))) {
     assertNumberedHeadings(read(path), path);
   }
+});
+
+test("contents numbers follow the linked heading even with unnumbered sections", () => {
+  const html = `<aside class="contents"><nav>
+    <a href="#first"><span>01</span>First</a>
+    <a href="#lab"><span></span>Example</a>
+    <a href="#next"><span>10</span>Next</a>
+  </nav></aside><article class="article-body">
+    <h2 id="first">01. First</h2><h2 id="lab">Example</h2><h2 id="next">10. Next</h2>
+  </article>`;
+  assertNumberedHeadings(html, "example");
+  assert.throws(() => assertNumberedHeadings(html.replace(">01<", ">00<"), "example"), /contents number/);
+  assert.throws(() => assertNumberedHeadings(html.replace(">10<", ">02<"), "example"), /contents number/);
 });
 
 test("only article sections need numbering and live anchor links", () => {

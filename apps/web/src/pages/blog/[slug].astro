@@ -4,13 +4,14 @@ import TopicNav from "../../components/blog/TopicNav.astro";
 import MemoryDiagram from "../../components/blog/MemoryDiagram.astro";
 import ArticleTable from "../../components/blog/ArticleTable.astro";
 import SectionHeading from "../../components/blog/SectionHeading.astro";
+import { articleOutline } from "../../scripts/article-outline.mjs";
 import { getCollection } from "astro:content";
 export async function getStaticPaths(){return (await getCollection("blog",({data})=>!data.draft)).map(post=>({params:{slug:post.slug},props:{post}}));}
 const {post}=Astro.props;
 const {Content,headings}=await post.render();
 const hero=post.data.hero;
 const byteOrder=hero?.kind==="byte-order";
-const outline=headings.filter(h=>h.depth===2);
+const outline = articleOutline(headings);
 const readMinutes=Math.ceil(post.body.split(/\s+/).length/220);
 const author="Patryk Opilka";
 const published=post.data.date.toISOString();
@@ -25,9 +26,18 @@ const dateLabel=post.data.date.toLocaleDateString("en-US",{month:"long",day:"num
   <div class="article-meta"><div><span class="meta-label">BY</span><span>{author}</span></div><div><span class="meta-label">PUBLISHED</span><time datetime={published}>{dateLabel}</time></div><div><span class="meta-label">READING TIME</span><span>{readMinutes} min</span></div>{byteOrder&&<a href="#byte-lab">Jump to byte lab ↙</a>}</div>
   <TopicNav tags={post.data.tags} />
   <div class:list={["reading-layout",{"without-outline":outline.length===0}]}>
-    {outline.length>0 && <aside class="contents"><p class="eyebrow">ON THIS PAGE</p><nav aria-label="Article sections">{outline.map((h,i)=><><a href={`#${h.slug}`}><span>{String(i).padStart(2,"0")}</span>{h.text.replace(/^\d+\.?\s+/,"")}</a>{byteOrder&&i===1&&<a href="#byte-lab"><span>↔</span>Interactive byte lab</a>}</>)}</nav><p class="toc-footer">FOLLOW THE DETAILS.<br />QUESTION THE BOUNDARIES.</p></aside>}
+    {outline.length > 0 && <aside class="contents">
+      <p class="eyebrow">ON THIS PAGE</p>
+      <nav aria-label="Article sections">
+        {outline.map(({ slug, number, title }, i) => <>
+          <a href={`#${slug}`}><span>{number}</span>{title}</a>
+          {byteOrder && i === 1 && <a href="#byte-lab"><span>↔</span>Interactive byte lab</a>}
+        </>)}
+      </nav>
+      <p class="toc-footer">FOLLOW THE DETAILS.<br />QUESTION THE BOUNDARIES.</p>
+    </aside>}
     <article class="article-body" aria-label={post.data.title}>
-      {byteOrder&&<div class="reading-mode"><span>{outline.filter(h=>/^\d+ /.test(h.text)).length} CHAPTERS{hero?.status&&` · ${hero.status}`}</span><a href="/blog/">All articles ↗</a></div>}
+      {byteOrder&&<div class="reading-mode"><span>{outline.filter(section => section.number).length} CHAPTERS{hero?.status&&` · ${hero.status}`}</span><a href="/blog/">All articles ↗</a></div>}
       <Content components={{ h2: SectionHeading, table: ArticleTable }} />
 
       <p class="back-link"><a href="/blog/">← Back to the journal</a></p>

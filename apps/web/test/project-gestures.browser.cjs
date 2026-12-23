@@ -7,10 +7,10 @@ let browser;
 before(async () => { browser = await chromium.launch({ channel: 'chrome' }); });
 after(async () => { await browser?.close(); });
 
-async function openCarousel(t) {
+async function openCarousel(t, options = {}) {
   const page = await browser.newPage({
     viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true,
-    deviceScaleFactor: 2, reducedMotion: 'reduce',
+    deviceScaleFactor: 2, reducedMotion: 'reduce', ...options,
   });
   t.after(() => page.close());
   await page.goto(new URL('/projects/', process.env.TEST_SITE || 'http://localhost:4321').href);
@@ -27,6 +27,27 @@ async function openCarousel(t) {
     type, touchPoints: points.map(([x, y], id) => ({ x, y, id: id + 1 })),
   });
   return { page, touch, x, y, left, selected };
+}
+
+for (const reducedMotion of ['reduce', 'no-preference']) {
+  test(`landscape keyboard focus reveals the settled card with motion set to ${reducedMotion}`, async t => {
+    const { page } = await openCarousel(t, { viewport: { width: 844, height: 390 }, reducedMotion });
+    const next = page.locator('[data-carousel-next]');
+    await next.focus();
+    // Reproduce the scroll position after tabbing to the controls on a short screen.
+    await next.evaluate(button => button.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    const active = page.locator('[data-carousel-card][aria-pressed="true"]');
+    assert.ok((await active.boundingBox()).y < 0);
+    await page.keyboard.press('Space');
+    // With reduced motion the card centers synchronously, before the focus scroll runs.
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(resolve)));
+    await page.waitForFunction(() => {
+      const card = document.querySelector('[aria-controls="project-tools"]:focus');
+      return card?.style.getPropertyValue('--shift-x') === '0%';
+    }, null, { timeout: 3000 });
+    const box = await active.boundingBox();
+    assert.ok(box.y >= 0 && box.y + box.height <= 390, JSON.stringify(box));
+  });
 }
 
 test('a fast swipe leaves the next tap available to the visible neighbor', async t => {

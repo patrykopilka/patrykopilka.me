@@ -61,11 +61,14 @@ function gestureFixture() {
   const root = new Node();
   const stage = new Node();
   const count = new Node();
+  stage.top = -238;
+  stage.getBoundingClientRect = () => ({ top: stage.top });
   stage.captured = null;
   stage.setPointerCapture = id => { stage.captured = id; };
   stage.hasPointerCapture = id => stage.captured === id;
   stage.releasePointerCapture = () => { stage.captured = null; };
-  const cards = Array.from({ length: 3 }, () => new Node());
+  const cards = Array.from({ length: 3 }, () =>
+    Object.assign(new Node(), { offsetTop: 74, offsetHeight: 307 }));
   stage.contains = item => cards.includes(item);
   const panels = cards.map((_, i) => {
     const panel = new Node();
@@ -82,13 +85,23 @@ function gestureFixture() {
   root.querySelectorAll = selector => selector === '[data-carousel-card]' ? cards : panels;
   const document = new Node();
   document.activeElement = null;
+  const frames = [];
   Object.assign(sandbox, {
     matchMedia: () => ({ matches: true, addEventListener() {} }),
+    requestAnimationFrame: callback => frames.push(callback),
+    window: {
+      innerHeight: 390,
+      scrollBy({ top, behavior }) {
+        assert.equal(behavior, 'instant');
+        stage.top -= top;
+      },
+    },
     document, clearTimeout,
   });
   sandbox.exports.setupProjectCarousel(root);
   return {
     root, stage, count, cards, nodes, selection, document,
+    paint() { frames.splice(0).forEach(callback => callback()); },
     touchMove(clientX, clientY, fingers = 1, cancelable = true) {
       let prevented = false;
       const touches = Array(fingers).fill({ clientX, clientY });
@@ -102,6 +115,40 @@ function gestureFixture() {
     },
   };
 }
+
+test("keyboard activation reveals the focused card without moving the page on a pointer click", () => {
+  for (const [control, index] of [['prev', 0], ['next', 2]]) {
+    for (const detail of [0, 1]) {
+      const f = gestureFixture();
+      const button = f.nodes[`[data-carousel-${control}]`];
+      const card = f.cards[index];
+      button.focus();
+      button.emit('click', { detail });
+      f.paint();
+      assert.equal(f.document.activeElement, card);
+      if (detail === 1) assert.equal(f.stage.top, -238);
+      else {
+        const top = f.stage.top + card.offsetTop;
+        assert.ok(top >= 0 && top + card.offsetHeight <= sandbox.window.innerHeight);
+      }
+    }
+  }
+});
+
+test("focus scrolling uses the latest Tab scroll position and stops if focus moves on", () => {
+  for (const moved of [false, true]) {
+    const f = gestureFixture();
+    const next = f.nodes['[data-carousel-next]'];
+    next.focus();
+    next.emit('click', { detail: 0 });
+    assert.equal(f.document.activeElement, f.cards[2]);
+    f.stage.top -= 40; // A pending smooth scroll advances before the next frame.
+    if (moved) f.nodes['[data-carousel-prev]'].focus();
+    f.paint();
+    if (moved) assert.equal(f.stage.top, -278);
+    else assert.ok(f.stage.top + f.cards[2].offsetTop >= 0);
+  }
+});
 
 test("a card losing implicit touch capture to the stage does not cancel a swipe", () => {
   for (const [end, label] of [[82, '03 / 03'], [258, '01 / 03']]) {

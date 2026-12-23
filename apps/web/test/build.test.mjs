@@ -391,6 +391,15 @@ test("public output never includes raw article manuscripts or design controls", 
   }
 });
 
+test("the Journal only animates anchor jumps after the fonts settle and motion is allowed", () => {
+  const note = read("blog/hello-world/index.html");
+  const css = [...note.matchAll(/<link rel="stylesheet" href="\/([^"]+)"/g)]
+    .map(match => read(match[1])).join("\n");
+  assert.doesNotMatch(note, /<html[^>]*data-fonts-ready/);
+  assert.doesNotMatch(css, /html\s*\{[^}]*scroll-behavior:\s*smooth/);
+  assert.match(css, /prefers-reduced-motion:\s*no-preference[^{]*\{\s*html\[data-fonts-ready\]\s*\{[^}]*scroll-behavior:\s*smooth/);
+});
+
 function headingText(node, scriptingEnabled) {
   if (node.nodeName === "#text") return hiddenFromOutline(node.parentNode) ? "" : node.value;
   if (!node.tagName || ["script", "style", "template"].includes(node.tagName)) return "";

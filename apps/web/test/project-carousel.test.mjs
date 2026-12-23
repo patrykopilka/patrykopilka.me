@@ -80,6 +80,7 @@ function gestureFixture(reducedMotion = true) {
   const nodes = {
     '[data-carousel-stage]': stage, '[data-carousel-count]': count, '[data-carousel-selection]': selection,
     '[data-carousel-controls]': new Node(), '[data-carousel-prev]': new Node(), '[data-carousel-next]': new Node(),
+    '[data-matrix-toggle]': new Node(),
   };
   root.dataset.initialIndex = '1';
   root.querySelector = selector => nodes[selector];
@@ -201,6 +202,31 @@ test("zoomed focus waits for the card through modifier presses but yields to scr
     else if (action) f.document.emit(action, event);
     for (let i = 0; i < 40; i++) f.paint();
     assert.equal(pans, expectedPans, event?.key ?? action);
+  }
+});
+
+test("only zoomed keyboard focus between the selected card and background toggle pans either one", () => {
+  for (const scenario of ['keyboard', 'pointer', 'no zoom', 'unrelated', 'rapid Tab']) {
+    const f = gestureFixture();
+    const toggle = f.nodes['[data-matrix-toggle]'];
+    const card = f.cards[1];
+    sandbox.window.visualViewport = { scale: scenario === 'no zoom' ? 1 : 2, width: 512, height: 683 };
+    toggle.matches = card.matches = selector => selector === ':focus-visible' && scenario !== 'pointer';
+    card.querySelector = () => null;
+    const pans = [];
+    for (const [target, from] of [[toggle, card], [card, toggle]]) {
+      target.scrollIntoView = options => {
+        assert.deepEqual({ ...options }, { inline: 'center', block: 'center', behavior: 'instant' });
+        pans.push(target === toggle ? 'toggle' : 'card');
+      };
+      target.focus();
+      f.root.emit('focusin', { target, relatedTarget: scenario === 'unrelated' ? null : from });
+      assert.equal(f.document.activeElement, target);
+    }
+    if (scenario === 'rapid Tab') f.document.emit('keydown', { key: 'Tab' });
+    f.paint();
+    const expected = scenario === 'keyboard' ? ['toggle', 'card'] : scenario === 'rapid Tab' ? ['toggle'] : [];
+    assert.deepEqual(pans, expected, scenario);
   }
 });
 

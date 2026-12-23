@@ -49,10 +49,11 @@ document.querySelectorAll<HTMLElement>('.article-body pre').forEach((pre,index)=
 
 const article = document.querySelector('.article-body');
 const progressBar = document.querySelector<HTMLElement>('#reading-progress');
+const contents = document.querySelector<HTMLElement>('.reading-layout > .contents > nav');
 // Read in article order. The lab can move independently of its contents link,
 // and its internal title is not a section of its own.
 const links = new Map(Array.from(
-  document.querySelectorAll<HTMLAnchorElement>('.reading-layout > .contents > nav a[href^="#"]'),
+  contents?.querySelectorAll<HTMLAnchorElement>('a[href^="#"]') ?? [],
   link => [link.getAttribute('href')!.slice(1), link],
 ));
 const sections = Array.from(article?.querySelectorAll<HTMLElement>(
@@ -70,7 +71,21 @@ function visibleTop(target: HTMLElement) {
   return visible ? target.getBoundingClientRect().top : null;
 }
 
-function progress() {
+function revealCurrentLink() {
+  const link = sections[current]?.link;
+  if (!link || !contents || document.documentElement.dataset.fontsReady === undefined) return;
+  // Keep keyboard focus visible while someone explores other entries.
+  if (contents.contains(document.activeElement) && document.activeElement !== link) return;
+  if (contents.scrollHeight <= contents.clientHeight) return;
+
+  // scrollIntoView would also move the article. Pan only the contents panel.
+  const bounds = contents.getBoundingClientRect();
+  const row = link.getBoundingClientRect();
+  if (row.top < bounds.top) contents.scrollTop += Math.floor(row.top - bounds.top);
+  else if (row.bottom > bounds.bottom) contents.scrollTop += Math.ceil(row.bottom - bounds.bottom);
+}
+
+function progress(layoutChanged = false) {
   if (!progressBar && !sections.length) return;
   const height = document.documentElement.scrollHeight - window.innerHeight;
   // Anchors land 53–63px down. Check the current and adjacent destinations
@@ -102,14 +117,25 @@ function progress() {
   if (progressBar) {
     progressBar.style.width = (article && height > 0 ? Math.min(100, Math.max(0, window.scrollY / height * 100)) : 0) + '%';
   }
-  if (next === current) return;
-  sections[current]?.link.classList.remove('current');
-  sections[current]?.link.removeAttribute('aria-current');
-  sections[next]?.link.classList.add('current');
-  sections[next]?.link.setAttribute('aria-current', 'location');
-  current = next;
+  const changed = next !== current;
+  if (changed) {
+    sections[current]?.link.classList.remove('current');
+    sections[current]?.link.removeAttribute('aria-current');
+    sections[next]?.link.classList.add('current');
+    sections[next]?.link.setAttribute('aria-current', 'location');
+    current = next;
+  }
+  if (changed || layoutChanged) revealCurrentLink();
 }
-window.addEventListener('scroll', progress, { passive: true });
-window.addEventListener('resize', progress);
-window.addEventListener('hashchange', progress);
+window.addEventListener('scroll', () => progress(), { passive: true });
+window.addEventListener('resize', () => progress(true));
+window.addEventListener('hashchange', () => progress(true));
+contents?.addEventListener('focusout', () => requestAnimationFrame(revealCurrentLink));
 progress();
+
+// Let native fragment navigation follow layout shifts. A smooth scroll or a
+// programmatic panel scroll during font loading can lock in the old position.
+document.fonts.ready.then(() => {
+  document.documentElement.dataset.fontsReady = '';
+  progress(true);
+});

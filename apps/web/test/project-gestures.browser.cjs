@@ -47,13 +47,26 @@ async function pinchCard(page, touch, steps, x, y) {
   const active = page.locator('[data-carousel-card][aria-pressed="true"]');
   await active.focus();
   await active.evaluate(card => card.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  return { active, scale: await pinch(page, touch, steps, x, y) };
+}
+
+async function pinch(page, touch, steps, x, y) {
   await touch('touchStart', [x - 70, y], [x + 70, y]);
   for (let i = 1; i <= steps; i++)
     await touch('touchMove', [x - 70 - i * 10, y], [x + 70 + i * 10, y]);
   await touch('touchEnd');
   const scale = await page.evaluate(() => visualViewport.scale);
   assert.ok(scale > 1);
-  return { active, scale };
+  return scale;
+}
+
+async function tabToNext(page) {
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await page.waitForFunction(() => {
+    const next = document.querySelector('[data-carousel-next]:focus');
+    return next && next.getBoundingClientRect().bottom <= visualViewport.offsetTop + visualViewport.height;
+  }, null, { timeout: 1500 });
 }
 
 async function assertVisible(active, scale, target) {
@@ -75,6 +88,53 @@ async function assertVisible(active, scale, target) {
   const tolerance = target === 'card' ? 1 : 0;
   assert.ok(Math.min(bounds.top, bounds.bottom, bounds.left, bounds.right) >= -tolerance,
     `${target} ${JSON.stringify(bounds)}`);
+}
+
+for (const [reducedMotion, steps] of [['reduce', 8], ['no-preference', 8], ['no-preference', 9]]) {
+  test(`Shift+Tab reveals the background control (${reducedMotion}, ${steps} pinch steps)`, async t => {
+    const { page, touch } = await openCarousel(t, { viewport: { width: 812, height: 375 }, reducedMotion });
+    await page.evaluate(() => document.fonts.ready);
+    const active = page.locator('[data-carousel-card][aria-pressed="true"]');
+    // Enter through the native tab order and let Chrome position the card before pinching.
+    for (let i = 0; i < 25 && !await page.locator('[data-carousel-card]:focus').count(); i++)
+      await page.keyboard.press('Tab');
+    await page.waitForFunction(() => {
+      const card = document.querySelector('[data-carousel-card]:focus');
+      return card && card.getBoundingClientRect().bottom <= innerHeight + 1;
+    }, null, { timeout: 1500 });
+    const scale = await pinch(page, touch, steps, 406, 181);
+    await tabToNext(page);
+    await activateCard(page, 'Enter');
+    await activateCard(page, 'ArrowLeft', 'project-simplejim');
+    await assertVisible(active, scale, 'title');
+    await page.keyboard.press('Shift+Tab');
+    // Let the vertical focus scroll finish before measuring the horizontal clipping.
+    await page.waitForFunction(() => {
+      const box = document.querySelector('[data-matrix-toggle]:focus-visible')?.getBoundingClientRect();
+      return box && Math.abs(box.top + box.height / 2 - visualViewport.offsetTop - visualViewport.height / 2) <= 1;
+    }, null, { timeout: 1500 });
+    const toggle = page.locator('[data-matrix-toggle]:focus-visible');
+    const labels = ['Pause background', 'Resume background'];
+    if (reducedMotion === 'reduce') labels.reverse();
+    for (const label of labels) {
+      const bounds = await toggle.evaluate(button => {
+        const v = visualViewport, box = button.getBoundingClientRect(), style = getComputedStyle(button);
+        return {
+          label: button.textContent, scale: v.scale,
+          ring: parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset),
+          left: box.left - v.offsetLeft, right: v.offsetLeft + v.width - box.right,
+          top: box.top - v.offsetTop, bottom: v.offsetTop + v.height - box.bottom,
+        };
+      });
+      assert.equal(bounds.label, label);
+      assert.equal(bounds.scale, scale);
+      assert.ok(Math.min(bounds.left, bounds.right, bounds.top, bounds.bottom) >= bounds.ring, JSON.stringify(bounds));
+      await page.keyboard.press('Space');
+    }
+    await page.keyboard.press('Tab');
+    await waitForSettledCard(page, 'project-simplejim');
+    await assertVisible(active, scale, 'title');
+  });
 }
 
 for (const reducedMotion of ['reduce', 'no-preference']) {
@@ -116,13 +176,8 @@ for (const [steps, target] of [[3, 'card'], [8, 'caption'], [9, 'title']]) {
 test('Shift during keyboard selection still reveals the zoomed project title', async t => {
   const { page, touch } = await openCarousel(t, { viewport: { width: 844, height: 390 }, reducedMotion: 'no-preference' });
   const { active, scale } = await pinchCard(page, touch, 8, 400, 180);
-  await page.keyboard.press('Tab');
-  await page.keyboard.press('Tab');
   // Let Chrome pan to Next, then press Shift while the selected card is moving.
-  await page.waitForFunction(() => {
-    const next = document.querySelector('[data-carousel-next]:focus');
-    return next && next.getBoundingClientRect().bottom <= visualViewport.offsetTop + visualViewport.height;
-  }, null, { timeout: 1500 });
+  await tabToNext(page);
   await page.keyboard.press('Space');
   await page.waitForFunction(() => {
     const card = document.querySelector('[aria-controls="project-tools"]:focus');

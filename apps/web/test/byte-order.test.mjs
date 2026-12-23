@@ -37,6 +37,8 @@ test('a plain “Byte lab” heading leaves code copying available', async () =>
   const pre = { querySelector: selector => selector === 'code' ? { textContent: 'Hello' } : null, before() {} };
   const button = { setAttribute() {}, addEventListener(name, handler) { this[name] = handler; } };
   const document = {
+    documentElement: { dataset: {} },
+    fonts: { ready: Promise.resolve() },
     querySelector: selector => selector === '#byte-lab' ? heading : null,
     querySelectorAll: selector => selector === '.article-body pre' ? [pre] : [],
     createElement: tag => tag === 'button' ? button : { append() {} },

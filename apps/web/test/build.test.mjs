@@ -247,6 +247,24 @@ test("the homepage links to Journal articles and the index includes the public n
   assertHomeArticleLinks(read("index.html"));
 });
 
+test("Gazette exposes topics without scripting and only shows a column for existing notes", () => {
+  const html = read("blog/index.html");
+  const { resultLinks } = parseBlogPage(html);
+  for (const { document } of parseHtmlDocuments(html)) {
+    const nodes = [...elements(document)];
+    const topics = nodes.find(node => node.tagName === "details" && hasClass(node, "topics"));
+    assert.ok(topics?.childNodes.some(node => node.tagName === "summary"));
+    assert.ok(topics.childNodes.some(node => node.tagName === "nav" && hasClass(node, "journal-topics")));
+    assert.equal(nodes.some(node => hasClass(node, "older-posts")), resultLinks.length > 0);
+
+    const lead = nodes.find(node => hasClass(node, "featured-article"));
+    const label = attr(lead, "aria-labelledby");
+    assert.ok(label && [...elements(lead)].some(node => node.tagName === "h2" && attr(node, "id") === label));
+    const illustration = [...elements(lead)].find(node => node.tagName === "img");
+    assert.equal(attr(illustration, "alt"), "");
+  }
+});
+
 test("homepage ships decorative static waves, no rays, and the MIT notice", () => {
   const home = read("index.html");
   assert.match(home, /data-matrix-waves aria-hidden="true"/);
@@ -256,11 +274,15 @@ test("homepage ships decorative static waves, no rays, and the MIT notice", () =
   assert.match(read("licenses/wodniack-waves.txt"), /Permission is hereby granted/);
 });
 
-test("only the homepage opts into the full-width hero with a separate content column", () => {
+test("only Orbital, Horizon, Signal and Longhand use a full-width layout", () => {
   const home = read("index.html");
   assert.match(home, /<main id="main" class="container container--full-bleed"/);
+  assert.match(read("about/index.html"), /<main id="main" class="container container--full-bleed"[^>]*>\s*<section class="horizon"/);
+  assert.match(read("projects/index.html"), /<main id="main" class="container container--full-bleed"[^>]*>\s*<section class="project-gallery"/);
+  assert.match(read("resume/index.html"), /<main id="main" class="container container--full-bleed"[^>]*>\s*<div class="longhand"/);
   assert.ok(/data-matrix-waves[\s\S]*?<\/svg>\s*<\/div>\s*(?:<script[^>]*><\/script>\s*)?<div class="home-content"/.test(home));
-  for (const path of files.filter((p) => p !== "index.html"))
+  const fullWidth = new Set(["index.html", "about/index.html", "projects/index.html", "resume/index.html"]);
+  for (const path of files.filter((p) => !fullWidth.has(p)))
     assert.doesNotMatch(read(path), /<main[^>]*container--full-bleed/);
 });
 
@@ -373,11 +395,40 @@ test("planet interactions glow on the circular artwork and Saturn rings, not the
   assert.match(css, /\.sphere[^{}]*\.saturn[^{}]*:before\{border-color:var\(--lit-rim\)/);
 });
 
-test("About copy and description use the graduate-student title", () => {
+test("Longhand keeps the résumé content and contact links without JavaScript", () => {
+  for (const { document } of parseHtmlDocuments(read("resume/index.html"))) {
+    const main = [...elements(document)].find(node => node.tagName === "main");
+    const nodes = [...elements(main)];
+    assert.equal(headingText(nodes.find(node => node.tagName === "h1")), "Patryk Opilka");
+    assert.equal(headingText(nodes.find(node => node.tagName === "h2")), "IBM");
+    assert.ok(nodes.some(node => node.tagName === "p" && headingText(node) === "A fuller resume is in progress."));
+    const links = nodes.filter(node => node.tagName === "a");
+    assert.deepEqual(links.map(link => [headingText(link), attr(link, "href")]), [
+      ["po63@njit.edu", "mailto:po63@njit.edu"],
+      ["About me", "/about/"],
+      ["GitHub", "https://github.com/po63njit"],
+    ]);
+  }
+});
+
+test("Horizon keeps the approved introduction and links in the static About page", () => {
   const about = read("about/index.html");
   const { meta } = headMetadata(about);
-  assert.match(meta.description, /Computer Engineering graduate student @ NJIT/);
-  assert.equal((about.split("</head>")[1].match(/Computer Engineering graduate student @ NJIT/g) || []).length, 1);
+  const intro = "a Computer Engineering graduate student at NJIT interested in GNSS and embedded systems.";
+  assert.equal(meta.description, `About Patryk Opilka, ${intro}`);
+  for (const { document } of parseHtmlDocuments(about)) {
+    const main = [...elements(document)].find(node => node.tagName === "main");
+    const nodes = [...elements(main)];
+    assert.equal(headingText(nodes.find(node => node.tagName === "h1")), "Patryk Opilka");
+    assert.equal(headingText(nodes.find(node => node.tagName === "p")), `I’m ${intro}`);
+    const nav = nodes.find(node => node.tagName === "nav");
+    const links = [...elements(nav)].filter(node => node.tagName === "a");
+    assert.deepEqual(links.map(link => [headingText(link), attr(link, "href")]), [
+      ["Projects", "/projects/"], ["Journal", "/blog/"], ["Email", "mailto:po63@njit.edu"],
+    ]);
+    assert.ok(nodes.some(node => attr(node, "href") === "/licenses/solar-orbits.txt"));
+    assert.ok(nodes.some(node => attr(node, "href") === "/blog-assets/fonts/LICENSES.txt"));
+  }
   for (const path of files) assert.doesNotMatch(read(path), /Computer Engineering student/);
 });
 
@@ -465,6 +516,28 @@ function assertNumberedHeadings(html, path) {
 test("numbered article headings use periods without changing their anchors", () => {
   for (const path of files.filter(path => path.startsWith("blog/"))) {
     assertNumberedHeadings(read(path), path);
+  }
+});
+
+test("Broadsheet keeps topics and the optional memory diagram accessible without scripts", () => {
+  for (const path of files.filter(path => /^blog\/[^/]+\/index\.html$/.test(path))) {
+    const html = read(path);
+    const { topicLinks } = parseBlogPage(html);
+    for (const { document, scriptingEnabled } of parseHtmlDocuments(html)) {
+      const nodes = [...elements(document)];
+      const opening = nodes.find(node => node.tagName === "header" && hasClass(node, "opening"));
+      assert.ok(opening, path);
+      const controls = [...elements(opening)].filter(node => node.tagName === "details");
+      const checkDisclosure = (label, contentClass) => {
+        const disclosure = controls.find(node => node.childNodes.some(child =>
+          child.tagName === "summary" && headingText(child, scriptingEnabled) === label));
+        assert.ok(disclosure && [...elements(disclosure)].some(node => hasClass(node, contentClass)), path);
+      };
+      if (topicLinks.length) checkDisclosure("Topics", "journal-topics");
+      if ([...elements(opening)].some(node => attr(node, "href") === "#byte-lab")) {
+        checkDisclosure("Memory study", "hero-art");
+      }
+    }
   }
 });
 
@@ -930,7 +1003,7 @@ test("the top-level 404 has useful links, no canonical, and cannot enter the sit
   assert.doesNotMatch(read("sitemap.xml"), /\/404(?:\.html|\/)<\/loc>/);
 });
 
-test("Projects uses a local diagonal carousel around SimpleJim with a readable no-script project list", () => {
+test("Signal pairs the Projects carousel with a readable no-script project list", () => {
   const page = read("projects/index.html");
   const gallery = page.match(/<section[^>]*data-project-carousel[^>]*>[\s\S]*?<\/section>/)?.[0];
   assert.ok(gallery);
@@ -947,8 +1020,11 @@ test("Projects uses a local diagonal carousel around SimpleJim with a readable n
   assert.ok(cards.every(card => card.includes('viewBox="0 0 300 400"')));
   const articles = [...gallery.matchAll(/<article[^>]*data-carousel-panel[^>]*>[\s\S]*?<\/article>/g)].map(([html]) => html);
   assert.equal(articles.length, 3);
-  for (const item of articles)
+  for (const [index, item] of articles.entries()) {
     assert.doesNotMatch(item.match(/^<article[^>]*>/)?.[0], /\shidden(?:\s|=|>)/);
+    const label = ["Linux / Systems · LAB NOTES", "Android / Offline · PROTOTYPE", "Web / Reference · LIVE SITE"][index];
+    assert.ok(item.includes(label), `Missing project label without JavaScript: ${label}`);
+  }
   assert.match(articles[0], /s390x Kernel Lab/);
   assert.match(articles[0], /QEMU/);
   assert.match(articles[0], /href="https:\/\/patrykopilka\.me\/blog\/s390-linux-kernel\/"/);
@@ -1039,7 +1115,10 @@ test("BlogPosting metadata matches the public article headline, author, publicat
     assert.equal(schema["@type"], "BlogPosting");
     assert.equal(schema.headline, decodeHtmlText(visibleHeadline.replace(/<[^>]+>/g, "")), path);
     assert.equal(schema.description, decodeHtmlText(meta.description), path);
-    assert.match(html, /BY<\/span>\s*<span>Patryk Opilka<\/span>/);
+    const author = [...renderedElements(html)].find(node =>
+      hasClass(node, "author") && hasClass(node.parentNode, "article-meta"));
+    assert.ok(author, path);
+    assert.equal(headingText(author), "By " + schema.author.name, path);
     assert.deepEqual(schema.author, { "@type": "Person", name: "Patryk Opilka", url: "https://patrykopilka.me/about/" });
     assert.equal(schema.datePublished, html.match(/<time datetime="([^"]+)"/)?.[1], path);
     assert.equal(meta["article:published_time"], schema.datePublished, path);

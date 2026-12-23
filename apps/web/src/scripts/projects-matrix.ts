@@ -43,11 +43,13 @@ export function setupProjectsMatrix(root: HTMLElement) {
   let drops: Drop[] = [];
   const paused = () => manualPause ?? preference.matches;
   const sync = () => {
-    toggle.textContent = paused() ? 'Resume background' : 'Pause background';
+    const isPaused = paused();
+    root.dataset.matrixPaused = String(isPaused);
+    toggle.textContent = isPaused ? 'Resume background' : 'Pause background';
     if (frame) cancelAnimationFrame(frame);
     frame = 0;
     last = 0;
-    if (!paused() && !document.hidden) frame = requestAnimationFrame(tick);
+    if (!isPaused && !document.hidden) frame = requestAnimationFrame(tick);
   };
   const paint = (advance: number) => {
     ctx.fillStyle = '#020704';

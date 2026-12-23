@@ -55,16 +55,19 @@ test("reduced motion paints a static first frame, with explicit resume and pause
   h.api.setupProjectsMatrix(h.root);
   assert.equal(h.toggle.hidden,false);
   assert.equal(h.toggle.textContent,'Resume background');
+  assert.equal(h.root.dataset.matrixPaused,'true');
   assert.equal(h.renders.length,1);
   assert.ok(h.symbols.size>3);
   assert.equal(h.frames.size,0);
   h.handlers.toggle();
   assert.equal(h.toggle.textContent,'Pause background');
+  assert.equal(h.root.dataset.matrixPaused,'false');
   assert.equal(h.frames.size,1);
   h.step(100);
   assert.ok(h.renders.length>1);
   h.handlers.toggle();
   assert.equal(h.toggle.textContent,'Resume background');
+  assert.equal(h.root.dataset.matrixPaused,'true');
   assert.equal(h.frames.size,0);
 });
 

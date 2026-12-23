@@ -5,8 +5,10 @@ import AboutContent from "../components/AboutContent.astro";
 
 <BaseLayout
   title="About — Patryk Opilka"
-  description="About Patryk Opilka, a Computer Engineering graduate student @ NJIT interested in computer architecture, hardware bring-up, and the systems between hardware and software."
+  description="About Patryk Opilka, a Computer Engineering graduate student at NJIT interested in GNSS and embedded systems."
+  fullBleed
 >
+  <link slot="head" rel="stylesheet" href="/blog-assets/fonts/fonts.css" />
   <AboutContent />
   <p class="logo-credit" id="logo-credit">
     Header artwork:
@@ -14,10 +16,17 @@ import AboutContent from "../components/AboutContent.astro";
     by Raphaelaugusto, cropped by Bürgerentscheid, licensed under
     <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.
     Resized, sampled, made transparent and encoded as animated WebP for the header.
+    <a href="/blog-assets/fonts/LICENSES.txt">Font licenses</a>
   </p>
 </BaseLayout>
 
 <style>
-  .logo-credit { margin: 2rem 0 0; font-size: .875rem; color: var(--muted); }
+  .logo-credit {
+    max-width: var(--maxw);
+    margin: 2rem auto 0;
+    padding-inline: var(--pad);
+    font-size: .875rem;
+    color: var(--muted);
+  }
   .logo-credit a { color: inherit; text-decoration: underline; }
 </style>

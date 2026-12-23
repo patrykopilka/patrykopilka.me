@@ -70,11 +70,11 @@ test("IBM entry contains exactly the approved summary and start date", () => {
   );
 });
 
-test("selected About page has no design switcher", () => {
+test("About uses Horizon without a design switcher", () => {
   assert.match(read("../src/pages/about.astro"), /<AboutContent \/>/);
   assert.match(
     read("../src/components/AboutContent.astro"),
-    /about-page--systems/,
+    /<canvas data-horizon aria-hidden="true"/,
   );
   assert.doesNotMatch(
     read("../src/components/AboutContent.astro"),
@@ -89,7 +89,7 @@ test("production source excludes the private review hub and alternate designs", 
   );
   assert.doesNotMatch(
     read("../src/components/AboutContent.astro"),
-    /editorial-sheet|field-sheet|variant/,
+    /about-page--systems|editorial-sheet|field-sheet|variant/,
   );
   assert.doesNotMatch(
     read("../src/components/HomeContent.astro"),

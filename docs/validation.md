@@ -22,7 +22,7 @@ npm install --prefix "$test_tools" --no-save playwright-core@1.66.1
 NODE_PATH="$test_tools/node_modules" node --test apps/web/test/project-gestures.browser.cjs
 ```
 
-The tests send native touch and keyboard input to headless Chrome. They check a rapid tap after a swipe, pinch zoom with the second finger inside and outside the carousel, and vertical scrolling after a sideways nudge. At 844 × 390 they also check that keyboard activation brings the focused card fully into view with motion enabled and reduced.
+The tests send native touch and keyboard input to headless Chrome. They check a rapid tap after a swipe, pinch zoom with the second finger inside and outside the carousel, and vertical scrolling after a sideways nudge. At 844 × 390 they also check that keyboard activation brings the focused card fully into view with motion enabled and reduced. After a pinch, the checks use the visual viewport and verify that the zoom level stays unchanged. When the card is too large to fit, they check its caption or project name.
 
 ## Browser checklist
 
@@ -30,7 +30,7 @@ Use `npm --workspace web run preview` after a fresh build, then repeat the relev
 
 - Open Home, About, Projects, Résumé, Writing, and a blog post. Check navigation, Back/Forward, and narrow-screen overflow.
 - Tab through links and the motion control; confirm visible focus and usable targets.
-- In a local article build, compare contents numbers with the section headings. Jump to the Byte lab, scroll past its title, then visit the next chapter and go back. The underline and `aria-current="location"` should follow the same link.
+- In a local article build, check that each contents link matches its heading. Unnumbered headings, including titles like “4.2 limits”, should keep the full title with an empty number. Jump to the Byte lab, scroll past its title, then visit the next chapter and go back. The underline and `aria-current="location"` should follow the same link.
 - Pause and resume animation. Check the initial reduced-motion setting and background-tab behavior after interaction changes.
 - For gesture changes, check a real touch device: swipe response, scrolling, pinch zoom, link taps, and cancellation.
 - Confirm `/licenses/wodniack-waves.txt` is available and `/explore/` does not show a review interface.

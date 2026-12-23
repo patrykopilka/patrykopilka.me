@@ -117,8 +117,19 @@ export function setupProjectCarousel(root: HTMLElement) {
     // measure the resting slot while the selected card is still moving.
     requestAnimationFrame(() => {
       if (document.activeElement !== card) return;
-      const top = stage.getBoundingClientRect().top + card.offsetTop;
-      const room = window.innerHeight - card.offsetHeight;
+      const viewport = window.visualViewport;
+      if (viewport && viewport.scale > 1) {
+        // Pinch zoom can leave the resting slot off to one side. Center the
+        // stage before measuring, since this can also change the vertical pan.
+        // If the caption itself is too wide, align its start with a pixel to spare.
+        const width = card.querySelector<HTMLElement>('.card-caption')?.offsetWidth ?? 0;
+        const margin = stage.style.scrollMarginInlineStart;
+        if (width > viewport.width) stage.style.scrollMarginInlineStart = `${width - viewport.width + 2}px`;
+        stage.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'instant' });
+        stage.style.scrollMarginInlineStart = margin;
+      }
+      const top = stage.getBoundingClientRect().top + card.offsetTop - (viewport?.offsetTop ?? 0);
+      const room = (viewport?.height ?? window.innerHeight) - card.offsetHeight;
       // Allow for rounding and keep the caption visible on very short screens.
       const inset = clamp(room / 2, 0, 1);
       const visibleTop = Math.min(Math.max(top, inset), room - inset);

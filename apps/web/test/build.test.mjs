@@ -402,28 +402,48 @@ function assertNumberedHeadings(html, path) {
     const nodes = [...elements(document)];
     const article = nodes.find(node => node.tagName === "article" && hasClass(node, "article-body"));
     if (!article) continue;
-    const links = new Set(nodes.filter(node => node.tagName === "a").map(node => attr(node, "href")));
+    const textOf = (...parts) => parts.map(part => headingText(part, scriptingEnabled))
+      .join("").replace(/\s+/g, " ").trim();
     const contents = nodes.find(node => node.tagName === "aside" && hasClass(node, "contents"));
-    const numbers = new Map();
+    const needsContents = contents || hasClass(article.parentNode, "reading-layout");
+    const entries = new Map();
     if (contents) {
-      for (const link of elements(contents)) {
+      const nav = contents.childNodes.find(child => child.tagName === "nav");
+      assert.ok(nav, `${path}: contents navigation is missing`);
+      for (const link of elements(nav)) {
         if (link.tagName !== "a") continue;
-        const label = link.childNodes.find(child => child.tagName === "span");
-        numbers.set(attr(link, "href"), label && headingText(label, scriptingEnabled).trim());
+        const href = attr(link, "href");
+        assert.ok(!entries.has(href), `${path}: duplicate contents link`);
+        entries.set(href, link);
       }
     }
     for (const node of elements(article)) {
       if (node.tagName !== "h2") continue;
-      const text = headingText(node, scriptingEnabled).trim();
-      if (!/^\d+(?:[:.)]|\s)/.test(text)) continue;
-      assert.match(text, /^\d+\.\s+\S/, `${path}: section number needs a period separator`);
       const id = attr(node, "id");
-      assert.ok(id, `${path}: section anchor is missing`);
-      assert.ok(links.has(`#${id}`), `${path}: section link is missing`);
-      if (contents) {
-        const expected = text.split(".", 1)[0].padStart(2, "0");
-        assert.equal(numbers.get(`#${id}`), expected, `${path}: contents number must match its heading`);
+      const text = textOf(node);
+      const prefix = /^(\d+)\. (?=\S)/.exec(text);
+      // A dot between digits belongs to the title, as in "4.2 limits".
+      if (!prefix && /^\d+(?:[:) ]|\.(?!\d))/.test(text)) {
+        assert.fail(`${path}: section number needs a period separator`);
       }
+      const link = entries.get(`#${id}`);
+      // Inline widgets such as the Byte lab can supply their own section title.
+      // Astro includes its generated footnote section in the outline.
+      if (!link && !prefix && node.parentNode.tagName === "section"
+        && attr(node.parentNode, "data-footnotes") === undefined) continue;
+      if (!needsContents && !prefix) continue;
+      assert.ok(id, `${path}: section anchor is missing`);
+      if (!needsContents) {
+        assert.ok(nodes.some(a => a.tagName === "a" && attr(a, "href") === `#${id}`),
+          `${path}: section link is missing`);
+        continue;
+      }
+      assert.ok(link, `${path}: contents link is missing`);
+      const label = link.childNodes.find(child => child.tagName === "span");
+      const expected = prefix ? prefix[1].padStart(2, "0") : "";
+      assert.equal(label && textOf(label), expected, `${path}: contents number must match its heading`);
+      const title = textOf(...link.childNodes.filter(child => child !== label));
+      assert.equal(title, prefix ? text.slice(prefix[0].length) : text, `${path}: contents title must match its heading`);
     }
   }
 }
@@ -445,6 +465,40 @@ test("contents numbers follow the linked heading even with unnumbered sections",
   assertNumberedHeadings(html, "example");
   assert.throws(() => assertNumberedHeadings(html.replace(">01<", ">00<"), "example"), /contents number/);
   assert.throws(() => assertNumberedHeadings(html.replace(">10<", ">02<"), "example"), /contents number/);
+  const example = '<a href="#lab"><span></span>Example</a>';
+  const check = link => assertNumberedHeadings(html.replace(example, link), "example");
+  assert.throws(() => check(example.replace("<span></span>", "<span>02</span>")), /contents number/);
+  assert.throws(() => check(example.replace("<span></span>", "")), /contents number/);
+  assert.throws(() => check(example.replace("Example", "Other")), /contents title/);
+  assert.throws(() => check(""), /contents link/);
+  assert.throws(() => check(example + example), /duplicate contents link/);
+  assert.throws(() => check(`<noscript>${example}</noscript>`), /contents link/);
+  assert.throws(() => check(example.replace("<span></span>", "<span><noscript>05</noscript></span>")), /contents number/);
+  const missing = '<div class="reading-layout"><article class="article-body"><h2 id="lab">Example</h2></article></div>';
+  assert.throws(() => assertNumberedHeadings(missing, "example"), /contents link/);
+});
+
+test("decimal headings keep their full title and an empty contents number", () => {
+  const check = (text, number = "") => assertNumberedHeadings(
+    `<aside class="contents"><nav><a href="#limits"><span>${number}</span>${text}</a></nav></aside>
+     <article class="article-body"><h2 id="limits"><em>${text}</em></h2></article>`, "example");
+  for (const title of ["4.2 limits", "4.2.1 details", "3.14", "0.5 GB &amp; up"]) {
+    check(title);
+    assert.throws(() => check(title, "04"), /contents number/);
+  }
+  for (const title of ["4 limits", "4) limits", "4: limits", "4.limits"]) {
+    assert.throws(() => check(title), /period separator/);
+  }
+});
+
+test("the Byte lab's nested title is separate from an ordinary unnumbered heading", () => {
+  const contents = '<aside class="contents"><nav><a href="#byte-lab"><span>↔</span>Interactive byte lab</a></nav></aside>';
+  const title = '<h2 id="byte-lab-title">Byte lab</h2>';
+  const check = body => assertNumberedHeadings(`${contents}<article class="article-body">${body}</article>`, "example");
+  check(`<section id="byte-lab" data-byte-lab aria-labelledby="byte-lab-title">${title}</section>`);
+  check('<section><h2 id="sample">Demo example</h2></section>');
+  assert.throws(() => check('<section data-footnotes><h2 id="footnote-label">Footnotes</h2></section>'), /contents link/);
+  assert.throws(() => check(title), /contents link/);
 });
 
 test("only article sections need numbering and live anchor links", () => {

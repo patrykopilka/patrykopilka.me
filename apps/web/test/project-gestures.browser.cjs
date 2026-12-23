@@ -29,6 +29,16 @@ async function openCarousel(t, options = {}) {
   return { page, touch, x, y, left, selected };
 }
 
+async function activateNext(page) {
+  await page.keyboard.press('Space');
+  // With reduced motion the card centers synchronously, before the focus scroll runs.
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(resolve)));
+  await page.waitForFunction(() => {
+    const card = document.querySelector('[aria-controls="project-tools"]:focus');
+    return card?.style.getPropertyValue('--shift-x') === '0%';
+  }, null, { timeout: 3000 });
+}
+
 for (const reducedMotion of ['reduce', 'no-preference']) {
   test(`landscape keyboard focus reveals the settled card with motion set to ${reducedMotion}`, async t => {
     const { page } = await openCarousel(t, { viewport: { width: 844, height: 390 }, reducedMotion });
@@ -38,15 +48,44 @@ for (const reducedMotion of ['reduce', 'no-preference']) {
     await next.evaluate(button => button.scrollIntoView({ block: 'center', behavior: 'instant' }));
     const active = page.locator('[data-carousel-card][aria-pressed="true"]');
     assert.ok((await active.boundingBox()).y < 0);
-    await page.keyboard.press('Space');
-    // With reduced motion the card centers synchronously, before the focus scroll runs.
-    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(resolve)));
-    await page.waitForFunction(() => {
-      const card = document.querySelector('[aria-controls="project-tools"]:focus');
-      return card?.style.getPropertyValue('--shift-x') === '0%';
-    }, null, { timeout: 3000 });
+    await activateNext(page);
     const box = await active.boundingBox();
     assert.ok(box.y >= 0 && box.y + box.height <= 390, JSON.stringify(box));
+  });
+}
+
+for (const [steps, target] of [[3, 'card'], [8, 'caption'], [9, 'title']]) {
+  test(`pinch zoom and keyboard selection keep the focused ${target} in the visual viewport`, async t => {
+    const { page, touch } = await openCarousel(t, { viewport: { width: 844, height: 390 } });
+    const active = page.locator('[data-carousel-card][aria-pressed="true"]');
+    await active.focus();
+    await active.evaluate(card => card.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    await touch('touchStart', [330, 180], [470, 180]);
+    for (let i = 1; i <= steps; i++)
+      await touch('touchMove', [330 - i * 10, 180], [470 + i * 10, 180]);
+    await touch('touchEnd');
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');
+    await page.locator('[data-carousel-next]:focus').waitFor({ timeout: 1500 });
+    const scale = await page.evaluate(() => visualViewport.scale);
+    assert.ok(scale > 1);
+    await activateNext(page);
+    const bounds = await active.evaluate((card, target) => {
+      const v = window.visualViewport;
+      const caption = card.querySelector('.card-caption');
+      // At maximum zoom the box is wider than the viewport, but its text still fits.
+      const title = document.createRange();
+      title.selectNodeContents(caption.querySelector('strong'));
+      const box = { card, caption, title }[target].getBoundingClientRect();
+      return {
+        scale: v.scale, fits: card.offsetHeight <= v.height,
+        top: box.top - v.offsetTop, bottom: v.offsetTop + v.height - box.bottom,
+        left: box.left - v.offsetLeft, right: v.offsetLeft + v.width - box.right,
+      };
+    }, target);
+    assert.equal(bounds.scale, scale);
+    assert.equal(bounds.fits, target === 'card');
+    assert.ok(Math.min(bounds.top, bounds.bottom, bounds.left, bounds.right) >= 0, JSON.stringify(bounds));
   });
 }
 

@@ -135,6 +135,39 @@ test("keyboard activation reveals the focused card without moving the page on a 
   }
 });
 
+test("focus scrolling uses the visible part of a pinched page and preserves pointer placement", () => {
+  for (const height of [331.5, 78]) {
+    for (const detail of [0, 1]) {
+      const f = gestureFixture();
+      const viewport = { scale: 390 / height, height, width: 844 * height / 390, offsetTop: 20 };
+      f.cards[2].querySelector = () => ({ offsetWidth: 170 });
+      f.stage.style.scrollMarginInlineStart = '0px';
+      sandbox.window.visualViewport = viewport;
+      let panned = false;
+      f.stage.scrollIntoView = ({ inline, behavior }) => {
+        assert.equal(inline, 'center');
+        assert.equal(behavior, 'instant');
+        assert.equal(parseFloat(f.stage.style.scrollMarginInlineStart) > 0, viewport.width < 170);
+        panned = true;
+        viewport.offsetTop = 390 - height; // Panning can also move the visual viewport vertically.
+      };
+      const next = f.nodes['[data-carousel-next]'];
+      next.focus();
+      next.emit('click', { detail });
+      f.paint();
+      assert.equal(panned, detail === 0);
+      assert.equal(f.stage.style.scrollMarginInlineStart, '0px');
+      if (detail === 1) assert.equal(f.stage.top, -238);
+      else {
+        const card = f.cards[2];
+        const top = f.stage.top + card.offsetTop - viewport.offsetTop;
+        if (card.offsetHeight <= height) assert.ok(top >= 0 && top + card.offsetHeight <= height);
+        else assert.equal(top + card.offsetHeight, height);
+      }
+    }
+  }
+});
+
 test("focus scrolling uses the latest Tab scroll position and stops if focus moves on", () => {
   for (const moved of [false, true]) {
     const f = gestureFixture();

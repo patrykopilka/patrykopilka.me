@@ -8,6 +8,9 @@ const tokens = value => (value ?? '').split(/[\t\n\f\r ]+/);
 const hasClass = (node, name) => tokens(attr(node, 'class')).includes(name);
 const inactive = node => attr(node, 'hidden') !== undefined || attr(node, 'inert') !== undefined;
 const ariaHidden = node => attr(node, 'aria-hidden')?.trim().toLowerCase() === 'true';
+const labelledBy = node => attr(node, 'aria-labelledby') !== undefined || attr(node, 'aria-labeledby') !== undefined;
+const linkHref = node => node.tagName === 'a' || node.tagName === 'area' ? attr(node, 'href') : undefined;
+const isBlogPath = path => path === '/blog' || path.startsWith('/blog/');
 const children = (node, tag, className) => node.childNodes.filter(child =>
   child.tagName === tag && !inactive(child) && (!className || hasClass(child, className)));
 const localRoute = href => href?.startsWith(site + '/') ? href.slice(site.length) : href;
@@ -51,19 +54,30 @@ export function verifyHeadingsAndIds(document, path) {
   if (titles !== 1) throw new Error(`${path}: expected one h1`);
 }
 
+// TopicNav uses text or a label on the link itself. Nested labels, named
+// images and form controls can change the spoken name without changing text.
+function overridesTopicText(node, content) {
+  if (labelledBy(node) || attr(node, 'aria-label') !== undefined) return true;
+  if (node.tagName === 'img') return Boolean(attr(node, 'alt') ?? attr(node, 'title'));
+  if (node.tagName === 'input') return attr(node, 'type')?.toLowerCase() !== 'hidden';
+  return !content.trim() && Boolean(attr(node, 'title')?.trim());
+}
+
 function text(node, options = {}) {
   if (node.nodeName === '#text') return node.value;
   if (!node.tagName || inactive(node) || ['script', 'style', 'template'].includes(node.tagName)) return '';
   if (node.tagName === 'noscript' && !options.includeFallback) return '';
   if (options.skipDecoration && ariaHidden(node)) return '';
-  return node.childNodes.map(child => text(child, options)).join('');
+  const content = node.childNodes.map(child => text(child, options)).join('');
+  if (options.topicName && overridesTopicText(node, content)) throw new Error('Unexpected topic label override.');
+  return content;
 }
 
 // The title link must be the only live link anywhere in its result row.
 function hasExtraLink(node, title) {
   return node.childNodes.some(child => {
     if (!child.tagName || child.tagName === 'template' || inactive(child)) return false;
-    if (child !== title && child.tagName === 'a' && attr(child, 'href') !== undefined) return true;
+    if (child !== title && linkHref(child) !== undefined) return true;
     return hasExtraLink(child, title);
   });
 }
@@ -91,8 +105,7 @@ function featuredRoute(feature) {
 function topicLink(anchor, href, includeFallback) {
   // TopicNav names filters directly. An ID reference takes precedence over
   // aria-label, even when the referenced text is hidden or in a fallback.
-  if (attr(anchor, 'aria-labelledby') !== undefined || attr(anchor, 'aria-labeledby') !== undefined)
-    throw new Error('Unexpected topic label override.');
+  if (labelledBy(anchor)) throw new Error('Unexpected topic label override.');
   for (let node = anchor; node?.tagName; node = node.parentNode) {
     if (ariaHidden(node)) throw new Error('Hidden topic link.');
   }
@@ -101,7 +114,7 @@ function topicLink(anchor, href, includeFallback) {
     href,
     current: attr(anchor, 'aria-current'),
     // "All topics" normally derives its name from its non-decorative text.
-    accessibleName: attr(anchor, 'aria-label') ?? text(anchor, { includeFallback, skipDecoration: true }),
+    accessibleName: attr(anchor, 'aria-label') ?? text(anchor, { includeFallback, skipDecoration: true, topicName: true }),
     text: text(anchor, { includeFallback }),
     count: count && text(count, { includeFallback }),
   };
@@ -168,12 +181,11 @@ function readPage(document, scriptingEnabled, path) {
     }
     if (node.tagName === 'article') inArticle = true;
     if (node.tagName === 'nav' && hasClass(node, 'journal-topics')) inTopics = true;
-    if (node.tagName === 'a') {
-      const href = attr(node, 'href');
-      if (href !== undefined) {
-        links.push(href);
-        if (inTopics && !inArticle && !disabled) topicLinks.push(topicLink(node, href, !scriptingEnabled));
-      }
+    const href = linkHref(node);
+    if (href !== undefined) {
+      links.push(href);
+      if (node.tagName === 'a' && inTopics && !inArticle && !disabled)
+        topicLinks.push(topicLink(node, href, !scriptingEnabled));
     }
     for (const child of node.childNodes) visit(child, inArticle, inTopics, disabled);
   }
@@ -196,7 +208,7 @@ export function verifyArticleLinks(linksByMode, article, routes) {
     const url = new URL(href, site + article);
     if (url.origin !== site) continue;
     const path = decodeURI(url.pathname);
-    if (path !== '/blog' && !path.startsWith('/blog/')) continue;
+    if (!isBlogPath(path)) continue;
     const directory = path.replace(/\/index\.html$/, '/');
     const route = directory.endsWith('/') ? directory : directory + '/';
     if (!routes.has(route)) throw new Error('Missing article link destination.');
@@ -212,7 +224,9 @@ export function verifyBlogLinks(links, routes, page) {
     if (!sitemap && href.startsWith('#')) continue;
     const { pathname, origin } = new URL(href, sitemap ? undefined : site + page);
     if (sitemap && origin !== site) throw new Error('Unexpected sitemap origin.');
-    if (pathname !== '/blog' && !pathname.startsWith('/blog/')) continue;
+    // Decode only to identify blog links. The original URL must still match
+    // the exact published route, even when an encoded alias would resolve.
+    if (!isBlogPath(decodeURIComponent(pathname))) continue;
     const relativeLink = !sitemap && href === pathname;
     if (!routes.has(pathname) || (!relativeLink && href !== site + pathname))
       throw new Error('Unexpected blog link.');

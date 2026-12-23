@@ -145,6 +145,31 @@ test("article aliases and fragment links keep their intended destinations", () =
     /Missing article link/);
 });
 
+const imageMap = href => `<img src="/favicon.svg" usemap="#posts" alt="Posts">
+  <map name="posts"><area shape="default" href="${href}" alt="More"></map>`;
+
+test("absolute image map links in articles resolve in both scripting modes", () => {
+  const article = "/blog/notes/";
+  const check = html => {
+    const page = parseBlogPage(`<main id="main"><h1>Notes</h1><article>${html}</article></main>`, article);
+    verifyArticleLinks(page.linksByMode, article, new Set([article]));
+  };
+  check(imageMap("https://patrykopilka.me/blog/notes/#main"));
+  check(imageMap("https://patrykopilka.me/%62log/notes/index.html"));
+  check(imageMap("https://example.org/blog/elsewhere/"));
+  const stale = imageMap("https://patrykopilka.me/blog/stale/");
+  assert.throws(() => check(stale), /Missing article link/);
+  assert.throws(() => check(`<noscript>${stale}</noscript>`), /Missing article link/);
+});
+
+test("image maps cannot add a second live link to an article result", () => {
+  const row = extra => parseBlogPage(`<main><section class="older-posts"><article data-article-slug="notes">
+    <h2><a href="/blog/notes/">Notes</a></h2>${extra}</article></section></main>`);
+  const duplicate = imageMap("https://patrykopilka.me/blog/notes/");
+  assert.deepEqual(row(`<template>${duplicate}</template>`).resultLinks, ["/blog/notes/"]);
+  assert.throws(() => row(duplicate), /Duplicate article link/);
+});
+
 test("rendered IBM entry is limited to the approved sentence and start date", () => {
   const resume = read("resume/index.html");
   assert.match(
@@ -396,6 +421,18 @@ test("blog aliases are allowed in article prose but not generated navigation", (
   }
 });
 
+test("extra listing links cannot disguise blog routes with an encoded prefix", () => {
+  const check = href => {
+    const html = `<a href="/blog/">Journal</a><footer><a href="${href}">More</a></footer>`;
+    const [links] = parseBlogPage(html).linksByMode;
+    verifyBlogLinks(links, new Set(["/blog/"]), "/blog/");
+  };
+  check("https://patrykopilka.me/%62logger/");
+  assert.throws(() => check("https://patrykopilka.me/%62log/stale/"), /Unexpected blog link/);
+  assert.throws(() => check("/bl%6Fg/"), /Unexpected blog link/);
+  assert.throws(() => check("/%62log%2Fstale/"), /Unexpected blog link/);
+});
+
 test("rendered portfolio and journal navigation use direct directory URLs", () => {
   for (const path of files) assertNavigationUrls(read(path), path);
   for (const section of ["about", "projects", "resume", "blog"]) {
@@ -487,6 +524,20 @@ test("All topics needs a visible label and a matching accessible name", () => {
   assert.equal(label(hidden).accessibleName, "");
   assert.equal(label('All <em aria-hidden=" TRUE ">topics</em>').accessibleName, "All ");
   assert.equal(label(hidden, 'aria-label="All topics"').accessibleName, "All topics");
+  const nested = '<strong><span aria-label="Wrong">All topics</span></strong>';
+  assert.equal(label(nested, 'aria-label="All topics"').accessibleName, "All topics");
+  assert.equal(label('All topics<span aria-hidden="true" aria-label="Wrong"></span>').accessibleName, "All topics");
+  assert.equal(label('All topics<img src="/favicon.svg" alt="" title="Decoration">').accessibleName, "All topics");
+  assert.throws(() => label(nested), /topic label override/);
+  for (const attribute of ["aria-labelledby", "aria-labeledby"])
+    assert.throws(() => label(`<span ${attribute}="other">All topics</span><span hidden id="other">Wrong</span>`),
+      /topic label override/);
+  for (const extra of [
+    '<img src="/favicon.svg" alt="Wrong">',
+    '<span role="img" title="Wrong"></span>',
+    '<input type="button" value="Wrong">',
+    '<noscript><span aria-label="Wrong"></span></noscript>',
+  ]) assert.throws(() => label("All topics" + extra), /topic label override/, extra);
 });
 
 test("topic links generate static filtered pages and preserve every matching article", () => {

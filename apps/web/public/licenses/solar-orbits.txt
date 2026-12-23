@@ -9,6 +9,8 @@ https://creativecommons.org/licenses/by/4.0/
 Source maps: Earth Day Map and Earth Clouds, Jupiter, Saturn, Neptune.
 Changes: Earth day map composited with its cloud layer, maps resized and
 reencoded as WebP, then presented with CSS shading and decorative Saturn rings.
+On the About page, the Earth map is projected onto a curved horizon and
+shaded with a blue atmosphere and sunlight.
 
 Visual reference: Solar CSSystem by Rob DiMarzo
 https://codepen.io/robdimarzo/pen/LMOLer

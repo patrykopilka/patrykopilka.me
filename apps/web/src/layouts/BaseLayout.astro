@@ -29,6 +29,7 @@ const links = [
     <meta name="description" content={description} />
     {!notFound && <ShareMetadata {title} {description} {canonical} />}
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <slot name="head" />
     {notFound ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={canonical} />}
   </head>
   <body class:list={{ "home-landing": homeLanding }}>

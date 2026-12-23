@@ -1,4 +1,6 @@
 ---
+import "../../styles/ledger-blog.css";
+import "../../styles/broadsheet.css";
 import BlogLayout from "../../layouts/BlogLayout.astro";
 import TopicNav from "../../components/blog/TopicNav.astro";
 import MemoryDiagram from "../../components/blog/MemoryDiagram.astro";
@@ -6,40 +8,87 @@ import ArticleTable from "../../components/blog/ArticleTable.astro";
 import SectionHeading from "../../components/blog/SectionHeading.astro";
 import { articleOutline } from "../../scripts/article-outline.mjs";
 import { getCollection } from "astro:content";
-export async function getStaticPaths(){return (await getCollection("blog",({data})=>!data.draft)).map(post=>({params:{slug:post.slug},props:{post}}));}
-const {post}=Astro.props;
-const {Content,headings}=await post.render();
-const hero=post.data.hero;
-const byteOrder=hero?.kind==="byte-order";
-const outline = articleOutline(headings);
-const readMinutes=Math.ceil(post.body.split(/\s+/).length/220);
-const author="Patryk Opilka";
-const published=post.data.date.toISOString();
-const headline=byteOrder ? `${hero.titleLines.join("")}.` : post.data.title;
-const dateLabel=post.data.date.toLocaleDateString("en-US",{month:"long",day:"numeric",year:"numeric",timeZone:"UTC"});
----
-<BlogLayout title={`${post.data.title} — Patryk Opilka`} description={post.data.description ?? `Read ${post.data.title}, from Patryk Opilka’s technical journal.`} article={{headline, published, author}}>
-  {byteOrder ? <section class="hero" aria-labelledby="article-title">
-    <div class="hero-copy"><p class="eyebrow"><span class="tiny-square"></span> {hero.eyebrow}</p><h1 id="article-title" aria-label={hero.titleLines.join("")}>{hero.titleLines[0]}<span class="break">{hero.titleLines[1]}<span class="title-dot">.</span></span></h1><div class="hero-deck"><span class="hero-rule"></span><p>{hero.deck}<br /><em>{hero.emphasis}</em></p></div><p class="hero-summary">{hero.summary}</p><div class="hero-actions"><a class="start-reading" href={`#${outline[0]?.slug}`}>Start reading <span>↓</span></a></div></div>
-    <MemoryDiagram />
-  </section> : <header class="simple-article-header"><p class="eyebrow">FROM THE JOURNAL</p><h1>{post.data.title}</h1>{post.data.description&&<p>{post.data.description}</p>}</header>}
-  <div class="article-meta"><div><span class="meta-label">BY</span><span>{author}</span></div><div><span class="meta-label">PUBLISHED</span><time datetime={published}>{dateLabel}</time></div><div><span class="meta-label">READING TIME</span><span>{readMinutes} min</span></div>{byteOrder&&<a href="#byte-lab">Jump to byte lab ↙</a>}</div>
-  <TopicNav tags={post.data.tags} />
-  <div class:list={["reading-layout",{"without-outline":outline.length===0}]}>
-    {outline.length > 0 && <aside class="contents">
-      <p class="eyebrow">ON THIS PAGE</p>
-      <nav aria-label="Article sections">
-        {outline.map(({ slug, number, title }, i) => <>
-          <a href={`#${slug}`}><span>{number}</span>{title}</a>
-          {byteOrder && i === 1 && <a href="#byte-lab"><span>↔</span>Interactive byte lab</a>}
-        </>)}
-      </nav>
-      <p class="toc-footer">FOLLOW THE DETAILS.<br />QUESTION THE BOUNDARIES.</p>
-    </aside>}
-    <article class="article-body" aria-label={post.data.title}>
-      {byteOrder&&<div class="reading-mode"><span>{outline.filter(section => section.number).length} CHAPTERS{hero?.status&&` · ${hero.status}`}</span><a href="/blog/">All articles ↗</a></div>}
-      <Content components={{ h2: SectionHeading, table: ArticleTable }} />
 
+export async function getStaticPaths() {
+  const posts = await getCollection("blog", ({ data }) => !data.draft);
+  return posts.map(post => ({ params: { slug: post.slug }, props: { post } }));
+}
+
+const { post } = Astro.props;
+const { Content, headings } = await post.render();
+const { title, date, description, tags, hero } = post.data;
+const byteOrder = hero?.kind === "byte-order";
+const outline = articleOutline(headings);
+const readMinutes = Math.ceil(post.body.split(/\s+/).length / 220);
+const author = "Patryk Opilka";
+const published = date.toISOString();
+const headline = byteOrder ? `${hero.titleLines.join("")}.` : title;
+const subtitle = headline.match(/^(.+?:)\s+(.+)$/);
+const dateLabel = date.toLocaleDateString("en-US", {
+  month: "long", day: "numeric", year: "numeric", timeZone: "UTC",
+});
+---
+<BlogLayout
+  title={`${title} — Patryk Opilka`}
+  description={description ?? `Read ${title}, from Patryk Opilka’s technical journal.`}
+  article={{ headline, published, author }}
+>
+  <header class="opening">
+    <p class="eyebrow">{hero?.eyebrow ?? "FROM THE JOURNAL"}</p>
+    <h1 id="article-title" aria-label={byteOrder ? hero.titleLines.join("") : undefined}>{
+      byteOrder ? <>{hero.titleLines.join("")}<span class="title-dot">.</span></> :
+        subtitle ? <>{subtitle[1] + " "}<em>{subtitle[2]}</em></> : headline
+    }</h1>
+    {byteOrder ? (
+      <>
+        <p class="deck">{hero.deck} <em>{hero.emphasis}</em></p>
+        <p class="abstract">{hero.summary}</p>
+      </>
+    ) : description && <p class="abstract">{description}</p>}
+    <div class="article-meta">
+      <span class="author"><span>By</span> <span>{author}</span></span>
+      <time datetime={published}>{dateLabel}</time>
+      <span class="duration">{readMinutes} min</span>
+      {byteOrder && <a href="#byte-lab">Jump to byte lab ↙</a>}
+      {tags.length > 0 && (
+        <details class="topics">
+          <summary>Topics</summary>
+          <TopicNav {tags} />
+        </details>
+      )}
+      {byteOrder && (
+        <details class="memory">
+          <summary>Memory study</summary>
+          <MemoryDiagram />
+        </details>
+      )}
+      {byteOrder && outline.length > 0 && (
+        <a href={`#${outline[0].slug}`}>Start reading <span aria-hidden="true">↓</span></a>
+      )}
+    </div>
+  </header>
+  <div class:list={["reading-layout", { "without-outline": outline.length === 0 }]}>
+    {outline.length > 0 && (
+      <aside class="contents">
+        <p class="eyebrow">ON THIS PAGE</p>
+        <nav aria-label="Article sections">
+          {outline.map(({ slug, number, title }, i) => (
+            <>
+              <a href={`#${slug}`}><span>{number}</span>{title}</a>
+              {byteOrder && i === 1 && <a href="#byte-lab"><span>↔</span>Interactive byte lab</a>}
+            </>
+          ))}
+        </nav>
+      </aside>
+    )}
+    <article class="article-body" aria-label={title}>
+      {byteOrder && (
+        <div class="reading-mode">
+          <span>{outline.filter(section => section.number).length} CHAPTERS{hero.status && ` · ${hero.status}`}</span>
+          <a href="/blog/">All articles ↗</a>
+        </div>
+      )}
+      <Content components={{ h2: SectionHeading, table: ArticleTable }} />
       <p class="back-link"><a href="/blog/">← Back to the journal</a></p>
     </article>
   </div>

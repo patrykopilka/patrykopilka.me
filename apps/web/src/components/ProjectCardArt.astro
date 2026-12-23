@@ -1,0 +1,61 @@
+---
+interface Props {
+  project: "workbench" | "simplejim" | "tools";
+}
+const { project } = Astro.props;
+const grid = Array.from({ length: 13 }, (_, i) => i * 20);
+---
+
+<svg viewBox="0 0 300 400" width="100%" height="100%" fill="none" stroke="currentColor" stroke-linejoin="round" aria-hidden="true" focusable="false">
+  <g opacity=".12">
+    {grid.map(offset => <path d={`M${30 + offset} 50v240M30 ${50 + offset}h240`} />)}
+  </g>
+  <circle cx="150" cy="170" r="108" stroke-dasharray="1 5" opacity=".6" />
+  <path d="M150 50v8m0 224v8M30 170h8m224 0h8M42 69v12m-6 -6h12M258 265v12m-6 -6h12" opacity=".75" />
+
+  {project === "workbench" && (
+    <g>
+      {[96, 64, 32, 0].map(y => (
+        <g transform={`translate(0 ${y})`}>
+          <path d="M64 115v17l86 43 86-43v-17l-86-43z M64 115l86 43 86-43 M150 158v17" fill="#071c23" />
+          <path d="M73 126l36 18 M202 140l25-12" stroke-width="4" stroke-dasharray="1 3" />
+        </g>
+      ))}
+      {Array.from({ length: 9 }, (_, i) => <path d={`M${91 + i * 5} ${115 + i * 2.5}l59 -29`} />)}
+    </g>
+  )}
+
+  {project === "simplejim" && (
+    <g transform="rotate(-29 150 170)">
+      <rect x="45" y="164" width="210" height="12" fill="#051a13" />
+      <path d="M45 167h210 M45 172h210" />
+      {/* Mirror the plates about the center of the handle. */}
+      {[1, -1].map(side => (
+        <g transform={`translate(150 170) scale(${side} 1)`}>
+          {[54, 46, 34, 10].map((radius, i) => (
+            <g transform={`translate(${61 + 16 * i} 0)`}>
+              {[-12, -9, -6, -3, 0].map(x => (
+                <ellipse cx={x} rx={radius * .39} ry={radius} fill="#031d13" />
+              ))}
+              {[.82, .46, .24].map(scale => (
+                <ellipse rx={radius * .39 * scale} ry={radius * scale} stroke-width="1.45" />
+              ))}
+            </g>
+          ))}
+        </g>
+      ))}
+      <path d="M124 166h52m-52 4h52" stroke-width="2.5" stroke-dasharray="1 2" />
+    </g>
+  )}
+
+  {project === "tools" && (
+    <g>
+      {Array.from({ length: 15 }, (_, i) => (
+        <ellipse cx="150" cy="170" rx="96" ry="42" transform={`rotate(${12 * i} 150 170)`} stroke-width=".9" />
+      ))}
+      <circle cx="150" cy="170" r="98" />
+      <circle cx="150" cy="170" r="23" fill="#262618" />
+      <path d="M134 170l10 10 21-21" stroke-width="3" />
+    </g>
+  )}
+</svg>

@@ -16,7 +16,7 @@ In an article build, `test:build` checks the contents in both directions. Each s
 
 Postbuild and `test:build` reject marked headings and Byte lab widgets hidden by markup on the destination or an ancestor. The checks cover `hidden`, `inert`, `aria-hidden` and explicit inline display and visibility rules. The browser also checks computed visibility when highlighting the current section.
 
-## Chrome gesture tests
+## Chrome interaction tests
 
 With Google Chrome installed, build the site and run `npm --workspace web run preview`. In a second terminal, run the following from the repository root. Set `TEST_SITE` if the local preview uses a URL other than `http://localhost:4321`.
 
@@ -29,6 +29,16 @@ NODE_PATH="$test_tools/node_modules" node --test apps/web/test/project-gestures.
 The tests send native touch and keyboard input to headless Chrome. They check a rapid tap after a swipe, pinch zoom with the second finger inside and outside the carousel, and vertical scrolling after a sideways nudge.
 
 Keyboard tests cover landscape phones and portrait tablets, including a page with no vertical scroll range. They check focus with normal and reduced motion, rapid Tab followed by Space, pressing Shift while a card is moving, and pressing Enter on an already readable caption. After a pinch, the focused card should fit inside the visual viewport at the same zoom level. When space is limited, the caption or project name should remain visible.
+
+At high zoom, Shift+Tab from a card should reveal the full background motion button and its focus ring. Toggle it with Space and tab forward to confirm that the selected project is still readable.
+
+For the Journal checks, use a [local article build](private-articles.md#local-development) that includes both published articles, Endianness and The s390x Linux Kernel. Run the following against that preview using the same Chrome setup. The public theme build alone omits those pages.
+
+```sh
+NODE_PATH="$test_tools/node_modules" node --test apps/web/test/article-navigation.browser.cjs
+```
+
+These tests hold back font requests during fragment navigation. They check the landing position, the visible and accessible current link, and scrolling away before fonts arrive. The contents panel should follow the article without moving the page or stealing keyboard focus.
 
 ## Browser checklist
 

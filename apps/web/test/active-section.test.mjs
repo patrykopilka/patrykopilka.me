@@ -11,12 +11,25 @@ const { outputText } = ts.transpileModule(source, {
 
 function outline(initialY = 0, { nav = ['first', 'byte-lab', 'second', 'café'], hidden = [] } = {}) {
   const window = { scrollY: initialY, innerHeight: 1440, addEventListener(name, handler) { this[name] = handler; } };
+  let finishFonts;
+  const fonts = { ready: new Promise(resolve => { finishFonts = resolve; }) };
+  const panel = {
+    scrollTop: 0, clientHeight: 80, scrollHeight: nav.length * 40,
+    querySelectorAll: () => links,
+    addEventListener(name, handler) { this[name] = handler; },
+    getBoundingClientRect() { return { top: 100, bottom: 100 + this.clientHeight }; },
+    contains(element) { return links.includes(element); },
+  };
   const positions = { first: 200, 'byte-lab': 400, 'byte-lab-title': 490, second: 1200, café: 1370 };
-  const links = nav.map(id => {
+  const links = nav.map((id, index) => {
     const classes = new Set();
     const attributes = new Map([['href', '#' + id]]);
     return {
       id, classes,
+      getBoundingClientRect() {
+        const top = 100 + 40 * index - panel.scrollTop;
+        return { top, bottom: top + 40 };
+      },
       classList: { add: name => classes.add(name), remove: name => classes.delete(name) },
       getAttribute: name => attributes.get(name),
       setAttribute: (name, value) => attributes.set(name, value),
@@ -32,11 +45,13 @@ function outline(initialY = 0, { nav = ['first', 'byte-lab', 'second', 'café'],
   }));
   const article = { querySelectorAll: () => targets };
   const document = {
-    documentElement: { scrollHeight: 3600 },
-    querySelector: selector => selector === '.article-body' ? article : null,
-    querySelectorAll: selector => selector.includes('.contents') ? links : [],
+    fonts, documentElement: { scrollHeight: 3600, dataset: {} },
+    querySelector: selector => selector === '.article-body' ? article : selector.includes('.contents') ? panel : null,
+    querySelectorAll: () => [],
   };
-  vm.runInNewContext(outputText, { document, window, exports: {}, require: () => ({}) });
+  vm.runInNewContext(outputText, {
+    document, window, requestAnimationFrame: callback => callback(), exports: {}, require: () => ({}),
+  });
 
   function expectCurrent(...ids) {
     assert.deepEqual(links.filter(a => a.classes.has('current')).map(a => a.id), ids);
@@ -46,8 +61,62 @@ function outline(initialY = 0, { nav = ['first', 'byte-lab', 'second', 'café'],
     window.scrollY = positions[id] - gap;
     window.scroll();
   }
-  return { window, document, positions, targets, jump, expectCurrent };
+  return {
+    window, document, positions, targets, links, panel, jump, expectCurrent,
+    async fontsReady() { finishFonts(); await fonts.ready; },
+  };
 }
+
+test('wait for final font metrics before enabling smooth scroll and revealing the current link', async () => {
+  const { document, window, positions, panel, expectCurrent, fontsReady } = outline(1370 - 63);
+  const root = document.documentElement;
+  expectCurrent('café');
+  assert.equal(root.dataset.fontsReady, undefined);
+  assert.equal(panel.scrollTop, 0);
+  // A font swap can move a section across the reading line without a scroll event.
+  positions.café += 100;
+  await fontsReady();
+  expectCurrent('second');
+  assert.equal(root.dataset.fontsReady, '');
+  assert.equal(panel.scrollTop, 40);
+  assert.equal(window.scrollY, 1370 - 63);
+});
+
+test('only move the contents panel as far as needed on section changes and resize', async () => {
+  const { window, panel, jump, fontsReady } = outline();
+  await fontsReady();
+  jump('café');
+  assert.equal(panel.scrollTop, 80);
+  jump('second');
+  assert.equal(panel.scrollTop, 80);
+  jump('byte-lab');
+  assert.equal(panel.scrollTop, 40);
+  // Reading other entries in the panel should not fight page scrolling.
+  panel.scrollTop = 80;
+  window.scroll();
+  assert.equal(panel.scrollTop, 80);
+  panel.scrollTop = 0;
+  panel.clientHeight = 50;
+  window.resize();
+  assert.equal(panel.scrollTop, 30);
+  assert.equal(window.scrollY, 400 - 63);
+});
+
+test('tracking a distant section does not scroll a focused contents link away', async () => {
+  const { document, panel, links, jump, expectCurrent, fontsReady } = outline();
+  await fontsReady();
+  document.activeElement = links[0];
+  jump('café');
+  expectCurrent('café');
+  assert.equal(panel.scrollTop, 0);
+  assert.equal(document.activeElement, links[0]);
+  document.activeElement = links[1];
+  panel.focusout();
+  assert.equal(panel.scrollTop, 0);
+  document.activeElement = null;
+  panel.focusout();
+  assert.equal(panel.scrollTop, 80);
+});
 
 test('the active entry follows the article when the widget moves relative to its contents link', () => {
   for (const nav of [['first', 'second', 'byte-lab', 'café'], ['byte-lab', 'first', 'second', 'café']]) {

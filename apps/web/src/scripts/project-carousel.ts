@@ -42,6 +42,7 @@ export function setupProjectCarousel(root: HTMLElement) {
   const controls = root.querySelector<HTMLElement>('[data-carousel-controls]');
   const previous = root.querySelector<HTMLButtonElement>('[data-carousel-prev]');
   const next = root.querySelector<HTMLButtonElement>('[data-carousel-next]');
+  const toggle = root.querySelector<HTMLButtonElement>('[data-matrix-toggle]');
   const count = root.querySelector<HTMLElement>('[data-carousel-count]');
   const selection = root.querySelector<HTMLElement>('[data-carousel-selection]');
   const cards = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-carousel-card]'));
@@ -133,16 +134,7 @@ export function setupProjectCarousel(root: HTMLElement) {
     cancelReveal();
   }, true);
   document.addEventListener('wheel', cancelReveal, { capture: true, passive: true });
-  const pick = (index: number, event?: KeyboardEvent | MouseEvent) => {
-    cancelReveal();
-    cancelWheel();
-    const shortcut = event?.type === 'keydown';
-    updateSelected(index, shortcut);
-    wheelTarget = selected;
-    move(selected);
-
-    // Only keyboard shortcuts and zero-detail clicks need focus scrolling.
-    if (!shortcut && event?.detail !== 0) return;
+  const revealSelected = () => {
     const card = cards[selected];
     // Tab can leave a pending smooth scroll. Wait at least one frame.
     revealFrame = requestAnimationFrame(function reveal() {
@@ -164,6 +156,29 @@ export function setupProjectCarousel(root: HTMLElement) {
       window.scrollBy({ top: top - visibleTop, behavior: 'instant' });
     });
   };
+  const pick = (index: number, event?: KeyboardEvent | MouseEvent) => {
+    cancelReveal();
+    cancelWheel();
+    const shortcut = event?.type === 'keydown';
+    updateSelected(index, shortcut);
+    wheelTarget = selected;
+    move(selected);
+    if (shortcut || event?.detail === 0) revealSelected();
+  };
+
+  root.addEventListener('focusin', ({ target, relatedTarget }) => {
+    const viewport = window.visualViewport;
+    if (!toggle || !viewport || viewport.scale <= 1) return;
+    const card = cards[selected];
+    if (target === toggle && relatedTarget === card && toggle.matches(':focus-visible')) {
+      // Chrome can scroll vertically on Shift+Tab but leave most of the toggle offscreen.
+      cancelReveal();
+      toggle.scrollIntoView({ inline: 'center', block: 'center', behavior: 'instant' });
+    } else if (target === card && relatedTarget === toggle && card.matches(':focus-visible')) {
+      // Tabbing back can leave just the edge of the card in view.
+      revealSelected();
+    }
+  });
 
   cards.forEach((card, index) => card.addEventListener('click', (event) => {
     // Ignore the compatibility click from a drag or pinch, never a keyboard activation

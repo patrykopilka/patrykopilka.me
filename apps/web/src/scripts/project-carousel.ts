@@ -19,6 +19,24 @@ export function carouselWheel(
   return { next, consume: next !== position };
 }
 
+function revealZoomedCard(card: HTMLButtonElement, viewport: VisualViewport) {
+  // scrollIntoView can pan the visual viewport even when the whole document
+  // fits the layout viewport. Show the caption or just its title if needed.
+  const caption = card.querySelector<HTMLElement>('.card-caption') ?? card;
+  const box = card.getBoundingClientRect();
+  let target: HTMLElement = card;
+  if (box.width > viewport.width || box.height > viewport.height) {
+    target = caption.getBoundingClientRect().height <= viewport.height
+      ? caption : caption.querySelector('strong') ?? caption;
+  }
+  // Leave room for pixel rounding at the start of an oversized line of text.
+  const wide = target.getBoundingClientRect().width > viewport.width;
+  const margin = target.style.scrollMarginInlineStart;
+  if (wide) target.style.scrollMarginInlineStart = '1px';
+  target.scrollIntoView({ inline: wide ? 'start' : 'center', block: 'center', behavior: 'instant' });
+  if (wide) target.style.scrollMarginInlineStart = margin;
+}
+
 export function setupProjectCarousel(root: HTMLElement) {
   const stage = root.querySelector<HTMLElement>('[data-carousel-stage]');
   const controls = root.querySelector<HTMLElement>('[data-carousel-controls]');
@@ -103,20 +121,57 @@ export function setupProjectCarousel(root: HTMLElement) {
     clearTimeout(wheelTimer);
     wheelPending = false;
   };
-  const pick = (index: number, focus = false) => {
+  // While a card is moving, let the next user action take over scrolling.
+  let revealFrame = 0;
+  const cancelReveal = () => {
+    if (revealFrame) cancelAnimationFrame(revealFrame);
+    revealFrame = 0;
+  };
+  document.addEventListener('keydown', event => {
+    // A modifier alone leaves focus in place. The next key (e.g. Shift+Tab) can still take over.
+    if (['Shift', 'Control', 'Alt', 'Meta', 'AltGraph'].includes(event.key)) return;
+    cancelReveal();
+  }, true);
+  document.addEventListener('wheel', cancelReveal, { capture: true, passive: true });
+  const pick = (index: number, event?: KeyboardEvent | MouseEvent) => {
+    cancelReveal();
     cancelWheel();
-    updateSelected(index, focus);
+    const shortcut = event?.type === 'keydown';
+    updateSelected(index, shortcut);
     wheelTarget = selected;
     move(selected);
+
+    // Only keyboard shortcuts and zero-detail clicks need focus scrolling.
+    if (!shortcut && event?.detail !== 0) return;
+    const card = cards[selected];
+    // Tab can leave a pending smooth scroll. Wait at least one frame.
+    revealFrame = requestAnimationFrame(function reveal() {
+      revealFrame = 0;
+      if (document.activeElement !== card || pointer || wheelPending) return;
+      const viewport = window.visualViewport;
+      if (viewport && viewport.scale > 1) {
+        // Native panning follows the transformed bounds, so wait for the
+        // selected card to reach its resting position.
+        if (frame) revealFrame = requestAnimationFrame(reveal);
+        else revealZoomedCard(card, viewport);
+        return;
+      }
+      const top = stage.getBoundingClientRect().top + card.offsetTop - (viewport?.offsetTop ?? 0);
+      const room = (viewport?.height ?? window.innerHeight) - card.offsetHeight;
+      // Allow for rounding and keep the caption visible on very short screens.
+      const inset = clamp(room / 2, 0, 1);
+      const visibleTop = Math.min(Math.max(top, inset), room - inset);
+      window.scrollBy({ top: top - visibleTop, behavior: 'instant' });
+    });
   };
 
   cards.forEach((card, index) => card.addEventListener('click', (event) => {
     // Ignore the compatibility click from a drag or pinch, never a keyboard activation
     // or a new tap that arrives before a debounce timeout would have expired.
-    if (!suppressClick || event.detail === 0) pick(index);
+    if (!suppressClick || event.detail === 0) pick(index, event);
   }));
-  previous.addEventListener('click', () => pick(selected - 1));
-  next.addEventListener('click', () => pick(selected + 1));
+  previous.addEventListener('click', event => pick(selected - 1, event));
+  next.addEventListener('click', event => pick(selected + 1, event));
   root.addEventListener('keydown', (event) => {
     if (!(event.target instanceof Element) || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     if (!event.target.closest('[data-carousel-stage], [data-carousel-controls]')) return;
@@ -125,7 +180,7 @@ export function setupProjectCarousel(root: HTMLElement) {
       : event.key === 'Home' ? 0 : event.key === 'End' ? final : null;
     if (index === null) return;
     event.preventDefault();
-    pick(index, true);
+    pick(index, event);
   });
 
   stage.addEventListener('wheel', (event) => {
@@ -200,6 +255,7 @@ export function setupProjectCarousel(root: HTMLElement) {
   };
   // A pinch may start outside the stage and need not send pointercancel.
   document.addEventListener('pointerdown', event => {
+    cancelReveal();
     if (pointer?.touch && event.pointerType === 'touch' && !event.isPrimary) finish(pointer.id);
   }, true);
   stage.addEventListener('pointerup', event => finish(event.pointerId, event.clientX));

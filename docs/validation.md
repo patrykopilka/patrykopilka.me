@@ -12,6 +12,10 @@ Run the ordered commands in the [README](../README.md#check-a-change). The [CI w
 
 CI runs simulated gesture tests. The optional Chrome checks below cover browser behavior. A physical phone still helps verify touch input and scrolling.
 
+In an article build, `test:build` checks the contents in both directions. Each section collected by Astro needs a matching link, and each link must resolve to a rendered section or the Byte lab widget. A rehype plugin marks the collected headings with `data-article-section` so raw HTML and component headings can appear without a contents entry.
+
+Postbuild and `test:build` reject marked headings and Byte lab widgets hidden by markup on the destination or an ancestor. The checks cover `hidden`, `inert`, `aria-hidden` and explicit inline display and visibility rules. The browser also checks computed visibility when highlighting the current section.
+
 ## Chrome gesture tests
 
 With Google Chrome installed, build the site and run `npm --workspace web run preview`. In a second terminal, run the following from the repository root. Set `TEST_SITE` if the local preview uses a URL other than `http://localhost:4321`.
@@ -22,7 +26,9 @@ npm install --prefix "$test_tools" --no-save playwright-core@1.66.1
 NODE_PATH="$test_tools/node_modules" node --test apps/web/test/project-gestures.browser.cjs
 ```
 
-The tests send native touch input to headless Chrome. They check a rapid tap after a swipe, pinch zoom with the second finger inside and outside the carousel, and vertical scrolling after a sideways nudge.
+The tests send native touch and keyboard input to headless Chrome. They check a rapid tap after a swipe, pinch zoom with the second finger inside and outside the carousel, and vertical scrolling after a sideways nudge.
+
+Keyboard tests cover landscape phones and portrait tablets, including a page with no vertical scroll range. They check focus with normal and reduced motion, rapid Tab followed by Space, pressing Shift while a card is moving, and pressing Enter on an already readable caption. After a pinch, the focused card should fit inside the visual viewport at the same zoom level. When space is limited, the caption or project name should remain visible.
 
 ## Browser checklist
 
@@ -30,6 +36,7 @@ Use `npm --workspace web run preview` after a fresh build, then repeat the relev
 
 - Open Home, About, Projects, Résumé, Writing, and a blog post. Check navigation, Back/Forward, and narrow-screen overflow.
 - Tab through links and the motion control; confirm visible focus and usable targets.
+- In a local article build, check that each contents link matches its heading. Unnumbered headings, including titles like “4.2 limits”, should keep the full title with an empty number. Jump to the Byte lab, scroll past its title, then visit the next chapter and go back. Repeat with the lab before and after the second heading in a test article. The underline and `aria-current="location"` should follow the same link in article order.
 - Pause and resume animation. Check the initial reduced-motion setting and background-tab behavior after interaction changes.
 - For gesture changes, check a real touch device: swipe response, scrolling, pinch zoom, link taps, and cancellation.
 - Confirm `/licenses/wodniack-waves.txt` is available and `/explore/` does not show a review interface.

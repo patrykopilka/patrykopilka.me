@@ -1,4 +1,5 @@
 import { isDeepStrictEqual } from 'node:util';
+import parseStyle from 'inline-style-parser';
 import { html, parse } from 'parse5';
 import { SaxesParser } from 'saxes';
 
@@ -43,6 +44,52 @@ export function* parseHtmlDocuments(html) {
 export function* elements(node) {
   if (node.tagName) yield node;
   for (const child of node.childNodes ?? []) yield* elements(child);
+}
+
+// Resolve explicit inline declarations in source order, respecting !important.
+function inlineVisibility(style) {
+  const values = new Map();
+  const priority = /!\s*important$/;
+  for (const declaration of parseStyle(style, { silent: true })) {
+    if (declaration.type !== 'declaration') continue;
+    const name = declaration.property.toLowerCase();
+    if (!['display', 'visibility', 'content-visibility'].includes(name)) continue;
+    const value = declaration.value.toLowerCase();
+    const important = priority.test(value);
+    if (!important && values.get(name)?.important) continue;
+    values.set(name, { value: value.replace(priority, '').trim(), important });
+  }
+  return values;
+}
+
+// A descendant can restore inherited visibility, but it cannot override an
+// ancestor's display:none. Computed stylesheet rules are checked in the browser.
+export function hiddenFromOutline(node) {
+  let visibility;
+  for (let el = node; el?.tagName; el = el.parentNode) {
+    if (inactive(el) || ariaHidden(el)) return true;
+    const style = attr(el, 'style');
+    if (!style) continue;
+    const values = inlineVisibility(style);
+    if (values.get('display')?.value === 'none' || values.get('content-visibility')?.value === 'hidden') return true;
+    const value = values.get('visibility')?.value;
+    if (['hidden', 'collapse', 'visible', 'initial'].includes(value)) visibility ??= value;
+  }
+  return visibility === 'hidden' || visibility === 'collapse';
+}
+
+// Share the same destinations between the postbuild verifier and output tests.
+// Raw HTML and component titles aren't part of Astro's generated outline.
+export function articleSections(article, path) {
+  const headings = [];
+  let lab;
+  for (const node of elements(article)) {
+    if (node.tagName === 'h2' && attr(node, 'data-article-section') !== undefined) headings.push(node);
+    else if (node.tagName === 'section' && attr(node, 'id') === 'byte-lab' && attr(node, 'data-byte-lab') !== undefined) lab = node;
+    else continue;
+    if (hiddenFromOutline(node)) throw new Error(`${path}: hidden article destination`);
+  }
+  return { headings, lab };
 }
 
 export function verifyHeadingsAndIds(document, path) {
@@ -221,7 +268,10 @@ function readPage(document, scriptingEnabled, path) {
       for (const section of children(node, 'section', 'older-posts'))
         for (const row of children(section, 'article')) resultLinks.push(resultRoute(row, maps));
     }
-    if (node.tagName === 'article') inArticle = true;
+    if (node.tagName === 'article') {
+      if (path && hasClass(node, 'article-body')) articleSections(node, path);
+      inArticle = true;
+    }
     if (node.tagName === 'nav' && hasClass(node, 'journal-topics')) inTopics = true;
     const href = linkHref(node);
     if (href !== undefined) {

@@ -355,6 +355,26 @@ test('article prose may use relative links while generated routes stay canonical
   verify(0);
 });
 
+test('SVG anchors use href before xlink:href in articles and listings', async (t) => {
+  const { verify, expectRejections, page, index, topic } = syntheticBuild(t);
+  const svg = attrs => `<svg xmlns:xlink="http://www.w3.org/1999/xlink"><a ${attrs}><text>Read</text></a></svg>`;
+  const published = site + '/blog/hello-world/';
+  const stale = site + '/blog/stale/';
+  const broken = svg(`xlink:href="${published}" href="${stale}"`);
+  const encoded = svg(`xlink:href="${published}" href="${site}/blog%2Fhello-world/"`);
+  await expectRejections([
+    ['stale href after xlink:href', page, '</article>', broken + '$&'],
+    ['stale href before xlink:href', page, '</article>', svg(`href="${stale}" xlink:href="${published}"`) + '$&'],
+    ['encoded slash in fallback href', page, '</article>', `<noscript>${encoded}</noscript>$&`],
+    ['stale Journal fallback href', index, '</main>', `<noscript>${broken}</noscript>$&`],
+    ['stale xlink:href without href', topic, '</main>', svg(`xlink:href="${stale}"`) + '$&'],
+  ]);
+  const valid = svg(`xlink:href="${stale}" href="${published}"`) +
+    svg(`href="${published}" xlink:href="${stale}"`) + svg(`xlink:href="${published}"`);
+  writeFileSync(page, readFileSync(page, 'utf8').replace('</article>', `${valid}<noscript>${valid}</noscript>$&`));
+  verify(0);
+});
+
 test('image maps follow the same article, listing and result link rules as anchors', async (t) => {
   const { verify, expectRejections, page, index, topic } = syntheticBuild(t);
   const image = '<img src="/favicon.svg" alt="Notes" usemap="#notes">';

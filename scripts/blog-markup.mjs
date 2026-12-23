@@ -1,9 +1,19 @@
 import { isDeepStrictEqual } from 'node:util';
-import { parse } from 'parse5';
+import { html, parse } from 'parse5';
 import { SaxesParser } from 'saxes';
 
 export const site = 'https://patrykopilka.me';
-const attr = (node, name) => node.attrs.find(item => item.name === name)?.value;
+
+export function attr(node, name) {
+  // parse5 gives href and xlink:href the same local name. In SVG even an
+  // empty href takes precedence over the legacy attribute.
+  if (name === 'href' && node.namespaceURI === html.NS.SVG) {
+    return node.attrs.find(item => item.name === 'href' && !item.namespace)?.value
+      ?? node.attrs.find(item => item.name === 'href' && item.namespace === html.NS.XLINK)?.value;
+  }
+  return node.attrs.find(item => item.name === name)?.value;
+}
+
 const tokens = value => (value ?? '').split(/[\t\n\f\r ]+/);
 const hasClass = (node, name) => tokens(attr(node, 'class')).includes(name);
 const inactive = node => attr(node, 'hidden') !== undefined || attr(node, 'inert') !== undefined;
@@ -187,7 +197,8 @@ function readPage(document, scriptingEnabled, path) {
   function visit(node, inArticle, inTopics, disabled) {
     if (!node.tagName) return;
     if (node.namespaceURI !== root.namespaceURI) {
-      if (node.tagName === 'a' && attr(node, 'href') !== undefined) links.push(attr(node, 'href'));
+      const href = node.tagName === 'a' ? attr(node, 'href') : undefined;
+      if (href !== undefined) links.push(href);
       for (const child of node.childNodes) visit(child, inArticle, inTopics, disabled);
       return;
     }

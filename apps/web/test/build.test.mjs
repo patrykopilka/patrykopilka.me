@@ -5,7 +5,7 @@ import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { serializeOuter } from "parse5";
 import {
-  elements, matchesTopicLabel, parseBlogPage, parseHtmlDocuments, verifyArticleLinks, verifyBlogLinks, verifyHeadingsAndIds,
+  attr, elements, matchesTopicLabel, parseBlogPage, parseHtmlDocuments, verifyArticleLinks, verifyBlogLinks, verifyHeadingsAndIds,
 } from "../../../scripts/blog-markup.mjs";
 
 const dist = fileURLToPath(new URL("../dist/", import.meta.url));
@@ -23,13 +23,13 @@ function* renderedElements(html) {
 function* references(html) {
   for (const node of renderedElements(html)) {
     if (node.tagName === "base") continue;
-    for (const { name, value } of node.attrs) {
-      if (name === "href" || name === "src") yield value;
+    for (const name of ["href", "src"]) {
+      const value = attr(node, name);
+      if (value !== undefined) yield value;
     }
   }
 }
 
-const attr = (node, name) => node.attrs.find(item => item.name === name)?.value;
 const hasClass = (node, name) => attr(node, "class")?.split(/[\t\n\f\r ]+/).includes(name);
 
 function assertHeadingsAndIds(html, path) {
@@ -87,6 +87,29 @@ test("only live links and assets need local files", () => {
   const html = `<!--${example}--><template>${example}</template><script>const sample = '${example}';</script>
     <base href="/"><a href="/blog/">Journal</a><img src="/image.webp">`;
   assert.deepEqual([...references(html)], ["/blog/", "/image.webp"]);
+});
+
+test("SVG links prefer href in either attribute order and scripting mode", () => {
+  for (const [attrs, target] of [
+    ['xlink:href="/unused/" href="/blog/"', "/blog/"],
+    ['href="/blog/" xlink:href="/unused/"', "/blog/"],
+    ['xlink:href="/unused/" href=""', ""],
+    ['xlink:href="/blog/"', "/blog/"],
+    ['href="/blog/"', "/blog/"],
+  ]) {
+    const svg = `<svg><a ${attrs}><text>Read</text></a></svg>`;
+    const fallback = `<noscript>${svg}</noscript>`;
+    assert.deepEqual(parseBlogPage(svg + fallback).linksByMode, [[target], [target, target]], attrs);
+    assert.deepEqual([...references(svg)], [target], attrs);
+    assert.deepEqual([...references(fallback)], [target], attrs);
+  }
+});
+
+test("local SVG references check only the active destination", () => {
+  assertLocalReferences('<svg><image xlink:href="/missing.svg" href="/favicon.svg"/></svg>', "index.html");
+  assert.throws(() => assertLocalReferences(
+    '<noscript><svg><a xlink:href="/blog/" href="/missing/">Missing</a></svg></noscript>', "index.html"),
+    /missing \/missing\//);
 });
 
 test("fallback links and assets must resolve when scripting is disabled", () => {
@@ -413,6 +436,8 @@ test("section numbers and anchors must work together in each scripting mode", ()
   check(`<noscript>${section}${link}</noscript>`);
   assert.throws(() => check(`${section}<noscript>${link}</noscript>`), /section link is missing/);
   assert.throws(() => check(`<noscript>${section}</noscript>`), /section link is missing/);
+  check(`<noscript>${section}<svg><a xlink:href="#old" href="#one">Intro</a></svg></noscript>`);
+  assert.throws(() => check(`${section}<svg><a xlink:href="#one" href="#old">Old</a></svg>`), /section link is missing/);
   assert.throws(() => check("<h2><noscript>1) </noscript>Intro</h2>"), /period separator/);
 });
 

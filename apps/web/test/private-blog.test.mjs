@@ -605,6 +605,14 @@ test('preview, CI and public local builds verify only public routes without fetc
   }
 });
 
+test('the Pages web workspace installs both build-time parsers directly', () => {
+  // Pages runs npm install in apps/web, which skips root-only dependencies.
+  const { dependencies, devDependencies } = JSON.parse(readFileSync(join(webRoot, 'package.json'), 'utf8'));
+  for (const parser of ['parse5', 'saxes']) {
+    assert.ok(dependencies?.[parser] || devDependencies?.[parser], `Missing web dependency: ${parser}`);
+  }
+});
+
 test('direct workspace builds and development always run private-content preparation', () => {
   const { scripts } = JSON.parse(readFileSync(join(webRoot, 'package.json'), 'utf8'));
   assert.equal(scripts.prebuild, 'node ../../scripts/prepare-private-blog.mjs');

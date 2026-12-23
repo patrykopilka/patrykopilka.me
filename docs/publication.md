@@ -5,7 +5,8 @@
 - **Production:** [patrykopilka.me](https://patrykopilka.me)
 - **Web host:** Cloudflare Pages project `patrykopilka-me`, connected to this GitHub repository.
 - **Production branch:** `main`; branch/PR builds receive Pages previews through the existing integration.
-- **Repository build contract:** from the repository root, `npm run build:web` produces `apps/web/dist/`.
+- **Cloudflare Pages** runs `npm install` and `npm run build` in `apps/web` and publishes `dist/`. Declare build dependencies in `apps/web/package.json` because this install skips root-only dependencies.
+- **Local and CI builds** run `npm run build:web` from the repository root and produce the same `apps/web/dist/` directory.
 
 The GitHub `ci` workflow validates the code; it does not deploy the API. Cloudflare manages the web deployment separately. Build/root-directory settings live in the existing Pages dashboard, not a web deployment config in this repository. Confirm them there before changing hosting; do not create a replacement project or alter DNS for an ordinary release.
 

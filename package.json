@@ -10,9 +10,5 @@
     "build:web": "npm --prefix apps/web run build",
     "dev:api": "npm --prefix apps/api run dev",
     "deploy:api": "npm --prefix apps/api run deploy"
-  },
-  "devDependencies": {
-    "parse5": "7.3.0",
-    "saxes": "6.0.0"
   }
 }

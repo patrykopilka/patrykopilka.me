@@ -46,7 +46,7 @@ In the existing Cloudflare Pages project, after verifying its production branch 
 
 1. Configure `BLOG_CONTENT_REPOSITORY` as the private `owner/repository` name in the **production** environment only.
 2. Configure encrypted `BLOG_CONTENT_TOKEN` in **production** only. Use a narrowly scoped read-only GitHub credential restricted to that repository's contents and metadata, with an appropriate expiry. Creating or installing this credential requires the owner's action-time approval. Never put it in Git, a public workflow, a preview environment, an article, or a log.
-3. Retain the root build command `npm run build:web` and output `apps/web/dist`.
+3. Keep the Pages root directory at `apps/web`, the build command at `npm run build` and the output directory at `dist`.
 4. Verify the private repository, production-only variable scope, source commit, build checks, and live output before release. Do not merge a production change before the content integration is configured.
 
 A change to the content repository does not automatically trigger this existing Pages project. After reviewing the content change, retry a production build in Cloudflare. Automatic content-triggered deployment can be added separately with explicit approval for its credentials and workflow.

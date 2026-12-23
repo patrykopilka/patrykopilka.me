@@ -138,6 +138,12 @@ test("article aliases and fragment links keep their intended destinations", () =
   };
   check('<base href="./"><a href="../hello-world">Sibling</a>');
   check('<noscript><base href="/blog/notes/"><a href="../%68ello-world/index.html?q=1#main">Sibling</a></noscript>');
+  check('<a href="https://patrykopilka.me/%62log/hello-world">Sibling</a>');
+  check('<a href="https://patrykopilka.me/%62logger%2Fother/">Elsewhere</a>');
+  check('<a href="../hello-world/?from=%2Fblog%2Fnotes#main">Sibling</a>');
+  check('<a href="https://example.org/blog%2Felsewhere/">External</a>');
+  assert.throws(() => check('<a href="https://patrykopilka.me/blog%2Fhello-world/">Bad separator</a>'),
+    /Missing article link/);
   assert.throws(() => check('<noscript><base href="../hello-world/"></noscript>'), /Unexpected blog base/);
   assert.throws(() => check('<base href="/blog/stale/">'), /Unexpected blog base/);
   assert.throws(() => check('<a href="../hello-world%2F">Bad separator</a>'), /Missing article link/);
@@ -145,8 +151,9 @@ test("article aliases and fragment links keep their intended destinations", () =
     /Missing article link/);
 });
 
-const imageMap = href => `<img src="/favicon.svg" usemap="#posts" alt="Posts">
-  <map name="posts"><area shape="default" href="${href}" alt="More"></map>`;
+const mappedImage = '<img src="/favicon.svg" usemap="#posts" alt="Posts">';
+const postMap = href => `<map name="posts"><area shape="default" href="${href}" alt="More"></map>`;
+const imageMap = href => mappedImage + postMap(href);
 
 test("absolute image map links in articles resolve in both scripting modes", () => {
   const article = "/blog/notes/";
@@ -157,17 +164,30 @@ test("absolute image map links in articles resolve in both scripting modes", () 
   check(imageMap("https://patrykopilka.me/blog/notes/#main"));
   check(imageMap("https://patrykopilka.me/%62log/notes/index.html"));
   check(imageMap("https://example.org/blog/elsewhere/"));
+  const encoded = imageMap("https://patrykopilka.me/%62log%2fnotes/index.html#main");
+  assert.throws(() => check(`<noscript>${encoded}</noscript>`), /Missing article link/);
   const stale = imageMap("https://patrykopilka.me/blog/stale/");
   assert.throws(() => check(stale), /Missing article link/);
   assert.throws(() => check(`<noscript>${stale}</noscript>`), /Missing article link/);
 });
 
 test("image maps cannot add a second live link to an article result", () => {
-  const row = extra => parseBlogPage(`<main><section class="older-posts"><article data-article-slug="notes">
-    <h2><a href="/blog/notes/">Notes</a></h2>${extra}</article></section></main>`);
-  const duplicate = imageMap("https://patrykopilka.me/blog/notes/");
+  const row = (extra, outside = "") => parseBlogPage(`<main><section class="older-posts"><article data-article-slug="notes">
+    <h2><a href="/blog/notes/">Notes</a></h2>${extra}</article></section>${outside}</main>`);
+  const map = postMap("https://patrykopilka.me/blog/notes/");
+  const duplicate = mappedImage + map;
   assert.deepEqual(row(`<template>${duplicate}</template>`).resultLinks, ["/blog/notes/"]);
+  assert.deepEqual(row('<img src="/favicon.svg" alt="">', duplicate).resultLinks, ["/blog/notes/"]);
+  assert.deepEqual(row(mappedImage, '<map name="posts"><area alt="No link"></map>').resultLinks, ["/blog/notes/"]);
+  assert.deepEqual(row(mappedImage, `<template>${map}</template>`).resultLinks, ["/blog/notes/"]);
+  assert.deepEqual(row(mappedImage.replace("<img ", "<img hidden "), map).resultLinks, ["/blog/notes/"]);
   assert.throws(() => row(duplicate), /Duplicate article link/);
+  assert.throws(() => row(duplicate.replace("<map ", "<map hidden ")), /Duplicate article link/);
+  assert.throws(() => row(duplicate.replace("<area ", "<area hidden ")), /Duplicate article link/);
+  assert.throws(() => row(mappedImage, map), /Duplicate article link/);
+  assert.throws(() => row(mappedImage, map.replace('name="posts"', 'name="#posts"')), /Duplicate article link/);
+  assert.throws(() => row(mappedImage, `<noscript>${map.replace("name=", "hidden id=")}</noscript>`), /Duplicate article link/);
+  assert.throws(() => row(`<noscript>${mappedImage}</noscript>`, map), /Duplicate article link/);
 });
 
 test("rendered IBM entry is limited to the approved sentence and start date", () => {
@@ -528,6 +548,13 @@ test("All topics needs a visible label and a matching accessible name", () => {
   assert.equal(label(nested, 'aria-label="All topics"').accessibleName, "All topics");
   assert.equal(label('All topics<span aria-hidden="true" aria-label="Wrong"></span>').accessibleName, "All topics");
   assert.equal(label('All topics<img src="/favicon.svg" alt="" title="Decoration">').accessibleName, "All topics");
+  const titledImage = '<span role="img" title="Wrong">All topics</span>';
+  assert.equal(label('<span title="A note">All topics</span>').accessibleName, "All topics");
+  assert.equal(label('All topics<img role="presentation" alt="" title="Decoration">').accessibleName, "All topics");
+  assert.equal(label(titledImage, 'aria-label="All topics"').accessibleName, "All topics");
+  assert.equal(label('All topics<span role="img" title="Decoration" aria-hidden="true"></span>').accessibleName, "All topics");
+  assert.throws(() => label(titledImage), /topic label override/);
+  assert.throws(() => label('All <b><span role="unknown ImG" title="Wrong">topics</span></b>'), /topic label override/);
   assert.throws(() => label(nested), /topic label override/);
   for (const attribute of ["aria-labelledby", "aria-labeledby"])
     assert.throws(() => label(`<span ${attribute}="other">All topics</span><span hidden id="other">Wrong</span>`),
@@ -535,6 +562,7 @@ test("All topics needs a visible label and a matching accessible name", () => {
   for (const extra of [
     '<img src="/favicon.svg" alt="Wrong">',
     '<span role="img" title="Wrong"></span>',
+    '<progress value="5" max="10"></progress>',
     '<input type="button" value="Wrong">',
     '<noscript><span aria-label="Wrong"></span></noscript>',
   ]) assert.throws(() => label("All topics" + extra), /topic label override/, extra);

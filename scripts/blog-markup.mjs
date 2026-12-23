@@ -10,7 +10,6 @@ const inactive = node => attr(node, 'hidden') !== undefined || attr(node, 'inert
 const ariaHidden = node => attr(node, 'aria-hidden')?.trim().toLowerCase() === 'true';
 const labelledBy = node => attr(node, 'aria-labelledby') !== undefined || attr(node, 'aria-labeledby') !== undefined;
 const linkHref = node => node.tagName === 'a' || node.tagName === 'area' ? attr(node, 'href') : undefined;
-const isBlogPath = path => path === '/blog' || path.startsWith('/blog/');
 const children = (node, tag, className) => node.childNodes.filter(child =>
   child.tagName === tag && !inactive(child) && (!className || hasClass(child, className)));
 const localRoute = href => href?.startsWith(site + '/') ? href.slice(site.length) : href;
@@ -54,13 +53,20 @@ export function verifyHeadingsAndIds(document, path) {
   if (titles !== 1) throw new Error(`${path}: expected one h1`);
 }
 
-// TopicNav uses text or a label on the link itself. Nested labels, named
-// images and form controls can change the spoken name without changing text.
+// TopicNav uses plain inline text when the link has no direct label. A role
+// can replace even nonempty text with a title, and widgets can add a value.
+const topicTextTags = new Set([
+  'a', 'abbr', 'b', 'bdi', 'bdo', 'code', 'em', 'i', 'mark', 'noscript', 's',
+  'small', 'span', 'strong', 'sub', 'sup', 'u', 'wbr',
+]);
+
 function overridesTopicText(node, content) {
   if (labelledBy(node) || attr(node, 'aria-label') !== undefined) return true;
+  const role = attr(node, 'role')?.trim().toLowerCase();
+  if (role && role !== 'none' && role !== 'presentation' && !(node.tagName === 'a' && role === 'link')) return true;
   if (node.tagName === 'img') return Boolean(attr(node, 'alt') ?? attr(node, 'title'));
   if (node.tagName === 'input') return attr(node, 'type')?.toLowerCase() !== 'hidden';
-  return !content.trim() && Boolean(attr(node, 'title')?.trim());
+  return !topicTextTags.has(node.tagName) || (!content.trim() && Boolean(attr(node, 'title')?.trim()));
 }
 
 function text(node, options = {}) {
@@ -73,31 +79,54 @@ function text(node, options = {}) {
   return content;
 }
 
+// A visible image can activate areas in a hidden map anywhere in the same
+// document. Index the definitions separately for each scripting mode.
+function linkedMapNames(document) {
+  const names = new Set();
+  for (const map of elements(document)) {
+    if (map.tagName !== 'map') continue;
+    for (const area of elements(map)) {
+      if (area.tagName !== 'area' || attr(area, 'href') === undefined) continue;
+      // Chrome also resolves an ID and tolerates a leading # in the name.
+      const name = attr(map, 'name')?.replace(/^#/, '');
+      const id = attr(map, 'id');
+      if (name) names.add(name);
+      if (id) names.add(id);
+      break;
+    }
+  }
+  return names;
+}
+
 // The title link must be the only live link anywhere in its result row.
-function hasExtraLink(node, title) {
+function hasExtraLink(node, maps, title) {
   return node.childNodes.some(child => {
     if (!child.tagName || child.tagName === 'template' || inactive(child)) return false;
     if (child !== title && linkHref(child) !== undefined) return true;
-    return hasExtraLink(child, title);
+    if (child.tagName === 'img') {
+      const ref = attr(child, 'usemap');
+      if (ref?.includes('#') && maps.has(ref.slice(ref.indexOf('#') + 1))) return true;
+    }
+    return hasExtraLink(child, maps, title);
   });
 }
 
-function resultRoute(row) {
+function resultRoute(row, maps) {
   const headings = children(row, 'h2');
   const anchors = headings.length === 1 ? children(headings[0], 'a') : [];
   const slug = attr(row, 'data-article-slug');
   if (anchors.length !== 1 || !text(anchors[0], { skipDecoration: true }).trim())
     throw new Error('Missing article title link.');
-  if (hasExtraLink(row, anchors[0])) throw new Error('Duplicate article link.');
+  if (hasExtraLink(row, maps, anchors[0])) throw new Error('Duplicate article link.');
   const route = localRoute(attr(anchors[0], 'href'));
   if (!slug || route !== `/blog/${slug}/`) throw new Error('Invalid article result.');
   return route;
 }
 
-function featuredRoute(feature) {
+function featuredRoute(feature, maps) {
   const headings = children(feature, 'div', 'featured-copy').flatMap(copy => children(copy, 'h2'));
   const href = attr(feature, 'href');
-  if (headings.length !== 1 || !text(headings[0], { skipDecoration: true }).trim() || !href || hasExtraLink(feature))
+  if (headings.length !== 1 || !text(headings[0], { skipDecoration: true }).trim() || !href || hasExtraLink(feature, maps))
     throw new Error('Invalid featured article.');
   return localRoute(href);
 }
@@ -153,6 +182,7 @@ function readPage(document, scriptingEnabled, path) {
   const types = head.childNodes.filter(node =>
     node.tagName === 'meta' && tokens(attr(node, 'property')?.toLowerCase()).includes('og:type'));
 
+  const maps = linkedMapNames(document);
   const links = [], topicLinks = [], featuredLinks = [], resultLinks = [], headings = [];
   function visit(node, inArticle, inTopics, disabled) {
     if (!node.tagName) return;
@@ -175,9 +205,10 @@ function readPage(document, scriptingEnabled, path) {
         for (const heading of children(intro, 'h1'))
           headings.push(text(heading, { skipDecoration: true, includeFallback: !scriptingEnabled }).trim());
       }
-      featuredLinks.push(...children(node, 'a', 'featured-article').map(featuredRoute));
+      for (const feature of children(node, 'a', 'featured-article'))
+        featuredLinks.push(featuredRoute(feature, maps));
       for (const section of children(node, 'section', 'older-posts'))
-        resultLinks.push(...children(section, 'article').map(resultRoute));
+        for (const row of children(section, 'article')) resultLinks.push(resultRoute(row, maps));
     }
     if (node.tagName === 'article') inArticle = true;
     if (node.tagName === 'nav' && hasClass(node, 'journal-topics')) inTopics = true;
@@ -201,14 +232,17 @@ function readPage(document, scriptingEnabled, path) {
   };
 }
 
+// Classify encoded prefixes and separators alike. Route matching below still
+// uses the original separators, so %2F cannot stand in for a directory slash.
+const isBlogPath = pathname => /^\/blog(?:\/|$)/.test(decodeURIComponent(pathname));
+
 // Article prose can link to a published directory or its index file. Resolve
 // relative URLs before decoding, and leave encoded separators such as %2F intact.
 export function verifyArticleLinks(linksByMode, article, routes) {
   for (const href of new Set(linksByMode.flat())) {
     const url = new URL(href, site + article);
-    if (url.origin !== site) continue;
+    if (url.origin !== site || !isBlogPath(url.pathname)) continue;
     const path = decodeURI(url.pathname);
-    if (!isBlogPath(path)) continue;
     const directory = path.replace(/\/index\.html$/, '/');
     const route = directory.endsWith('/') ? directory : directory + '/';
     if (!routes.has(route)) throw new Error('Missing article link destination.');
@@ -226,7 +260,7 @@ export function verifyBlogLinks(links, routes, page) {
     if (sitemap && origin !== site) throw new Error('Unexpected sitemap origin.');
     // Decode only to identify blog links. The original URL must still match
     // the exact published route, even when an encoded alias would resolve.
-    if (!isBlogPath(decodeURIComponent(pathname))) continue;
+    if (!isBlogPath(pathname)) continue;
     const relativeLink = !sitemap && href === pathname;
     if (!routes.has(pathname) || (!relativeLink && href !== site + pathname))
       throw new Error('Unexpected blog link.');

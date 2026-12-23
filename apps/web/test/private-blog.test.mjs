@@ -341,6 +341,9 @@ test('article prose may use relative links while generated routes stay canonical
   await expectRejections([
     ['missing sibling', page, '</article>', linkTo('../unpublished') + '$&'],
     ['missing fallback sibling', page, '</article>', `<noscript>${linkTo('../stale/index.html#main')}</noscript>$&`],
+    ['encoded slash before a published slug', page, '</article>', linkTo(site + '/blog%2Fhello-world/') + '$&'],
+    ['encoded prefix and slash in a fallback link', page, '</article>',
+      `<noscript>${linkTo(site + '/%62log%2fstale/')}</noscript>$&`],
     ['noncanonical Journal result', index, linkTo('/blog/example/'), linkTo('/blog/example/index.html')],
     ['encoded stale Journal link', index, '</main>', linkTo(site + '/%62log/stale/') + '$&'],
     ['encoded published topic listing link', topic, '</main>', linkTo('/bl%6Fg/example/') + '$&'],
@@ -354,15 +357,21 @@ test('article prose may use relative links while generated routes stay canonical
 
 test('image maps follow the same article, listing and result link rules as anchors', async (t) => {
   const { verify, expectRejections, page, index, topic } = syntheticBuild(t);
-  const imageMap = href => `<img src="/favicon.svg" alt="Notes" usemap="#notes">
-    <map name="notes"><area shape="default" href="${href}" alt="Read"></map>`;
+  const image = '<img src="/favicon.svg" alt="Notes" usemap="#notes">';
+  const map = href => `<map name="notes"><area shape="default" href="${href}" alt="Read"></map>`;
+  const imageMap = href => image + map(href);
   const stale = imageMap(site + '/blog/stale/');
   const published = site + '/blog/hello-world/';
   await expectRejections([
     ['stale article area', page, '</article>', stale + '$&'],
     ['stale fallback area', page, '</article>', `<noscript>${stale}</noscript>$&`],
+    ['encoded slash in an article area', page, '</article>', imageMap(site + '/%62log%2Fhello-world/') + '$&'],
     ['stale Journal area outside results', index, '</main>', stale + '$&'],
     ['second link in a topic result', topic, '</h2></article>', '</h2>' + imageMap(published) + '</article>'],
+    ['hidden map in a topic result', topic, '</article>', imageMap(published).replace('<map ', '<map hidden ') + '$&'],
+    ['hidden area in a Journal result', index, '</article>', imageMap(published).replace('<area ', '<area hidden ') + '$&'],
+    ['fallback image uses a map outside its row', topic, '</article>', `<noscript>${image}</noscript>$&${map(published)}`],
+    ['featured image uses a separate map', index, featured, map(published) + featured.replace('</a>', image + '</a>')],
   ]);
   const original = readFileSync(page, 'utf8');
   for (const href of [published, 'https://other.example/blog/reference/']) {
@@ -402,6 +411,10 @@ test('filter names and counts must agree with their destination pages', async (t
       '<a href="/blog/"><span aria-label="Wrong">All topics</span></a>'],
     ['nested aria-labelledby changes All topics', topic, allTopics,
       '<a href="/blog/">All <span><span aria-labelledby="wrong">topics</span></span></a><span hidden id="wrong">Wrong</span>'],
+    ['image role title overrides All topics', index, allTopics,
+      '<a href="/blog/"><span role="img" title="Wrong">All topics</span></a>'],
+    ['progress value changes All topics', topic, allTopics,
+      '<a href="/blog/">All topics<progress value="5" max="10"></progress></a>'],
     ['wrong name for All topics', index, allTopics, '<a href="/blog/" aria-label="Other">All topics</a>'],
     ['filter hidden from assistive technology', topic, current, current.replace('<a ', '<a aria-hidden="true" ')],
     ['filter bar hidden from assistive technology', index, '<nav ', '<nav aria-hidden="true" '],

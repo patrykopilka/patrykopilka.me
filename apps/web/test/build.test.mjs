@@ -927,7 +927,7 @@ test("only the S390 I/O figure requires its own DMA summary and source links", (
   const figure = '<figure class="s390-figure" id="s390-io-routes">';
   const details = `<details class="dma-check"><summary>DMA</summary>
     <a href="https://docs.kernel.org/6.12/core-api/dma-api-howto.html#using-streaming-dma-mappings">Guide</a>
-    <a href="https://github.com/torvalds/linux/blob/v6.12/arch/s390/pci/pci.c#L286-L296">Source</a></details>`;
+    <a href="https://github.com/torvalds/linux/blob/v6.12/arch/s390/pci/pci.c#L305-L315">Source</a></details>`;
   check('<h2 id="s390-io-routes">S390 I/O routes</h2>');
   check('<figure id="s390-io-routes"></figure>');
   check(`<!--${figure}</figure>--><template>${figure}</figure></template>`);
@@ -971,7 +971,20 @@ test("long-form figures have accessible titles and static content", () => {
   const endian = read("endianness");
   if (process.env.BLOG_EXPECT_FIGURES === "1" || endian.includes("wire-study-title")) check(endian, ["wire-study-title", "device-study-title", "fixture-study-title"]);
   const kernel = read("s390-linux-kernel");
-  if (process.env.BLOG_EXPECT_FIGURES === "1" || kernel.includes("s390-lowcore-title")) check(kernel, ["s390-lowcore-title", "s390-boot-paths-title", "s390-dat-indices-title", "s390-io-routes-title"]);
+  if (process.env.BLOG_EXPECT_FIGURES === "1" || kernel.includes("s390-lowcore-title")) {
+    check(kernel, [
+      "s390-lowcore-title", "s390-boot-paths-title", "s390-dat-indices-title", "s390-io-routes-title",
+    ]);
+    // The site can ship before the updated manuscript starts importing the new figures.
+    if (process.env.BLOG_EXPECT_FIGURES === "1" || kernel.includes("s390-read-route-title")) {
+      check(kernel, [
+        "s390-source-share-title", "s390-read-route-title", "s390-instruction-mix-title", "s390-boot-log-title",
+      ]);
+    }
+    assert.match(kernel, /id="dat-address"[^>]*value="0x0000000080123456"[^>]*readonly/);
+    assert.match(kernel, /id="psw-steps"/);
+    assert.match(kernel, /pci\.c#L305-L315/);
+  }
 });
 
 test("the homepage ends with the Orbital footer and omits project and article cards", () => {

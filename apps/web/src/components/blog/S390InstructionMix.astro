@@ -1,0 +1,38 @@
+---
+import Frame from './S390LedgerFigure.astro';
+const lengths = [
+  {bytes: 6, count: 1_406_339},
+  {bytes: 4, count: 1_278_197},
+  {bytes: 2, count: 59_732},
+];
+const total = lengths.reduce((sum, row) => sum + row.count, 0);
+---
+<Frame id="s390-instruction-mix" number="03" title="Half the instructions are six bytes long" label="LAB 1 · GCC 13.3"
+  caption="Static instruction counts from objdump over the .text section of the v6.12 kernel built for z13. The count excludes no-ops used for tracing and padding. A different build will give a different mix.">
+  <dl>
+    {lengths.map(({bytes, count}) => (
+      <div>
+        <dt>{bytes} bytes</dt>
+        <dd>
+          <span aria-hidden="true"><i style={{width: (100 * count / lengths[0].count) + '%'}}></i></span>
+          <strong>{(100 * count / total).toFixed(1)}%</strong>
+          <small>({count.toLocaleString('en-US')})</small>
+        </dd>
+      </div>
+    ))}
+  </dl>
+</Frame>
+<style>
+  dl {margin: 0; font: .94rem/1.5 var(--sans); font-variant-numeric: tabular-nums}
+  dl div, dd {display: grid; gap: .7rem; align-items: center}
+  dl div {grid-template-columns: 3.6rem 1fr; margin-top: .7rem}
+  dd {grid-template-columns: 1fr 3rem 5.5rem; margin: 0; text-align: right}
+  i {display: block; height: 1.5rem; background: var(--line)}
+  div:first-child i {background: var(--accent)}
+  small {font-size: .87rem; color: var(--muted)}
+  @media (max-width: 540px) {
+    dl div {align-items: start}
+    dd {grid-template-columns: 1fr 3rem; row-gap: 0}
+    small {grid-column: 1 / -1}
+  }
+</style>

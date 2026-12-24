@@ -8,21 +8,62 @@ import { ibmExperience } from "../data/experience";
   description="Patryk Opilka’s résumé: Computer Engineering at NJIT and IBM Z I/O enablement, with a focus on PCIe bring-up and Linux on s390x."
   fullBleed
 >
-  <link slot="head" rel="stylesheet" href="/blog-assets/fonts/fonts.css" />
+  <link slot="head" rel="preload" href="/fonts/oooh-baby-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin />
   <div class="longhand">
     <article aria-labelledby="resume-title">
-      <svg class="monogram" aria-hidden="true" viewBox="0 0 168 106">
-        <path stroke-width="3.4" d="M12 45C4 37 42 6 76 8C122 11 66 60 37 56C26 54 48 43 65 43M58 16C37 54 18 91 22 94C24 95 28 87 36 73" />
-        <path stroke-width="3.2" d="M127 20C108 -2 60 55 71 74C83 95 149 44 131 21C120 8 89 29 83 50C78 68 105 66 150 38" />
-        <path stroke-width="2.1" d="M41 92Q103 79 162 83Q151 83 104 88" />
+      <svg class="monogram" aria-hidden="true" viewBox="0 0 240 143">
+        <!-- The public lettering uses the same capitals in both places. -->
+        <defs>
+          <g id="resume-p">
+            <path fill="currentColor" stroke="none" d="M3 98C27 85 92 39 92 21L96 21C96 41 31 91 4 99Z"/>
+            <path d="M94 22C94 -1 28 10 28 21C28 42 155 9 156 29C157 44 90 66 60 66"/>
+          </g>
+          <path id="resume-o" d="M35 50C44 29 60 42 39 54C25 62 32 36 49 39C71 43 23 125 9 115C-8 104 22 37 42 20C71 -6 94 1 91 37C88 70 53 106 19 114"/>
+        </defs>
+        <use href="#resume-p"/>
+        <use href="#resume-o" x="142"/>
+        <path stroke-width="2.5" d="M38 129Q110 118 231 124Q203 124 147 132"/>
       </svg>
-      <header><span>Resume</span><span>In progress</span></header>
-      <h1 id="resume-title">Patryk Opilka</h1>
-      <a class="email" href="mailto:po63@njit.edu">po63@njit.edu</a>
+      <header><span>Résumé</span><span>In progress</span></header>
+      <h1 id="resume-title">
+        <span>Patryk Opilka</span>
+        <svg aria-hidden="true" viewBox="0 0 769 142">
+          <use href="#resume-p"/>
+          <g transform="translate(57)">
+            <!-- a t r -->
+            <path d="M93 63C95 47 59 70 56 89C54 104 81 83 96 59C83 84 78 100 97 89Q115 78 139 30"/>
+            <path d="M139 30C122 60 100 103 121 94C134 89 153 64 151 57C136 70 152 73 174 61C162 73 148 90 156 94Q162 98 183 78"/>
+            <path stroke="none" fill="currentColor" d="M108 49Q129 45 179 47Q134 49 109 53Q104 54 108 49"/>
+          </g>
+          <g transform="translate(66)">
+            <!-- y k -->
+            <path d="M187 57C174 74 164 101 182 91C192 85 202 73 211 60"/>
+            <path stroke="none" fill="currentColor" d="M209 60C195 94 169 136 154 129C151 128 149 132 152 133C174 143 204 84 213 61Q213 57 209 60"/>
+            <path stroke-width="3.2" d="M153 131C134 124 199 92 225 71C265 36 268 2 244 34"/>
+            <path stroke="none" fill="currentColor" d="M243 33C233 47 218 81 213 94Q214 98 217 95C225 75 238 46 245 35Q245 31 243 33"/>
+            <path d="M215 95C256 41 271 65 238 77L227 79Q249 110 277 82"/>
+          </g>
+          <use href="#resume-o" x="380"/>
+          <g transform="translate(85)">
+            <!-- p i l -->
+            <path stroke="none" fill="currentColor" d="M412 58Q382 113 372 133Q372 138 376 135C386 116 407 79 416 60Q417 55 412 58"/>
+            <path d="M374 134C382 103 424 46 436 63C446 78 411 101 402 92C423 95 447 74 457 59C430 104 453 100 478 73C527 22 509 5 489 39C460 91 460 116 515 66"/>
+            <path stroke-width="5.6" d="M467 41L470 37"/>
+            <!-- k a -->
+            <path d="M500 94C518 44 554 2 551 23C549 38 521 66 506 80C551 35 559 65 519 77Q538 102 551 83"/>
+            <path d="M586 61C580 47 545 78 551 90C556 102 582 70 590 58"/>
+            <path fill="currentColor" stroke="none" d="M588 57C590 54 594 57 592 60C575 88 583 102 601 84Q648 38 678 30Q649 43 604 87C578 112 572 84 588 57"/>
+          </g>
+        </svg>
+      </h1>
+      <address>
+        <a href="mailto:po63@njit.edu">po63@njit.edu</a>
+        <a href="mailto:patryk.opilka@ibm.com">patryk.opilka@ibm.com</a>
+      </address>
       <section aria-labelledby="ibm-title">
         <div class="experience-meta">
           <h2 id="ibm-title">{ibmExperience.company}</h2>
-          <p class="date">
+          <p>
             Started <time datetime={ibmExperience.startDate}>{ibmExperience.startDateLabel}</time>
           </p>
         </div>
@@ -38,11 +79,15 @@ import { ibmExperience } from "../data/experience";
 </BaseLayout>
 
 <style>
+  @font-face {
+    font-family: "Oooh Baby";
+    src: url("/fonts/oooh-baby-latin-400-normal.woff2") format("woff2");
+    font-display: swap;
+  }
   .longhand {
-    --ink: #1d408d;
+    --navy: #0c3d91;
     --paper-margin: clamp(min(11rem, 25vw), 50vw - 15rem, 34vw);
-    --spacing: clamp(1.8rem, 2.8vw, 2.35rem);
-    --typewriter: "IBM Plex Mono", monospace;
+    --spacing: clamp(2.125rem, 3vw, 2.625rem);
     position: relative;
     isolation: isolate;
     overflow: clip;
@@ -52,7 +97,7 @@ import { ibmExperience } from "../data/experience";
     padding: 3rem 6vw 3rem calc(var(--paper-margin) + 3rem);
     color-scheme: light;
     background: #f7f7f1;
-    color: #242936;
+    color: #000;
     overflow-wrap: anywhere;
   }
   .longhand::before {
@@ -65,8 +110,10 @@ import { ibmExperience } from "../data/experience";
   }
   article {
     position: relative;
+    min-width: 0;
     max-width: 40rem;
-    font: 400 clamp(1.125rem, 1.6vw, 1.35rem)/var(--spacing) Lora, Georgia, serif;
+    font: 400 calc(.75 * var(--spacing))/var(--spacing) "Oooh Baby", cursive;
+    -webkit-text-stroke: .012em;
   }
   /* Anchor the ruling to the writing as the page grows or reflows. */
   article::before {
@@ -76,92 +123,105 @@ import { ibmExperience } from "../data/experience";
     z-index: -1;
     background: linear-gradient(transparent calc(100% - 1px), #b9cadb7d 0);
     background-size: 100% var(--spacing);
-    background-position: 0 calc(100svh - .26em);
+    background-position: 0 calc(100svh - .33em);
     pointer-events: none;
+  }
+  .monogram, h1 svg {
+    color: var(--navy);
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 4.3;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    pointer-events: none;
+    user-select: none;
   }
   .monogram {
     position: absolute;
     top: var(--spacing);
     right: calc(100% + 4.75rem);
     width: min(9.5rem, var(--paper-margin) - 3.25rem);
-    transform: rotate(-12deg);
-    fill: none;
-    stroke: var(--ink);
-    stroke-linecap: round;
-    stroke-linejoin: round;
+    transform: rotate(-5deg);
   }
-  header, nav, .experience-meta {
+  header, address, nav, .experience-meta {
     display: flex;
     align-items: center;
     flex-wrap: wrap;
   }
-  header, nav, .date {
-    font: 400 clamp(.875rem, 1.15vw, 1rem)/var(--spacing) var(--typewriter);
-  }
-  header {
-    column-gap: 1.6rem;
-    color: var(--ink);
-  }
-  header span + span {
-    font: italic 1.1em/var(--spacing) Georgia, serif;
-    color: #464945;
-  }
+  header { column-gap: 1.6rem; }
   h1, h2, p { margin: 0; text-wrap: pretty; }
+  h1, h2 {
+    position: relative;
+    color: var(--navy);
+    font: inherit;
+    letter-spacing: normal;
+  }
   h1 {
     margin-top: var(--spacing);
-    font: inherit;
-    font-size: clamp(2rem, 4vw, 3.375rem);
-    line-height: calc(2 * var(--spacing));
-    letter-spacing: -.045em;
+    height: calc(2 * var(--spacing));
+    width: min(100%, calc(11.75 * var(--spacing)));
+    -webkit-touch-callout: none;
+  }
+  /* Preserve the text heading for screen readers and high-contrast mode. */
+  h1 span {
+    position: absolute;
+    inset: 0;
+    clip-path: inset(50%);
+  }
+  h1 svg {
+    position: absolute;
+    left: 0;
+    width: 100%;
+    height: auto;
+    /* The pen rests 32% above the bottom of the drawing. */
+    bottom: calc(.27 * var(--spacing));
+    transform: translateY(32%);
+  }
+  @media (forced-colors: active) {
+    h1 svg { display: none; }
+    h1 span { position: static; clip-path: none; }
+    h1 { height: auto; font-size: 2em; line-height: calc(2 * var(--spacing)); }
+  }
+  h2 {
+    font-size: 1.25em;
+    -webkit-text-stroke: .02em;
+    top: -.055em;
   }
   section { margin-block: var(--spacing); }
   .experience-meta { column-gap: 1.8rem; }
-  h2 {
-    font: inherit;
-    font-size: 1.05em;
-    font-weight: 600;
-    letter-spacing: normal;
-  }
-  .date { color: #4b5260; }
-  section > p { max-width: 26em; }
-  nav {
-    margin-top: calc(.5 * var(--spacing));
+  section > p { max-width: 21em; }
+  address, nav {
+    font-style: normal;
+    margin-top: var(--spacing);
     column-gap: clamp(1.2rem, 3.4vw, 2.8rem);
+    row-gap: var(--spacing);
   }
   a {
-    display: flex;
-    align-items: center;
-    width: fit-content;
     max-width: 100%;
-    min-height: max(44px, 1.5 * var(--spacing));
-    padding-top: calc(.5 * var(--spacing));
-    color: var(--ink);
-    text-decoration: underline 1px #496cb7;
-    text-underline-offset: .23em;
+    padding-block: calc(.25 * var(--spacing));
+    margin-block: calc(-.25 * var(--spacing));
+    color: inherit;
+    text-decoration: underline 1px #0008;
+    text-underline-offset: .18em;
   }
-  .email {
-    min-height: calc(2 * var(--spacing));
-    padding-top: calc(.6 * var(--spacing));
-    font: 400 .85em/var(--spacing) var(--typewriter);
-  }
-  a:hover { text-decoration-style: wavy; }
-  a:focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; }
+  a:hover { color: var(--navy); text-decoration-color: currentColor; }
+  a:focus-visible { outline: 2px solid var(--navy); outline-offset: 4px; }
 
   @media (max-width: 859px) {
     .longhand {
       --paper-margin: 6vw;
-      --spacing: 1.875rem;
+      --spacing: 2rem;
       padding: 2.5rem 6vw 2rem calc(var(--paper-margin) + 1.4rem);
     }
     article { max-width: 33rem; }
     .monogram {
       position: static;
       display: block;
-      width: 5.5rem;
+      width: 6.25rem;
       height: calc(2 * var(--spacing));
       margin-bottom: var(--spacing);
     }
-    h1 { font-size: clamp(1.75rem, 8.6vw, 2.875rem); margin: 0; }
+    h1 { margin: 0; }
     .experience-meta { column-gap: 1rem; }
     nav { column-gap: 1.25rem; }
   }
@@ -169,22 +229,25 @@ import { ibmExperience } from "../data/experience";
     .longhand { min-height: calc(100svh - 107px); }
   }
   @media (max-width: 389px) {
-    .longhand { --spacing: 1.75rem; }
-    article { font-size: 1rem; }
+    .longhand { --spacing: 1.875rem; }
+    /* Give the lowercase loops more height without lifting the baseline. */
+    h1 svg {
+      transform-origin: 50% 68%;
+      transform: translateY(32%) scaleY(1.12);
+    }
     nav { column-gap: .75rem; }
   }
 
   @page { margin: .8in .75in; }
   @media print {
     :global(html:root) { color-scheme: light; background: white; }
-    :global(body), .longhand { background: white; color: #131313; }
+    :global(body), .longhand { background: white; color: #000; }
     :global(.console-header), :global(.skip-link), :global(.site-footer),
     .longhand::before, article::before { display: none; }
     .longhand { min-height: 0; display: block; padding: 0; overflow: visible; }
     article { max-width: none; }
-    .monogram { display: block; position: static; width: 6rem; height: auto; margin-bottom: 1.5rem; }
-    header, header span + span, .date, a { color: inherit; }
+    .monogram { display: block; position: static; width: 6rem; height: auto; margin-bottom: 1.5rem; transform: none; }
     h1 { margin: 1.25rem 0; }
-    a { padding: 0; }
+    a { margin: 0; padding: 0; }
   }
 </style>

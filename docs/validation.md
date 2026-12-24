@@ -25,6 +25,7 @@ test_tools=$(mktemp -d)
 npm install --prefix "$test_tools" --no-save playwright-core@1.66.1
 NODE_PATH="$test_tools/node_modules" node --test apps/web/test/homepage.browser.cjs
 NODE_PATH="$test_tools/node_modules" node --test apps/web/test/signature.browser.cjs
+NODE_PATH="$test_tools/node_modules" node --test apps/web/test/reprise.browser.cjs
 NODE_PATH="$test_tools/node_modules" node --test apps/web/test/about.browser.cjs
 NODE_PATH="$test_tools/node_modules" node --test apps/web/test/project-gestures.browser.cjs
 ```
@@ -32,6 +33,8 @@ NODE_PATH="$test_tools/node_modules" node --test apps/web/test/project-gestures.
 The homepage checks cover the two-screen layout, the animated logo, keyboard focus when entering Orbital, independent motion controls, system colors, click and touch input for Game of Life, and navigation without JavaScript. Short wheel steps, slow swipes and Page Down or Page Up should settle on the next screen in either direction. Check that Starfall draws particles both ways, skips the effect with reduced motion, and restores the correct screen after a change in viewport height or a Back and Forward action during the transition.
 
 The Signature checks follow all four moving planets to their destination pages on desktop and emulated mobile. They sample particles during the animation and check cleanup, keyboard activation, Back and Forward, reduced motion, paused orbits and interruptions. Visually check that the particles settle into each heading, including the handwritten name on Résumé.
+
+The Reprise checks follow the home links on all four pages back to their respective planets on desktop and emulated mobile. They check particle rendering, visible and clickable planets after landing, Back from a scrolled résumé, a stale hero fragment, reload, Escape, reduced motion, forced colors, paused orbits, unavailable storage and opening a new tab.
 
 The About checks cover the full-screen intro, short and sustained scroll gestures, keyboard scrolling and credit links at 200% text size.
 

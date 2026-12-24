@@ -47,6 +47,9 @@
   import "../scripts/signature.mjs";
 </script>
 <style is:global>
+  @media (prefers-reduced-motion: no-preference) and (forced-colors: none) and (scripting: enabled) {
+    @view-transition { navigation: auto; }
+  }
   #signature {
     position: fixed;
     inset: 0;

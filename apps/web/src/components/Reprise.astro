@@ -1,0 +1,87 @@
+<!-- Consume the same-tab heading before the first paint, including on Back
+     when the browser restores this document from its page cache. -->
+<script is:inline>
+  (() => {
+    const still = matchMedia("(prefers-reduced-motion: reduce), (forced-colors: active)");
+    function skip(transition) {
+      // An interrupted native transition rejects ready, even on cache restore.
+      transition?.ready.catch(() => {});
+      transition?.skipTransition();
+    }
+    function cover(restored) {
+      let trip;
+      try {
+        const saved = sessionStorage.getItem("planet-reprise");
+        if (!saved) return;
+        sessionStorage.removeItem("planet-reprise");
+        trip = JSON.parse(saved);
+      } catch { return; }
+      const type = performance.getEntriesByType("navigation")[0]?.type;
+      if (!trip || still.matches || (!restored && (type === "reload" || (trip.historyOnly && type !== "back_forward"))) ||
+          Date.now() - trip.time > 5000 || Math.abs(innerWidth - trip.w) > 20 || Math.abs(innerHeight - trip.h) > 120 ||
+          !/^data:image\/png;base64,[a-zA-Z0-9+/=]+$/.test(trip.plane)) return;
+      const canvas = document.createElement("canvas");
+      canvas.id = "reprise";
+      canvas.setAttribute("aria-hidden", "true");
+      const controller = new AbortController();
+      const { signal } = controller;
+      const timeout = setTimeout(() => controller.abort(), 1100);
+      signal.addEventListener("abort", () => {
+        clearTimeout(timeout);
+        skip(canvas.returning.transition);
+        canvas.remove();
+      });
+      for (const event of ["pagehide", "keydown", "wheel", "click", "touchmove"]) {
+        window.addEventListener(event, () => controller.abort(), { signal, passive: true, capture: true });
+      }
+      still.addEventListener("change", () => controller.abort(), { signal });
+      canvas.returning = { trip, controller, timeout };
+      document.body.append(canvas);
+    }
+    cover(false);
+    window.addEventListener("pagereveal", event => {
+      if (!document.getElementById("reprise")) cover(true);
+      const canvas = document.getElementById("reprise");
+      if (canvas) canvas.returning.transition = event.viewTransition;
+      else skip(event.viewTransition);
+    });
+    window.addEventListener("pageshow", event => { if (event.persisted) cover(true); });
+    // Outbound trips already use Signature's own captured orbital backdrop.
+    window.addEventListener("pageswap", event => skip(event.viewTransition));
+  })();
+</script>
+<script>
+  import "../scripts/reprise.mjs";
+</script>
+<style is:global>
+  @media (prefers-reduced-motion: no-preference) and (forced-colors: none) and (scripting: enabled) {
+    @view-transition { navigation: auto; }
+  }
+  ::view-transition-group(root), ::view-transition-new(root) { animation: none; }
+  ::view-transition-new(root), ::view-transition-old(root) { mix-blend-mode: normal; }
+  ::view-transition-old(root) {
+    z-index: 1;
+    transform-origin: var(--reprise-origin);
+    transform: var(--reprise-zoom);
+    /* Match the opening 3.1% hold and 26.9% fade of the two-second flight. */
+    animation: reprise-out 535ms cubic-bezier(.333,0,.667,1) 62ms both;
+  }
+  @keyframes reprise-out { from { opacity: 1; } to { opacity: 0; } }
+  html:root:has(#reprise) {
+    scroll-behavior: auto;
+    scroll-snap-type: none;
+    overflow-anchor: none;
+  }
+  #reprise {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 1000;
+    background: #020608;
+  }
+  [data-receiving] .sphere, .planet-link[data-receiving]::before { opacity: 0; }
+  [data-reprise] .planet-link strong { opacity: var(--reprise-labels, 0); }
+  [data-reprise] .planet-link[data-receiving] strong { opacity: var(--reprise-chosen, 0); }
+  @media print { #reprise { display: none; } }
+</style>

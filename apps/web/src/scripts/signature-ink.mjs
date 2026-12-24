@@ -60,18 +60,18 @@ function drawTitle(c, heading, range) {
 
 // Sample the heading in CSS pixels. Keep the full word as it flies in, even
 // if the last strokes settle just below the fold on a short landscape phone.
-export function headingInk(heading) {
+export function headingPlane(heading, offset = 0) {
   if (!heading?.isConnected) return null;
   const doc = heading.ownerDocument;
   const range = doc.createRange();
   range.selectNodeContents(heading);
   const svg = heading.querySelector("svg");
   const bounds = (svg || range).getBoundingClientRect();
-  if (!bounds.width || !bounds.height || bounds.top >= innerHeight) return null;
+  if (!bounds.width || !bounds.height) return null;
   const pad = ceil(parseFloat(getComputedStyle(heading).fontSize) / 4);
-  const x = max(0, floor(bounds.left) - pad), y = max(0, floor(bounds.top) - pad);
+  const x = max(0, floor(bounds.left) - pad), y = max(0, floor(bounds.top + offset) - pad);
   const width = min(innerWidth, ceil(bounds.right) + pad) - x;
-  const height = min(innerHeight, ceil(bounds.bottom) + pad - y);
+  const height = min(innerHeight, ceil(bounds.bottom + offset) + pad - y);
   if (width <= 0 || height <= 0) return null;
   const scale = min(2, 3000 / max(width, height));
   const plane = doc.createElement("canvas");
@@ -80,11 +80,18 @@ export function headingInk(heading) {
   const c = plane.getContext("2d", { willReadFrequently: true });
   if (!c) return null;
   c.scale(scale, scale);
-  c.translate(-x, -y);
+  c.translate(-x, offset - y);
   c.fillStyle = c.strokeStyle = "#fff";
   if (svg) drawSignature(c, svg);
   else drawTitle(c, heading, range);
 
+  return { plane, x, y, width, height, scale };
+}
+
+export function sampleInk(image) {
+  if (!image) return null;
+  const { plane, x, y, width, height, scale } = image;
+  const c = plane.getContext("2d");
   const data = c.getImageData(0, 0, plane.width, plane.height).data;
   const ink = [];
   let left = Infinity, top = Infinity, right = 0, bottom = 0;

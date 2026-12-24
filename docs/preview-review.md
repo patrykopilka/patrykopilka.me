@@ -1,8 +1,8 @@
 # Selected portfolio designs
 
-The selected designs are **Orbital** for the homepage, **Horizon** for About, **Signal** for Projects, **Longhand** for the résumé, **Gazette** for the Journal and **Broadsheet** for articles.
+The selected designs are **Caustic** above **Orbital** for the homepage, **Horizon** for About, **Signal** for Projects, **Longhand** for the résumé, **Gazette** for the Journal and **Broadsheet** for articles.
 
-- `/`: Orbiting navigation around a central cube with a green/black interactive SVG wave background, adapted from Antoine Wodniack’s MIT-licensed CodePen.
+- `/` opens with the full-screen glass trefoil. Scroll or follow the down arrow to `/#orbital` for the Green Console header and the four planets around the central cube. Both sections have independent motion controls and use the interactive SVG waves adapted from Antoine Wodniack’s MIT-licensed CodePen.
 - `/about/` uses a short introduction above a static Earth horizon, with links to Projects, the Journal and email. The CSS background remains visible without JavaScript.
 - `/projects/` pairs a swipeable carousel of wireframe illustrations with the selected project’s details and a pausable Matrix background. The details move below the cards on narrow screens. Without JavaScript, all three projects appear in reading order.
 - `/resume/` uses a ruled notebook layout with a blue monogram. The approved IBM sentence and start date (May 18, 2026) come from the shared experience data. The print layout omits the rules and site navigation.

@@ -36,7 +36,8 @@ const links = [
     <a class="skip-link" href="#main">
       Skip to content
     </a>
-    <GreenConsoleHeader links={links} path={path} />
+    <slot name="hero" />
+    <GreenConsoleHeader links={links} path={path} id={homeLanding ? "orbital" : undefined} />
     <main id="main" class:list={["container", { "container--full-bleed": fullBleed }]} tabindex="-1">
       <slot />
     </main>

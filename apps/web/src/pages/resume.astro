@@ -60,6 +60,9 @@ import { ibmExperience } from "../data/experience";
         <a href="mailto:po63@njit.edu">po63@njit.edu</a>
         <a href="mailto:patryk.opilka@ibm.com">patryk.opilka@ibm.com</a>
       </address>
+      <section aria-label="Education">
+        <p class="education">BSc and MSc Computer Engineering <span>@NJIT</span></p>
+      </section>
       <section aria-labelledby="ibm-title">
         <div class="experience-meta">
           <h2 id="ibm-title">{ibmExperience.company}</h2>
@@ -190,6 +193,8 @@ import { ibmExperience } from "../data/experience";
   section { margin-block: var(--spacing); }
   .experience-meta { column-gap: 1.8rem; }
   section > p { max-width: 21em; }
+  .education { text-wrap: balance; }
+  .education span { color: var(--navy); }
   address, nav {
     font-style: normal;
     margin-top: var(--spacing);

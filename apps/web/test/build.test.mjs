@@ -469,6 +469,10 @@ test("Longhand keeps the résumé content and contact links without JavaScript",
       assert.ok(definitions.some(node => attr(node, "id") === href.slice(1)), `Missing capital ${href}`);
     }
     assert.equal(headingText(nodes.find(node => node.tagName === "h2")), "IBM");
+    const [education, experience] = nodes.filter(node => node.tagName === "section");
+    assert.equal(attr(education, "aria-label"), "Education");
+    assert.equal(headingText(education).trim(), "BSc and MSc Computer Engineering @NJIT");
+    assert.equal(attr(experience, "aria-labelledby"), "ibm-title");
     assert.ok(nodes.some(node => node.tagName === "p" && headingText(node) === "A fuller resume is in progress."));
     const links = nodes.filter(node => node.tagName === "a");
     assert.deepEqual(links.map(link => [headingText(link), attr(link, "href")]), [

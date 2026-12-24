@@ -157,6 +157,45 @@ test('scroll arrows bounce independently and stay still with reduced motion', as
 
 const frame = locator => locator.evaluate(canvas => canvas.toDataURL());
 
+test('Stardust paints all four planets and their trails without the design gallery', async t => {
+  const page = await openHome(t, 390, 844, { path: '/#orbital', colorScheme: 'dark' });
+  await page.locator('#stage[data-core-rendered=true]').waitFor();
+  assert.equal(await page.locator('#studies, #gallery, #planet-group .sphere img:visible').count(), 0);
+  const layers = page.locator('#stage canvas#paths:visible, #planet-group .sphere canvas:visible');
+  assert.equal(await layers.count(), 5);
+  const painted = await layers.evaluateAll(canvases => canvases.every(canvas => {
+    const { data } = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
+    return data.some((channel, i) => i % 4 === 3 && channel > 0);
+  }));
+  assert.ok(painted, 'each Stardust layer is visible even with reduced motion');
+});
+
+test('a colony near the horizon leaves the grid and reappears on the black hole canvas', async t => {
+  const { firefly } = await import('../src/scripts/life-colors.mjs');
+  const page = await openHome(t, 1440, 900, { path: '/#orbital', colorScheme: 'dark' });
+  const box = await page.locator('#stage[data-core-rendered=true] #core').boundingBox();
+  // Outside the surprise button, inside the capture radius.
+  const x = Math.round(box.x + box.width / 2 + 110), y = Math.round(box.y + box.height / 2);
+  const check = onGrid => page.waitForFunction(({ x, y, birth, onGrid }) => {
+    const hasCells = (selector, color) => {
+      const canvas = document.querySelector(selector), rect = canvas.getBoundingClientRect();
+      const cx = (x - rect.left) * canvas.width / rect.width;
+      const cy = (y - rect.top) * canvas.height / rect.height;
+      const { data } = canvas.getContext('2d').getImageData(cx - 10, cy - 10, 20, 20);
+      const pixels = new DataView(data.buffer);
+      for (let i = 0; i < data.length; i += 4) {
+        if (data[i + 3] && (color === undefined || (pixels.getUint32(i) >>> 8) === color)) return true;
+      }
+      return false;
+    };
+    return hasCells('[data-orbital-life]') === onGrid && (onGrid || hasCells('#core', birth));
+  }, { x, y, onGrid, birth: parseInt(firefly.dark[0].slice(1), 16) });
+  await page.mouse.click(x, y);
+  await check(true);
+  await page.locator('#motion').click();
+  await check(false);
+});
+
 test('Orbital follows system colors and repaints Halo while paused', async t => {
   const page = await openHome(t, 1440, 900, { path: '/#orbital', colorScheme: 'dark' });
   const core = page.locator('#stage[data-core-rendered=true] canvas#core');
@@ -271,6 +310,9 @@ test('both arrows and the planets work without scripting', async t => {
   await atScreen(page, 0);
   await page.locator('.caustic-scroll').tap();
   assert.equal(await page.locator('.planet-link:visible').count(), 4);
+  const fallback = page.locator('.planet-link .sphere img:visible');
+  assert.equal(await fallback.count(), 4);
+  assert.ok(await fallback.evaluateAll(images => images.every(img => img.naturalWidth > 0)));
   await page.locator('[data-planet="earth"]').tap();
   await page.waitForURL('**/about/');
 });

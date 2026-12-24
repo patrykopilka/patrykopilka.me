@@ -12,15 +12,19 @@ import ScrollArrow from "./ScrollArrow.astro";
 </section>
 <style>
   [data-orbital-life] {
-    position: fixed;
-    inset: 0;
+    position: absolute;
+    inset: auto 0 0;
     width: 100%;
-    height: 100%;
+    height: 100dvh;
     z-index: -1;
     pointer-events: none;
     image-rendering: pixelated;
+    opacity: .78;
   }
   .home--orbital {
+    position: relative;
+    overflow-x: clip;
+    --jade: var(--accent);
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto 1fr;
@@ -35,8 +39,5 @@ import ScrollArrow from "./ScrollArrow.astro";
     margin-top: clamp(0px, 4svh - 11px, 49px);
     transform: rotate(180deg);
     outline-offset: -2px;
-  }
-  @media (prefers-color-scheme: light) {
-    .orbital-up { --jade: var(--accent); }
   }
 </style>

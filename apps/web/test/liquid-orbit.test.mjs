@@ -5,6 +5,50 @@ import {stepMass} from '../src/scripts/liquid-orbit/weight.mjs';
 import test from 'node:test';
 import { orbitBounds, orbitClearance } from '../src/scripts/liquid-orbit/geometry.mjs';
 import { destinationsFor } from '../src/scripts/liquid-orbit/destinations.mjs';
+import { capture, flight, drawInfall } from '../src/scripts/liquid-orbit/gravity.mjs';
+
+test('the well absorbs cells inside the horizon and launches only those in its annulus', () => {
+  // At a pitch of 12, each square's center is 5 pixels from its top-left corner.
+  const well = { x: 41, y: 41, dx: 12, dy: 12, radius: 12, reach: 25 };
+  const board = new Uint8Array(49), ages = new Uint8Array(49), falling = [];
+  // Center, horizon, annulus, diagonal outside the circle, far outside.
+  for (const i of [24, 25, 26, 8, 48]) { board[i] = 1; ages[i] = 3; }
+  capture(board, ages, 7, well, 5, falling);
+  const remaining = new Uint8Array(49);
+  remaining[8] = remaining[48] = 1;
+  assert.deepEqual(board, remaining);
+  assert.deepEqual(ages, remaining.map(cell => cell * 3));
+  assert.equal(falling.length, 1);
+  const [cell] = falling;
+  assert.equal(cell.time, 5);
+  assert.equal(cell.shade, 2);
+  assert.ok(cell.duration > 0);
+  const start = flight(cell, 0), mid = flight(cell, .5), end = flight(cell, 1);
+  assert.deepEqual([start.x, start.y], [2, 0]);
+  const distance = Math.hypot(mid.x, mid.y);
+  assert.ok(distance > 1 && distance < 2 && mid.angle > start.angle && end.angle > mid.angle);
+  assert.ok(Math.abs(Math.hypot(end.x, end.y) - 1) < 1e-9);
+});
+
+test('a crowded well consumes cells even after reaching the flight cap', () => {
+  const board = new Uint8Array(17 * 17).fill(1), ages = board.slice(), falling = [];
+  capture(board, ages, 17, { x: 101, y: 101, dx: 12, dy: 12, radius: 12, reach: 140 }, 0, falling);
+  assert.equal(falling.length, 160);
+  assert.ok(!board.some(Boolean) && !ages.some(Boolean));
+});
+
+test('infall stops drawing a square and its echoes when it reaches the horizon', () => {
+  let draws = 0;
+  const ctx = { save() {}, restore() {}, translate() {}, rotate() {}, fillRect() { draws++; } };
+  const well = { width: 100, height: 100, radius: 12, dx: 6 };
+  const falling = [{ start: 2, angle: 0, time: 3, duration: 2, shade: 1 }];
+  drawInfall(ctx, falling, well, 4, []);
+  assert.ok(draws > 0);
+  draws = 0;
+  drawInfall(ctx, falling, well, 5, []);
+  assert.equal(draws, 0);
+  assert.equal(falling.length, 0);
+});
 
 test('planet links use native navigation and the center controls its own motion', () => {
 const ids=new Map(), queue=new Map();let timer=0, raf, now=100, observed=0, layout, navigation, intersection;
@@ -21,7 +65,7 @@ class Element {
 }
 const el=id=>{if(!ids.has(id))ids.set(id,new Element);return ids.get(id);};
 const planets=Array.from({length:4},()=>new Element),stage=el('stage'),trigger=el('black-hole-trigger'),pref=new Element;pref.matches=false;
-const vmCtx={document:{getElementById:el,querySelectorAll:k=>k==='[data-planet]'?planets:[],addEventListener(){}},window:{matchMedia:()=>pref,addEventListener(){},location:{assign:x=>navigation=x}},devicePixelRatio:1,ResizeObserver:class{observe(){}},IntersectionObserver:class{constructor(cb){intersection=cb}observe(){}},requestAnimationFrame:f=>(raf=f,++timer),cancelAnimationFrame:()=>raf=null,setTimeout:(f,d)=>(queue.set(++timer,f),timer),clearTimeout:id=>queue.delete(id),stepMass,chooseJourney:()=>({mode:'fold',url:'/blog/',ms:700}),orbitBounds,orbitClearance:(t)=>(layout=t,{centers:planets.map(()=>({x:0,y:0})),clearance:80}),setupOrbitalLife:()=>()=>{},initBlackHole:()=>(_c,_w,_h,_s,_t,o)=>observed=o};
+const vmCtx={document:{getElementById:el,querySelectorAll:k=>k==='[data-planet]'?planets:[],addEventListener(){}},window:{matchMedia:()=>pref,addEventListener(){},location:{assign:x=>navigation=x}},devicePixelRatio:1,ResizeObserver:class{observe(){}},IntersectionObserver:class{constructor(cb){intersection=cb}observe(){}},requestAnimationFrame:f=>(raf=f,++timer),cancelAnimationFrame:()=>raf=null,setTimeout:(f,d)=>(queue.set(++timer,f),timer),clearTimeout:id=>queue.delete(id),stepMass,chooseJourney:()=>({mode:'fold',url:'/blog/',ms:700}),orbitBounds,orbitClearance:(t)=>(layout=t,{centers:planets.map(()=>({x:0,y:0})),clearance:80}),setupStardust:()=>()=>{},setupOrbitalLife:()=>()=>{},initBlackHole:()=>(_c,_w,_h,_s,_t,o)=>observed=o};
 vm.runInNewContext(fs.readFileSync(new URL('../src/scripts/liquid-orbit/app.mjs',import.meta.url),'utf8').split('\n').filter(x=>!x.startsWith('import')).join('\n'),vmCtx);
 const tick=(n)=>{for(let i=0;i<n;i++){const f=raf;raf=null;now+=16.667;f?.(now);}};
 const mouse={pointerType:'mouse'};
@@ -31,7 +75,8 @@ intersection([{isIntersecting:false}]);
 assert.equal(raf,null);
 tick(90);
 assert.equal(layout,visiblePosition);
-intersection([{isIntersecting:true}]);
+// The browser may batch both observations when jumping to #orbital.
+intersection([{isIntersecting:false},{isIntersecting:true}]);
 tick(2);
 assert(layout>visiblePosition);
 

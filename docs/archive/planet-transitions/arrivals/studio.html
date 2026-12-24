@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+ <meta charset="utf-8">
+ <meta name="viewport" content="width=device-width, initial-scale=1">
+ <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+ <meta name="robots" content="noindex,nofollow">
+ <title>Arrivals · Planet transitions</title>
+</head>
+<body>
+<main id="player">
+ <div id="stage" aria-label="Interactive planet navigation">
+    <iframe title="Portfolio · Stardust planets" id="home" class="scene"></iframe>
+    <canvas id="fx" aria-hidden="true"></canvas>
+    <div id="wait" role="status">Loading planets…</div>
+ </div>
+ <aside id="controls" aria-label="Transition preview controls">
+   <div class="pick">
+     <button type="button" id="browse" title="See all ten transitions (G)" aria-label="See all ten transitions" aria-haspopup="dialog"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></button>
+     <button type="button" id="name" title="Choose a transition (G)" aria-live="polite" aria-haspopup="dialog"><span class="counter"><b>01</b> / 10</span><span id="label">Signature</span></button>
+     <button type="button" id="prev" title="Previous transition (←)" aria-label="Previous transition"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
+     <button type="button" id="next" title="Next transition (→)" aria-label="Next transition"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
+   </div>
+   <div class="track">
+    <button type="button" id="start" title="Return to the planets (Esc)"><svg viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 3 8M3 4v7h7"/></svg>Orbit</button>
+    <input id="position" aria-label="Transition progress" title="Drag to scrub the transition" type="range" min="0" max="1000" value="0" step="1">
+    <label id="world" title="Choose a planet and page"><i></i><select id="worlds" aria-label="Preview with another planet"></select><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></label>
+   </div>
+   <div class="tools">
+    <button type="button" id="light" title="Change light or dark mode (L)" aria-label="Switch light and dark"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button>
+    <button type="button" id="hide" title="Hide controls (H)" aria-label="Hide controls"><svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6"/></svg></button>
+    <button type="button" id="speed" title="Change playback speed" aria-label="Change playback speed">1×</button>
+    <button type="button" id="play" title="Play or pause (Space)"><svg viewBox="0 0 24 24"><path class="play" d="M6 3.8 20 12 6 20.2z"/><path class="pause" d="M5 4h5v16H5zm9 0h5v16h-5z"/><path class="reverse" d="M18 3.8 4 12 18 20.2z"/></svg><span>Play</span></button>
+   </div>
+ </aside>
+</main>
+<button id="restore" type="button" title="Show controls (H)" aria-label="Show controls" hidden><svg viewBox="0 0 24 24"><path d="M8 3v5H3m18 0h-5V3M3 16h5v5m8 0v-5h5"/></svg></button>
+<dialog id="gallery" aria-labelledby="heading">
+ <header><h1 id="heading">Planet <span>→</span> Page</h1><div id="routes"></div><button id="close" type="button" title="Close gallery" aria-label="Close gallery"><svg viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></svg></button></header>
+ <div id="all"></div>
+ <footer>Choose a transition to play it. Select Orbit to return, then click any planet.</footer>
+</dialog>
+</body></html>

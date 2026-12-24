@@ -1,0 +1,62 @@
+<!-- Cover the first paint only for a fresh, same-tab planet click. The page
+     stays usable even if the animation module or a font never arrives. -->
+<script is:inline>
+  (() => {
+    let trip;
+    try {
+      const saved = sessionStorage.getItem("planet-signature");
+      if (!saved) return;
+      sessionStorage.removeItem("planet-signature");
+      trip = JSON.parse(saved);
+    } catch { return; }
+    const still = matchMedia("(prefers-reduced-motion: reduce), (forced-colors: active)");
+    if (still.matches || !trip || trip.href !== location.href || Date.now() - trip.time > 5000 ||
+        performance.getEntriesByType("navigation")[0]?.type !== "navigate" ||
+        Math.abs(innerWidth - trip.w) > 20 || Math.abs(innerHeight - trip.h) > 120 ||
+        ![trip.scene, trip.globe].every(src => /^data:image\/png;base64,[a-zA-Z0-9+/=]+$/.test(src))) return;
+
+    const canvas = document.createElement("canvas");
+    canvas.id = "signature";
+    canvas.setAttribute("aria-hidden", "true");
+    canvas.style.backgroundImage = 'url("' + trip.globe + '"), url("' + trip.scene + '")';
+    canvas.style.backgroundPosition = (trip.x - trip.size / 2) + "px " + (trip.y - trip.size / 2) + "px, 0 0";
+    canvas.style.backgroundSize = trip.size + "px auto, 100% 100%";
+    const controller = new AbortController();
+    const { signal } = controller;
+    const timeout = setTimeout(() => controller.abort(), 1100);
+    signal.addEventListener("abort", () => {
+      clearTimeout(timeout);
+      canvas.remove();
+    });
+    // Keep the cover in place through the click. Removing it on pointerdown
+    // would let a tap follow an invisible link on the page underneath.
+    for (const event of ["pagehide", "keydown", "wheel", "click", "focusin", "scroll"]) {
+      window.addEventListener(event, () => controller.abort(), { signal, passive: true, capture: true });
+    }
+    // Mobile Chrome can dispatch an initial resize with no change in dimensions.
+    const width = innerWidth, height = innerHeight;
+    window.addEventListener("resize", () => {
+      if (innerWidth !== width || innerHeight !== height) controller.abort();
+    }, { signal });
+    still.addEventListener("change", () => controller.abort(), { signal });
+    canvas.departure = { trip, controller, timeout };
+    document.currentScript.before(canvas);
+  })();
+</script>
+<script>
+  import "../scripts/signature.mjs";
+</script>
+<style is:global>
+  #signature {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 1000;
+    pointer-events: auto;
+    background: #020608 no-repeat;
+  }
+  html:root[data-signature] { overflow-x: clip; overflow-anchor: none; scroll-snap-type: none; }
+  html[data-signature] body { overflow: clip; }
+  @media print { #signature { display: none; } }
+</style>

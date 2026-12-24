@@ -66,11 +66,16 @@ class Element {
 const el=id=>{if(!ids.has(id))ids.set(id,new Element);return ids.get(id);};
 const planets=Array.from({length:4},()=>new Element),stage=el('stage'),trigger=el('black-hole-trigger'),pref=new Element;pref.matches=false;
 const vmCtx={document:{getElementById:el,querySelectorAll:k=>k==='[data-planet]'?planets:[],addEventListener(){}},window:{matchMedia:()=>pref,addEventListener(){},location:{assign:x=>navigation=x}},devicePixelRatio:1,ResizeObserver:class{observe(){}},IntersectionObserver:class{constructor(cb){intersection=cb}observe(){}},requestAnimationFrame:f=>(raf=f,++timer),cancelAnimationFrame:()=>raf=null,setTimeout:(f,d)=>(queue.set(++timer,f),timer),clearTimeout:id=>queue.delete(id),stepMass,chooseJourney:()=>({mode:'fold',url:'/blog/',ms:700}),orbitBounds,orbitClearance:(t)=>(layout=t,{centers:planets.map(()=>({x:0,y:0})),clearance:80}),setupStardust:()=>()=>{},setupOrbitalLife:()=>()=>{},initBlackHole:()=>(_c,_w,_h,_s,_t,o)=>observed=o};
+vmCtx.setupDeparture = root => assert.equal(root, stage);
 vm.runInNewContext(fs.readFileSync(new URL('../src/scripts/liquid-orbit/app.mjs',import.meta.url),'utf8').split('\n').filter(x=>!x.startsWith('import')).join('\n'),vmCtx);
 const tick=(n)=>{for(let i=0;i<n;i++){const f=raf;raf=null;now+=16.667;f?.(now);}};
 const mouse={pointerType:'mouse'};
 tick(2);
 const visiblePosition = layout;
+stage.dataset.departing = '';
+tick(3);
+assert.equal(layout, visiblePosition, 'the captured planet stays in place during navigation');
+delete stage.dataset.departing;
 intersection([{isIntersecting:false}]);
 assert.equal(raf,null);
 tick(90);

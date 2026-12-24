@@ -1,5 +1,6 @@
 ---
 import "../styles/global.scss";
+import Signature from "../components/Signature.astro";
 import ShareMetadata from "../components/seo/ShareMetadata.astro";
 import GreenConsoleHeader from "../components/GreenConsoleHeader.astro";
 const {
@@ -39,6 +40,7 @@ const links = [
     <a class="skip-link" href="#main">
       Skip to content
     </a>
+    {!homeLanding && !notFound && <Signature />}
     <slot name="hero" />
     {showHeader && <GreenConsoleHeader links={links} path={path} />}
     <Screen class={homeLanding ? "orbital-screen" : undefined}>

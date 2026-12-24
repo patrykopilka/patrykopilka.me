@@ -91,6 +91,14 @@ test("production output has expected published pages and no review interface", (
   }
 });
 
+test("only the four planet destinations receive Signature and no gallery controls", () => {
+  const arrivals = files.filter(path => read(path).includes("planet-signature"));
+  assert.deepEqual(arrivals.sort(), ["about/index.html", "blog/index.html", "projects/index.html", "resume/index.html"]);
+  for (const path of [...arrivals, "index.html"]) {
+    assert.doesNotMatch(read(path), /id="gallery"|Arrivals\.html|[?&]flight=|studio\.mjs/);
+  }
+});
+
 test("only live links and assets need local files", () => {
   const example = '<a href="/blog/stale/">Example</a>';
   const html = `<!--${example}--><template>${example}</template><script>const sample = '${example}';</script>

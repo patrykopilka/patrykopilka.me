@@ -24,7 +24,7 @@ const links = [
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="color-scheme" content="dark" />
+    <meta name="color-scheme" content={homeLanding ? "light dark" : "dark"} />
     <title>{title}</title>
     <meta name="description" content={description} />
     {!notFound && <ShareMetadata {title} {description} {canonical} />}
@@ -37,7 +37,7 @@ const links = [
       Skip to content
     </a>
     <slot name="hero" />
-    <GreenConsoleHeader links={links} path={path} id={homeLanding ? "orbital" : undefined} />
+    {!homeLanding && <GreenConsoleHeader links={links} path={path} />}
     <main id="main" class:list={["container", { "container--full-bleed": fullBleed }]} tabindex="-1">
       <slot />
     </main>
@@ -45,11 +45,14 @@ const links = [
       <p>© {new Date().getFullYear()} Patryk Opilka</p>
       <p>Made with curiosity. Built with Astro.</p>
       <div class="portfolio-footer-actions">
-        <button type="button" data-header-motion hidden aria-label="Pause header motion">Pause header motion</button>
+        {!homeLanding && (
+          <button type="button" data-header-motion hidden aria-label="Pause header motion">Pause header motion</button>
+        )}
         <a href="https://github.com/po63njit">
           GitHub <span class="arrow-icon" aria-hidden="true"></span>
         </a>
       </div>
+      <slot name="footer" />
     </footer>
   </body>
 </html>
@@ -58,5 +61,7 @@ const links = [
   .portfolio-footer-actions { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
   .portfolio-footer-actions button { min-height: 44px; border: 0; padding: 0 .25rem; background: none; color: inherit; text-decoration: underline; text-underline-offset: .25em; }
   .portfolio-footer-actions button:hover { color: var(--accent); }
-  @media (max-width: 650px) { .portfolio-footer-actions { margin-left: auto; } }
+  @media (max-width: 650px) {
+    .site-footer:not(.site-footer--home) .portfolio-footer-actions { margin-left: auto; }
+  }
 </style>

@@ -17,3 +17,35 @@ https://codepen.io/robdimarzo/pen/LMOLer
 The homepage uses original integration, shading, and rings, not the Pen's
 code or its externally hosted textures. Spin speeds, tilts, scale and colors
 are illustrative, not a scientific visualization.
+
+Black hole animations
+=====================
+
+Halo adapts the orbiting particles from “Black hole animation canvas”.
+Copyright (c) lans — https://codepen.io/lans/pen/WQGZoZ
+
+The glowing ring uses particle emitters adapted from “#Codevember 27 - Canvas black hole”.
+Copyright (c) Soufiane Lasri — https://codepen.io/SoufianeLasri/pen/bBrKoM
+
+The effects share a local canvas, responsive sizing, light and dark
+palettes, and the site's motion controls.
+
+MIT License
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

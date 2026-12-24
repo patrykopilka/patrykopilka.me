@@ -46,3 +46,33 @@ export function plant(cells, cols, rows, cx, cy, variant = 0) {
     return i;
   });
 }
+
+// One small colony per region, with some open space between them. Keep the
+// visible part of an existing board intact when the viewport changes size.
+export function seedField(cols, rows, previous, oldCols) {
+  const cells = new Uint8Array(cols * rows);
+  const across = Math.max(1, Math.round(cols / 20));
+  const down = Math.max(1, Math.round(rows / 18));
+  for (let y = 0; y < down; y++) {
+    for (let x = 0; x < across; x++) {
+      const pattern = patterns[(x + y * across) % patterns.length];
+      const flipX = Math.random() < .5;
+      const flipY = Math.random() < .5;
+      const left = Math.floor((x + Math.random() * .8) * cols / across);
+      const top = Math.floor((y + Math.random() * .8) * rows / down);
+      for (const [dx, dy] of pattern) {
+        const col = (left + (flipX ? 3 - dx : dx)) % cols;
+        const row = (top + (flipY ? 3 - dy : dy)) % rows;
+        cells[row * cols + col] = 1;
+      }
+    }
+  }
+  if (previous) {
+    const width = Math.min(cols, oldCols);
+    const height = Math.min(rows, previous.length / oldCols);
+    for (let y = 0; y < height; y++) {
+      cells.set(previous.subarray(y * oldCols, y * oldCols + width), y * cols);
+    }
+  }
+  return cells;
+}

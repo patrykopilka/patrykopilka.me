@@ -233,26 +233,8 @@ test("rendered IBM entry is limited to the approved sentence and start date", ()
     assert.doesNotMatch(read(path), /DMA|VFIO|IOMMU|\[Role title\]|\[Dates\]/);
 });
 
-function assertHomeArticleLinks(html) {
-  // Match the environment used to build the artifact. Only a Pages branch
-  // preview can substitute the two public URLs for locally rendered articles.
-  const { CF_PAGES, CF_PAGES_BRANCH } = process.env;
-  if (CF_PAGES === "1" && CF_PAGES_BRANCH && CF_PAGES_BRANCH !== "main") {
-    const notes = html.match(/<section[^>]*\bdata-systems-notes[^>]*>[\s\S]*?<\/section>/)?.[0];
-    assert.ok(notes, "Preview must show the systems notes");
-    const links = [...notes.matchAll(/<a\b[^>]*\shref="([^"]+)"/g)].map(([, url]) => url);
-    assert.deepEqual(links.sort(), [
-      "https://patrykopilka.me/blog/endianness/",
-      "https://patrykopilka.me/blog/s390-linux-kernel/",
-    ]);
-  } else {
-    assert.match(html, /href="\/blog\/[^"]+\/"/);
-  }
-}
-
-test("the homepage links to Journal articles and the index includes the public note", () => {
+test("the Journal index includes the public note", () => {
   assert.match(read("blog/index.html"), /href="\/blog\/hello-world\/"/);
-  assertHomeArticleLinks(read("index.html"));
 });
 
 test("Gazette exposes topics without scripting and only shows a column for existing notes", () => {
@@ -273,7 +255,7 @@ test("Gazette exposes topics without scripting and only shows a column for exist
   }
 });
 
-test("homepage ships decorative static waves, no rays, and the MIT notice", () => {
+test("Caustic ships decorative static waves and the MIT notice", () => {
   const home = read("index.html");
   assert.match(home, /data-matrix-waves aria-hidden="true"/);
   assert.match(home, /viewBox="0 0 1200 800"/);
@@ -282,25 +264,41 @@ test("homepage ships decorative static waves, no rays, and the MIT notice", () =
   assert.match(read("licenses/wodniack-waves.txt"), /Permission is hereby granted/);
 });
 
-test("Caustic leads into the complete Orbital homepage with or without JavaScript", () => {
+test("Caustic links straight to the Orbital canvas with or without JavaScript", () => {
   for (const { document } of parseHtmlDocuments(read("index.html"))) {
     const nodes = [...elements(document)];
     const hero = nodes.find(n => hasClass(n, "caustic"));
-    const header = nodes.find(n => attr(n, "id") === "orbital");
-    const orbit = nodes.find(n => hasClass(n, "home--orbital"));
-    assert.ok(hero && header && orbit);
-    assert.ok(nodes.indexOf(hero) < nodes.indexOf(header) && nodes.indexOf(header) < nodes.indexOf(orbit));
-    assert.ok(hasClass(header, "console-header"));
+    const main = nodes.find(n => n.tagName === "main");
+    const content = [...elements(main)];
+    const orbit = content.find(n => attr(n, "id") === "orbital");
+    assert.ok(hero && orbit && hasClass(orbit, "home--orbital"));
+    assert.ok(nodes.indexOf(hero) < nodes.indexOf(main));
+    assert.equal(attr(orbit, "tabindex"), "-1");
     const opening = [...elements(hero)];
     assert.equal(headingText(opening.find(n => n.tagName === "h1")), "Patryk Opilka");
-    assert.deepEqual(opening.filter(n => n.tagName === "a").map(n => attr(n, "href")),
-      ["/projects/", "/about/", "/resume/", "/blog/", "#orbital"]);
+    const nav = opening.find(n => n.tagName === "nav" && hasClass(n, "caustic-head"));
+    assert.ok(nav);
+    const items = [...elements(nav)].filter(n => n.tagName === "a" || hasClass(n, "emblem"));
+    assert.deepEqual(items.map(n => attr(n, "href") ?? attr(n, "src")),
+      ["/projects/", "/about/", "/images/trefoil-knot.png", "/resume/", "/blog/"]);
+    assert.equal(items[2].tagName, "img");
+    assert.equal(attr(items[2], "alt"), "");
+    const arrow = opening.find(n => n.tagName === "a" && attr(n, "href") === "#orbital");
+    assert.ok(arrow);
+    assert.ok([...elements(arrow)].some(n => n.tagName === "svg"));
     assert.ok(opening.some(n => attr(n, "src") === "/images/caustic/trefoil.webp"));
     assert.ok(opening.some(n => attr(n, "data-caustic-motion") !== undefined));
-    for (const section of [hero, orbit]) {
-      assert.equal([...elements(section)].filter(n => attr(n, "data-matrix-waves") !== undefined).length, 1);
-    }
-    assert.ok([...elements(orbit)].some(n => attr(n, "data-liquid-orbit") !== undefined));
+    const waves = nodes.filter(n => attr(n, "data-matrix-waves") !== undefined);
+    assert.equal(waves.length, 1);
+    assert.ok(opening.includes(waves[0]));
+    const orbital = [...elements(orbit)];
+    assert.ok(orbital.some(n => attr(n, "data-liquid-orbit") !== undefined));
+    assert.ok(orbital.some(n => hasClass(n, "core-fallback")));
+    assert.equal(orbital.filter(n => hasClass(n, "planet-link")).length, 4);
+    assert.equal(content.filter(n => n.tagName === "canvas" && attr(n, "data-orbital-life") !== undefined).length, 1);
+    assert.ok(!content.some(n => n.tagName === "nav" || hasClass(n, "home-heading") || hasClass(n, "orbit-path")));
+    assert.ok(!content.some(n => ["seed-life", "hole-picker"].includes(attr(n, "id"))));
+    assert.doesNotMatch(headingText(orbit).replace(/\s+/g, " "), /Patryk Opilka|Computer engineering|A place for things I build|Spawn cells/i);
   }
   for (const key of ["italiana", "dm-sans"]) assert.match(read(`fonts/${key}-OFL.txt`), /SIL OPEN FONT LICENSE/i);
   assert.ok(existsSync(resolve(dist, "images/caustic/reflections.png")));
@@ -312,7 +310,6 @@ test("only the homepage, Horizon, Signal and Longhand use a full-width layout", 
   assert.match(read("about/index.html"), /<main id="main" class="container container--full-bleed"[^>]*>\s*<section class="horizon"/);
   assert.match(read("projects/index.html"), /<main id="main" class="container container--full-bleed"[^>]*>\s*<section class="project-gallery"/);
   assert.match(read("resume/index.html"), /<main id="main" class="container container--full-bleed"[^>]*>\s*<div class="longhand"/);
-  assert.ok(/data-matrix-waves[\s\S]*?<\/svg>\s*<\/div>\s*(?:<script[^>]*><\/script>\s*)?<div class="home-content"/.test(home));
   const fullWidth = new Set(["index.html", "about/index.html", "projects/index.html", "resume/index.html"]);
   for (const path of files.filter((p) => !fullWidth.has(p)))
     assert.doesNotMatch(read(path), /<main[^>]*container--full-bleed/);
@@ -328,10 +325,13 @@ test("the first link skips navigation and focuses the only main landmark", () =>
   }
 });
 
-test("Portfolio pages share the Green Console header while Journal output keeps its own header", () => {
-  const home = read("index.html");
+test("Green Console appears on secondary portfolio pages while the homepage and Journal have their own navigation", () => {
   for (const path of files) {
     const html = read(path);
+    if (path === "index.html") {
+      assert.doesNotMatch(html, /data-green-console|data-header-life|data-header-motion/);
+      continue;
+    }
     if (path.startsWith("blog/")) {
       assert.match(html, /<header class="site-header"/, path);
       assert.match(html, /<a href="\/blog\/" class="brand">.*?Patryk Opilka.*?TECHNICAL JOURNAL<\/span>/, path);
@@ -356,13 +356,11 @@ test("Portfolio pages share the Green Console header while Journal output keeps 
       assert.equal(link.includes('aria-current="page"'), href === `/${current}/`, path);
     }
   }
-  const styles = [...home.matchAll(/<link rel="stylesheet" href="\/([^"]+)"/g)]
+  const styles = [...read("about/index.html").matchAll(/<link rel="stylesheet" href="\/([^"]+)"/g)]
     .map((m) => read(m[1])).join("\n");
   assert.match(styles, /prefers-reduced-motion:\s*no-preference[^{]*\{\s*\.console-wordmark[^{}]*\{animation:[^{}]*phosphor-wordmark/);
   assert.match(styles, /\.console-trefoil[^{}]*\{[^{}]*width:64px;[^{}]*height:auto/);
   assert.match(styles, /\.console-trefoil[^{}]*\{[^{}]*width:50px;[^{}]*height:auto/);
-  assert.match(home, /Computer engineering \/ Portfolio/);
-  assert.doesNotMatch(home, /Computer engineering \/ Personal orbit/);
   assert.match(styles, /--chevron:\s*polygon/);
   assert.match(styles, /clip-path:var\(--chevron\)/);
   assert.match(styles, /--tip:\s*clamp\(26px,\s*2\.8vw,\s*38px\)/);
@@ -397,7 +395,9 @@ test("homepage uses four distinct locally hosted solar planets and the same link
     assert.equal((home.match(new RegExp(`data-planet="${name}"`, "g")) || []).length, 1);
     const planetLink = [...home.matchAll(/<a[^>]*class="planet-link"[^>]*>[\s\S]*?<\/a>/g)]
       .find((m) => m[0].includes(`data-planet="${name}"`))?.[0];
-    assert.ok(planetLink?.includes(`href="${href}"`) && planetLink.includes(`>${label}<`), name);
+    assert.ok(planetLink?.includes(`href="${href}"`), name);
+    assert.match(planetLink, /<strong\b/);
+    assert.equal(planetLink.replace(/<[^>]*>/g, "").trim(), label);
     const asset = resolve(dist, `images/solar-planets/${name}.webp`);
     const bytes = readFileSync(asset);
     assert.equal(bytes.toString("ascii", 8, 12), "WEBP");
@@ -406,16 +406,16 @@ test("homepage uses four distinct locally hosted solar planets and the same link
   assert.ok(assetBytes < 140_000);
   assert.match(home, /class="sphere saturn"/);
   assert.match(home, /data-liquid-orbit/);
-  assert.match(home, /id="cube-trigger"[^>]*Surprise me/);
-  // Selecting preview text must keep focus within the stage without adding a Tab stop.
-  assert.match(home, /id="reveal-card"[^>]*tabindex="-1"/);
+  assert.match(home, /id="black-hole-trigger"[^>]*Surprise me/);
+  assert.doesNotMatch(home, /cube-trigger|liquid Core/);
+  assert.doesNotMatch(home, /id="(?:reveal-card|preview-slot)"|data-card-ready|data-reveal=/);
   assert.doesNotMatch(home, /Liquid Core studio|Previous homepage preview|data-variant=/);
   assert.match(home, /href="\/licenses\/solar-orbits\.txt"/);
-  assert.match(read("licenses/solar-orbits.txt"), /Solar System Scope/);
+  const credits = read("licenses/solar-orbits.txt");
+  for (const credit of ["Solar System Scope", "lans/pen/WQGZoZ", "SoufianeLasri/pen/bBrKoM", "Permission is hereby granted"]) {
+    assert.ok(credits.includes(credit));
+  }
   assert.doesNotMatch(home, /planet-pack/);
-  const styles = [...home.matchAll(/<link rel="stylesheet" href="\/([^"]+)"/g)].map((m) => read(m[1])).join("\n");
-  assert.match(styles, /prefers-reduced-motion:\s*reduce[^{}]*\{[^{}]*reveal[^{}]*\{transition:none/);
-  assert.match(styles, /data-motion=paused[^{}]*reveal[^{}]*\{transition:none/);
 });
 
 test("planet interactions glow on the circular artwork and Saturn rings, not the link box", () => {
@@ -751,16 +751,6 @@ test("rendered portfolio and journal navigation use direct directory URLs", () =
   const articles = files.filter(path => /^blog\/[^/]+\/index\.html$/.test(path));
   assert.deepEqual([...featuredLinks, ...resultLinks].sort(),
     articles.map(path => "/" + path.replace(/index\.html$/, "")).sort());
-  const home = read("index.html");
-  const systemsNotes = home.match(/<section[^>]*\bdata-systems-notes[^>]*>[\s\S]*?<\/section>/)?.[0];
-  if (!systemsNotes) {
-    assert.ok(home.includes(`href="${featuredLinks[0]}"`), "Fallback preserves the latest article link");
-  }
-  for (const slug of ["endianness", "s390-linux-kernel"]) {
-    const published = files.includes(`blog/${slug}/index.html`);
-    const links = (systemsNotes ?? "").split(`href="/blog/${slug}/"`).length - 1;
-    assert.equal(links, Number(published), `Systems Notes link for ${slug}`);
-  }
   if (files.includes("blog/endianness/index.html")) {
     assert.match(journal, /href="\/blog\/endianness\/"/);
   }
@@ -963,20 +953,14 @@ test("long-form figures have accessible titles and static content", () => {
   if (process.env.BLOG_EXPECT_FIGURES === "1" || kernel.includes("s390-lowcore-title")) check(kernel, ["s390-lowcore-title", "s390-boot-paths-title", "s390-dat-indices-title", "s390-io-routes-title"]);
 });
 
-test("homepage alone integrates the footer with a static wave-tail field", () => {
+test("the homepage ends with the Orbital footer and omits project and article cards", () => {
   const home = read("index.html");
   assert.match(home, /<body(?: [^>]*)? class="home-landing"/);
-  const tail = home.match(/<div[^>]*data-home-landing-tail[^>]*>[\s\S]*?<\/section>\s*<\/div>/)?.[0];
-  assert.ok(tail);
-  const decoration = tail.match(/<svg[^>]*class="home-tail-art"[^>]*>[\s\S]*?<\/svg>/)?.[0];
-  assert.ok(decoration);
-  assert.match(decoration, /focusable="false" aria-hidden="true"/);
-  assert.ok((decoration.match(/<path\s/g) || []).length > 20);
-  assert.doesNotMatch(decoration, /<script|<animate|href=/);
-  assert.match(tail, /aria-label="Around the site"/);
-  assert.match(tail, /Beyond the orbit/);
-  assert.match(tail, /href="\/projects\/"/);
-  assertHomeArticleLinks(tail);
+  assert.doesNotMatch(home, /data-home-landing-tail|data-systems-notes|Beyond the orbit|Projects in progress|Latest field note/);
+  for (const links of parseBlogPage(home).linksByMode) {
+    verifyBlogLinks(links, new Set(["/blog/"]), "/");
+    assert.equal(links.filter(href => href === "/projects/").length, 2, "hero and planet only");
+  }
   const footer = home.match(/<footer[^>]*class="site-footer site-footer--home"[^>]*>[\s\S]*?<\/footer>/)?.[0];
   assert.ok(footer);
   assert.match(footer, /Patryk Opilka/);

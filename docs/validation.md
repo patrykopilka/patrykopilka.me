@@ -24,12 +24,15 @@ With Google Chrome installed, build the site and run `npm --workspace web run pr
 test_tools=$(mktemp -d)
 npm install --prefix "$test_tools" --no-save playwright-core@1.66.1
 NODE_PATH="$test_tools/node_modules" node --test apps/web/test/homepage.browser.cjs
+NODE_PATH="$test_tools/node_modules" node --test apps/web/test/about.browser.cjs
 NODE_PATH="$test_tools/node_modules" node --test apps/web/test/project-gestures.browser.cjs
 ```
 
 The homepage checks cover the two-screen layout, the animated logo, keyboard focus when entering Orbital, independent motion controls, system colors, click and touch input for Game of Life, and navigation without JavaScript. Short wheel steps, slow swipes and Page Down or Page Up should settle on the next screen in either direction.
 
-The tests send native touch and keyboard input to headless Chrome. They check a rapid tap after a swipe, pinch zoom with the second finger inside and outside the carousel, and vertical scrolling after a sideways nudge.
+The About checks cover the full-screen intro, short and sustained scroll gestures, keyboard scrolling and credit links at 200% text size.
+
+The Projects tests send native touch and keyboard input to headless Chrome. They check a rapid tap after a swipe, pinch zoom with the second finger inside and outside the carousel, and vertical scrolling after a sideways nudge.
 
 Keyboard tests cover landscape phones and portrait tablets, including a page with no vertical scroll range. They check focus with normal and reduced motion, rapid Tab followed by Space, pressing Shift while a card is moving, and pressing Enter on an already readable caption. After a pinch, the focused card should fit inside the visual viewport at the same zoom level. When space is limited, the caption or project name should remain visible.
 

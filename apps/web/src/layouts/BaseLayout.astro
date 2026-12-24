@@ -7,6 +7,7 @@ const {
   description = "Computer engineering, systems, and experiments.",
   fullBleed = false,
   homeLanding = false,
+  showHeader = !homeLanding,
   notFound = false,
 } = Astro.props;
 const path = Astro.url.pathname;
@@ -37,7 +38,7 @@ const links = [
       Skip to content
     </a>
     <slot name="hero" />
-    {!homeLanding && <GreenConsoleHeader links={links} path={path} />}
+    {showHeader && <GreenConsoleHeader links={links} path={path} />}
     <main id="main" class:list={["container", { "container--full-bleed": fullBleed }]} tabindex="-1">
       <slot />
     </main>
@@ -45,7 +46,7 @@ const links = [
       <p>© {new Date().getFullYear()} Patryk Opilka</p>
       <p>Made with curiosity. Built with Astro.</p>
       <div class="portfolio-footer-actions">
-        {!homeLanding && (
+        {showHeader && (
           <button type="button" data-header-motion hidden aria-label="Pause header motion">Pause header motion</button>
         )}
         <a href="https://github.com/po63njit">

@@ -11,6 +11,56 @@ export function drawHorizon(canvas: HTMLCanvasElement) {
   earth.src = "/images/solar-planets/earth.webp";
 }
 
+/** Resist small downward gestures only while the whole introduction fits on screen. */
+export function setupHorizonScroll(scene: HTMLElement) {
+  const atTop = () => scrollY <= 0 && innerHeight >= 320 && scene.offsetHeight <= innerHeight + 1 &&
+    (window.visualViewport?.scale ?? 1) === 1;
+  const showCredits = () => document.getElementById("logo-credit")?.scrollIntoView();
+
+  let distance = 0;
+  let lastWheel = 0;
+  scene.addEventListener("wheel", event => {
+    if (!event.cancelable || event.defaultPrevented || event.ctrlKey || event.metaKey ||
+        event.altKey || event.shiftKey || event.deltaY <= Math.abs(event.deltaX) || !atTop()) {
+      distance = 0;
+      return;
+    }
+    event.preventDefault();
+    // Count one continuous wheel or trackpad gesture, never unrelated nudges.
+    if (event.timeStamp - lastWheel > 240) distance = 0;
+    lastWheel = event.timeStamp;
+    const unit = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 :
+      event.deltaMode === WheelEvent.DOM_DELTA_PAGE ? innerHeight : 1;
+    distance += event.deltaY * unit;
+    if (distance >= Math.min(320, Math.max(240, innerHeight * .32))) {
+      distance = 0;
+      showCredits();
+    }
+  }, { passive: false });
+
+  let start: Touch | undefined;
+  scene.addEventListener("touchstart", event => {
+    start = event.touches.length === 1 && atTop() ? event.touches[0] : undefined;
+  }, { passive: true });
+  scene.addEventListener("touchmove", event => {
+    if (!start) return;
+    const finger = event.touches[0];
+    if (!event.cancelable || event.touches.length !== 1 ||
+        start.clientY - finger.clientY <= Math.abs(start.clientX - finger.clientX)) {
+      start = undefined;
+      return;
+    }
+    event.preventDefault();
+  }, { passive: false });
+  scene.addEventListener("touchend", event => {
+    if (start && start.clientY - event.changedTouches[0].clientY >= Math.min(160, innerHeight * .2)) {
+      showCredits();
+    }
+    start = undefined;
+  }, { passive: true });
+  scene.addEventListener("touchcancel", () => { start = undefined; }, { passive: true });
+}
+
 function paint(ctx: CanvasRenderingContext2D, earth: HTMLImageElement) {
   const { clientWidth: width, clientHeight: height } = ctx.canvas;
   if (!width || !height) return;
@@ -44,7 +94,7 @@ function paint(ctx: CanvasRenderingContext2D, earth: HTMLImageElement) {
 
   const radius = Math.max(width * .91, height * .82);
   const cx = .46 * width;
-  const horizon = height - Math.max(.375 * height, 182);
+  const horizon = height * .625;
   const cy = horizon + radius;
   const atmosphere = radius + height * .46;
   glow(cx, cy, atmosphere, [

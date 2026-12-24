@@ -325,11 +325,11 @@ test("the first link skips navigation and focuses the only main landmark", () =>
   }
 });
 
-test("Green Console appears on secondary portfolio pages while the homepage and Journal have their own navigation", () => {
+test("Green Console appears on Projects, Résumé and the 404 page only", () => {
   for (const path of files) {
     const html = read(path);
-    if (path === "index.html") {
-      assert.doesNotMatch(html, /data-green-console|data-header-life|data-header-motion/);
+    if (path === "index.html" || path === "about/index.html") {
+      assert.doesNotMatch(html, /data-green-console|data-header-life|data-header-motion|class="console-nav"/, path);
       continue;
     }
     if (path.startsWith("blog/")) {
@@ -349,14 +349,14 @@ test("Green Console appears on secondary portfolio pages while the homepage and 
     assert.doesNotMatch(header, /data-header-motion/);
     assert.match(html, /<footer[^>]*>[\s\S]*?<button[^>]*data-header-motion[^>]*>[\s\S]*?Pause header motion[\s\S]*?<\/footer>/, path);
     assert.equal((header.match(/class="console-wordmark"/g) || []).length, 1);
-    const current = path.match(/^(about|projects|resume)\/index\.html$/)?.[1];
+    const current = path.match(/^(projects|resume)\/index\.html$/)?.[1];
     for (const href of ["/blog/", "/projects/", "/resume/", "/about/"]) {
       const link = [...header.matchAll(/<a [^>]*>/g)].map(([tag]) => tag).find(tag => tag.includes(`href="${href}"`));
       assert.ok(link, `${path}: ${href}`);
       assert.equal(link.includes('aria-current="page"'), href === `/${current}/`, path);
     }
   }
-  const styles = [...read("about/index.html").matchAll(/<link rel="stylesheet" href="\/([^"]+)"/g)]
+  const styles = [...read("projects/index.html").matchAll(/<link rel="stylesheet" href="\/([^"]+)"/g)]
     .map((m) => read(m[1])).join("\n");
   assert.match(styles, /prefers-reduced-motion:\s*no-preference[^{]*\{\s*\.console-wordmark[^{}]*\{animation:[^{}]*phosphor-wordmark/);
   assert.match(styles, /\.console-trefoil[^{}]*\{[^{}]*width:64px;[^{}]*height:auto/);
@@ -446,13 +446,13 @@ test("Longhand keeps the résumé content and contact links without JavaScript",
 test("Horizon keeps the approved introduction and links in the static About page", () => {
   const about = read("about/index.html");
   const { meta } = headMetadata(about);
-  const intro = "a Computer Engineering graduate student at NJIT interested in GNSS and embedded systems.";
-  assert.equal(meta.description, `About Patryk Opilka, ${intro}`);
+  const intro = "Computer engineering graduate student and POK IBMer interested in HPC and Embedded systems";
+  assert.equal(meta.description, `Patryk Opilka — ${intro}.`);
   for (const { document } of parseHtmlDocuments(about)) {
     const main = [...elements(document)].find(node => node.tagName === "main");
     const nodes = [...elements(main)];
     assert.equal(headingText(nodes.find(node => node.tagName === "h1")), "Patryk Opilka");
-    assert.equal(headingText(nodes.find(node => node.tagName === "p")), `I’m ${intro}`);
+    assert.equal(headingText(nodes.find(node => node.tagName === "p")), intro);
     const nav = nodes.find(node => node.tagName === "nav");
     const links = [...elements(nav)].filter(node => node.tagName === "a");
     assert.deepEqual(links.map(link => [headingText(link), attr(link, "href")]), [
@@ -742,7 +742,7 @@ test("extra listing links cannot disguise blog routes with an encoded prefix", (
 
 test("rendered portfolio and journal navigation use direct directory URLs", () => {
   for (const path of files) assertNavigationUrls(read(path), path);
-  for (const section of ["about", "projects", "resume", "blog"]) {
+  for (const section of ["projects", "resume", "blog"]) {
     assert.match(read(`${section}/index.html`), new RegExp(`href="/${section}/" aria-current="page"`));
   }
   const journal = read("blog/index.html");

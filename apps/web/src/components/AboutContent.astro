@@ -4,7 +4,7 @@
   </div>
   <div class="intro">
     <h1 id="about-title">Patryk Opilka</h1>
-    <p>I’m a Computer Engineering graduate student at NJIT interested in GNSS and embedded systems.</p>
+    <p>Computer engineering graduate student and POK IBMer interested in HPC and Embedded systems</p>
     <nav aria-label="About links">
       <a href="/projects/">Projects</a>
       <a href="/blog/">Journal</a>
@@ -15,21 +15,23 @@
 </section>
 
 <script>
-  import { drawHorizon } from "../scripts/about-horizon";
+  import { drawHorizon, setupHorizonScroll } from "../scripts/about-horizon";
   const canvas = document.querySelector<HTMLCanvasElement>("[data-horizon]");
   if (canvas) drawHorizon(canvas);
+  const horizon = document.querySelector<HTMLElement>(".horizon");
+  if (horizon) setupHorizonScroll(horizon);
 </script>
 
 <style>
   .horizon {
-    /* Leave the first screen's top row for the Portfolio header. */
-    --scene-height: calc(100svh - 80px);
+    --scene-height: 100dvh;
+    scroll-snap-align: start;
     position: relative;
     isolation: isolate;
     overflow: hidden;
     min-height: var(--scene-height);
     display: grid;
-    grid-template-rows: minmax(min-content, 1fr) max(calc(var(--scene-height) * .33), 160px);
+    grid-template-rows: minmax(min-content, 1fr) calc(var(--scene-height) * .33);
     background: #02050b;
     color: #f7f9ff;
     font: 400 1rem/1.6 "IBM Plex Sans", Arial, sans-serif;
@@ -110,9 +112,6 @@
     font-size: .8125rem;
     color: #d0d8e3;
   }
-  @media (max-width: 740px) {
-    .horizon { --scene-height: calc(100svh - 107px); }
-  }
   @media (max-width: 650px) {
     h1 {
       font-size: clamp(min(2.25rem, 15vw), 11.5vw, 4rem);
@@ -124,9 +123,22 @@
     p { max-width: 20em; }
     nav { font-size: .9375rem; }
   }
-  @media (max-height: 730px), (max-width: 740px) and (max-height: 757px) {
-    .intro { padding-block: 1.5rem 3.75rem; }
+  @media (max-height: 757px) {
+    .intro { padding-block: 1rem 3rem; }
     h1 { margin-bottom: .875rem; }
     nav { margin-top: .88rem; }
+  }
+  @media (max-height: 550px) {
+    .intro { padding-block: 1rem 2rem; }
+    h1 {
+      max-width: none;
+      font-size: clamp(1.625rem, min(9vw, 11svh), 3.5rem);
+      margin-bottom: .5rem;
+      letter-spacing: .15em;
+      text-indent: .15em;
+    }
+    p { max-width: 30em; font-size: 1rem; line-height: 1.4; }
+    nav { margin-top: .375rem; }
+    .credit { bottom: .5rem; }
   }
 </style>

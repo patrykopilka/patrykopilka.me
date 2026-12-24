@@ -5,8 +5,9 @@ import AboutContent from "../components/AboutContent.astro";
 
 <BaseLayout
   title="About — Patryk Opilka"
-  description="About Patryk Opilka, a Computer Engineering graduate student at NJIT interested in GNSS and embedded systems."
+  description="Patryk Opilka — Computer engineering graduate student and POK IBMer interested in HPC and Embedded systems."
   fullBleed
+  showHeader={false}
 >
   <link slot="head" rel="stylesheet" href="/blog-assets/fonts/fonts.css" />
   <AboutContent />
@@ -21,7 +22,14 @@ import AboutContent from "../components/AboutContent.astro";
 </BaseLayout>
 
 <style>
+  @media (min-height: 320px) {
+    :global(html:has(.horizon)) { scroll-snap-type: y mandatory; }
+  }
+  :global(.site-footer) { scroll-snap-align: end; }
   .logo-credit {
+    /* At large text sizes, the credits need a stop of their own above the footer. */
+    scroll-snap-align: start;
+    scroll-margin-top: 2rem;
     max-width: var(--maxw);
     margin: 2rem auto 0;
     padding-inline: var(--pad);

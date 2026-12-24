@@ -1,12 +1,12 @@
 import {stepMass} from "./weight.mjs";
-import {chooseJourney} from "./journeys.mjs";
+import {chooseJourney, enterWormhole} from "./journeys.mjs";
 import {orbitBounds,orbitClearance} from "./geometry.mjs";
 import {initBlackHole} from "./black-hole.mjs";
 import {setupStardust} from "./stardust.mjs";
 import {setupOrbitalLife} from "../orbital-life.mjs";
 import {setupDeparture} from "../planet-departure.mjs";
 const trigger=document.getElementById("black-hole-trigger"), journeyStatus=document.getElementById("journey-status");
-let holeHover=false,journey=null,navTimer=0;
+let holeHover=false,journey=null,navTimer=0,horizonRadius=0;
 const stage=document.getElementById("stage"), canvas=document.getElementById("core"), c=canvas.getContext("2d");
 const light=window.matchMedia("(prefers-color-scheme: light)");
 const paintBlackHole=c && initBlackHole(light);
@@ -24,23 +24,27 @@ trigger.addEventListener("pointerleave",()=>{holeHover=false;refresh();});
 trigger.addEventListener("pointercancel",()=>{holeHover=false;refresh();});
 trigger.addEventListener("click",()=>{
  if(journey)return;
- const pick=chooseJourney();if(!pick)return;
- if(paused||pref.matches){window.location.assign(pick.url);return;}
- journey=pick;
- stage.dataset.journey=pick.mode;
- stage.style.setProperty("--trip-time",pick.ms+"ms");
+ const url=chooseJourney();if(!url)return;
+ if(!paused&&!pref.matches)journey=enterWormhole(canvas,horizonRadius,url,()=>cancelJourney());
+ if(!journey){window.location.assign(url);return;}
+ stage.dataset.journey="wormhole";
  trigger.setAttribute("aria-disabled","true");
  journeyStatus.textContent="Opening a surprise page on patrykopilka.me.";
  refresh();
- navTimer=setTimeout(()=>window.location.assign(pick.url),pick.ms);
+ navTimer=setTimeout(()=>{
+  journey.transfer();
+  window.location.assign(url);
+ },journey.delay);
 });
-function cancelJourney(){
- clearTimeout(navTimer);navTimer=0;journey=null;
+function cancelJourney(leaving=false){
+ if(!journey)return;
+ clearTimeout(navTimer);navTimer=0;
+ journey.stop(leaving);journey=null;
  delete stage.dataset.journey;trigger.removeAttribute("aria-disabled");
- journeyStatus.textContent="Surprise navigation canceled.";
+ journeyStatus.textContent=leaving?"":"Surprise navigation canceled.";
  refresh();
 }
-window.addEventListener("pageshow",e=>{if(e.persisted&&journey)cancelJourney();});
+window.addEventListener("pagehide",()=>cancelJourney(true));
 // Keyboard focus gets a visible ring. Only hovering the center opens the vortex.
 function isOpening(){return !journey&&holeHover;}
 function setMotion(p){
@@ -80,6 +84,7 @@ function draw(){
  c.clearRect(0,0,w,h);
  if(radius>=1){
   const horizon=paintBlackHole(c,w,h,radius,time,opening);
+  horizonRadius=horizon;
   paintLife(c,w,h,horizon,time);
   paintStardust(time,centers,bounds,stageWidth,stageHeight,horizon);
   if(!stage.dataset.coreRendered)stage.dataset.coreRendered="true";

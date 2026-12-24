@@ -26,6 +26,7 @@ npm install --prefix "$test_tools" --no-save playwright-core@1.66.1
 NODE_PATH="$test_tools/node_modules" node --test apps/web/test/homepage.browser.cjs
 NODE_PATH="$test_tools/node_modules" node --test apps/web/test/signature.browser.cjs
 NODE_PATH="$test_tools/node_modules" node --test apps/web/test/reprise.browser.cjs
+NODE_PATH="$test_tools/node_modules" node --test apps/web/test/wormhole.browser.cjs
 NODE_PATH="$test_tools/node_modules" node --test apps/web/test/about.browser.cjs
 NODE_PATH="$test_tools/node_modules" node --test apps/web/test/project-gestures.browser.cjs
 ```
@@ -35,6 +36,8 @@ The homepage checks cover the two-screen layout, the animated logo, keyboard foc
 The Signature checks follow all four moving planets to their destination pages on desktop and emulated mobile. They sample particles during the animation and check cleanup, keyboard activation, Back and Forward, reduced motion, paused orbits and interruptions. Visually check that the particles settle into each heading, including the handwritten name on Résumé.
 
 The Reprise checks follow the home links on all four pages back to their respective planets on desktop and emulated mobile. They check particle rendering, visible and clickable planets after landing, Back from a scrolled résumé, a stale hero fragment, reload, Escape, reduced motion, forced colors, paused orbits, unavailable storage and opening a new tab.
+
+The Wormhole checks click the black hole, sample the green tunnel on the destination and verify that the page becomes usable. They cover a random pick, all four portfolio routes, an article, a topic, taps on an emulated phone, keyboard activation, Escape, Back and Forward, reduced motion, forced colors, a paused orbit and unavailable tab storage.
 
 The About checks cover the full-screen intro, short and sustained scroll gestures, keyboard scrolling and credit links at 200% text size.
 

@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import {stepMass} from '../src/scripts/liquid-orbit/weight.mjs';
 import test from 'node:test';
 import { orbitBounds, orbitClearance } from '../src/scripts/liquid-orbit/geometry.mjs';
+import { chooseJourney } from '../src/scripts/liquid-orbit/journeys.mjs';
 import { destinationsFor } from '../src/scripts/liquid-orbit/destinations.mjs';
 import { capture, flight, drawInfall } from '../src/scripts/liquid-orbit/gravity.mjs';
 
@@ -50,6 +51,17 @@ test('infall stops drawing a square and its echoes when it reaches the horizon',
   assert.equal(falling.length, 0);
 });
 
+test('Wormhole draws a single destination from every published route', () => {
+  const paths = ['/about/', '/blog/', '/blog/topics/dma/', '/projects/', '/resume/'];
+  for (const [i, path] of paths.entries()) {
+    let calls = 0;
+    assert.equal(chooseJourney(() => { calls++; return (i + .5) / paths.length; }, paths), path);
+    assert.equal(calls, 1);
+  }
+  assert.equal(chooseJourney(() => 1, paths), paths.at(-1));
+  assert.equal(chooseJourney(() => 0, []), null);
+});
+
 test('planet links use native navigation and the center controls its own motion', () => {
 const ids=new Map(), queue=new Map();let timer=0, raf, now=100, observed=0, layout, navigation, intersection;
 class Element {
@@ -65,7 +77,7 @@ class Element {
 }
 const el=id=>{if(!ids.has(id))ids.set(id,new Element);return ids.get(id);};
 const planets=Array.from({length:4},()=>new Element),stage=el('stage'),trigger=el('black-hole-trigger'),pref=new Element;pref.matches=false;
-const vmCtx={document:{getElementById:el,querySelectorAll:k=>k==='[data-planet]'?planets:[],addEventListener(){}},window:{matchMedia:()=>pref,addEventListener(){},location:{assign:x=>navigation=x}},devicePixelRatio:1,ResizeObserver:class{observe(){}},IntersectionObserver:class{constructor(cb){intersection=cb}observe(){}},requestAnimationFrame:f=>(raf=f,++timer),cancelAnimationFrame:()=>raf=null,setTimeout:(f,d)=>(queue.set(++timer,f),timer),clearTimeout:id=>queue.delete(id),stepMass,chooseJourney:()=>({mode:'fold',url:'/blog/',ms:700}),orbitBounds,orbitClearance:(t)=>(layout=t,{centers:planets.map(()=>({x:0,y:0})),clearance:80}),setupStardust:()=>()=>{},setupOrbitalLife:()=>()=>{},initBlackHole:()=>(_c,_w,_h,_s,_t,o)=>observed=o};
+const vmCtx={document:{getElementById:el,querySelectorAll:k=>k==='[data-planet]'?planets:[],addEventListener(){}},window:{matchMedia:()=>pref,addEventListener(){},location:{assign:x=>navigation=x}},devicePixelRatio:1,ResizeObserver:class{observe(){}},IntersectionObserver:class{constructor(cb){intersection=cb}observe(){}},requestAnimationFrame:f=>(raf=f,++timer),cancelAnimationFrame:()=>raf=null,setTimeout:(f,d)=>(queue.set(++timer,f),timer),clearTimeout:id=>queue.delete(id),stepMass,chooseJourney:()=>'/blog/',enterWormhole:()=>({delay:827,transfer(){},stop(){}}),orbitBounds,orbitClearance:(t)=>(layout=t,{centers:planets.map(()=>({x:0,y:0})),clearance:80}),setupStardust:()=>()=>{},setupOrbitalLife:()=>()=>{},initBlackHole:()=>(_c,_w,_h,_s,_t,o)=>observed=o};
 vmCtx.setupDeparture = root => assert.equal(root, stage);
 vm.runInNewContext(fs.readFileSync(new URL('../src/scripts/liquid-orbit/app.mjs',import.meta.url),'utf8').split('\n').filter(x=>!x.startsWith('import')).join('\n'),vmCtx);
 const tick=(n)=>{for(let i=0;i<n;i++){const f=raf;raf=null;now+=16.667;f?.(now);}};
@@ -106,12 +118,12 @@ tick(100);
 assert(observed<.00001, 'keyboard focus leaves the center at rest');
 queue.clear();
 trigger.emit('click',{detail:0});
-assert.equal(stage.dataset.journey,'fold');
+assert.equal(stage.dataset.journey,'wormhole');
 stage.emit('keydown',{key:'Escape'});
 assert.equal(stage.dataset.journey,undefined);
 assert.equal(queue.size,0);
 assert.equal(navigation,undefined);
-trigger.emit('click');assert.equal(stage.dataset.journey,'fold');tick(36);assert(observed<.00001);for(const f of queue.values())f();assert.equal(navigation,'/blog/');
+trigger.emit('click');assert.equal(stage.dataset.journey,'wormhole');tick(36);assert(observed<.00001);for(const f of queue.values())f();assert.equal(navigation,'/blog/');
 
 
 });

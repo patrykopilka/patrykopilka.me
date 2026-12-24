@@ -2,13 +2,16 @@ import {stepMass} from "./weight.mjs";
 import {chooseJourney} from "./journeys.mjs";
 import {orbitBounds,orbitClearance} from "./geometry.mjs";
 import {initBlackHole} from "./black-hole.mjs";
+import {setupStardust} from "./stardust.mjs";
 import {setupOrbitalLife} from "../orbital-life.mjs";
 const trigger=document.getElementById("black-hole-trigger"), journeyStatus=document.getElementById("journey-status");
 let holeHover=false,journey=null,navTimer=0;
 const stage=document.getElementById("stage"), canvas=document.getElementById("core"), c=canvas.getContext("2d");
-const paintBlackHole=c && initBlackHole();
-const pauseLife=setupOrbitalLife();
+const light=window.matchMedia("(prefers-color-scheme: light)");
+const paintBlackHole=c && initBlackHole(light);
+const paintLife=setupOrbitalLife(light);
 const planetLinks=[...stage.querySelectorAll("[data-planet]")];
+const paintStardust=c && setupStardust(stage,planetLinks,light);
 const pref=window.matchMedia("(prefers-reduced-motion: reduce)"), motion=document.getElementById("motion");
 let stageWidth=0,stageHeight=0,bounds,inView=true;
 let time=0,opening=0,openingVelocity=0,w=0,h=0,frame=0,last=0,paused=pref.matches;
@@ -40,7 +43,7 @@ window.addEventListener("pageshow",e=>{if(e.persisted&&journey)cancelJourney();}
 // Keyboard focus gets a visible ring. Only hovering the center opens the vortex.
 function isOpening(){return !journey&&holeHover;}
 function setMotion(p){
- paused=p;pauseLife(p);stage.dataset.motion=p?"paused":"running";
+ paused=p;stage.dataset.motion=p?"paused":"running";
  motion.textContent=p?"Resume motion":"Pause motion";refresh();
 }
 motion.addEventListener("click",()=>setMotion(!paused));pref.addEventListener("change",e=>setMotion(e.matches));
@@ -62,7 +65,9 @@ function draw(){
  const radius=Math.min(51,w*.125,h*.13,stageWidth*.09,(clearance-6)/1.8);
  c.clearRect(0,0,w,h);
  if(radius>=1){
-  paintBlackHole(c,w,h,radius,time,opening);
+  const horizon=paintBlackHole(c,w,h,radius,time,opening);
+  paintLife(c,w,h,horizon,time);
+  paintStardust(time,centers,bounds,stageWidth,stageHeight,horizon);
   if(!stage.dataset.coreRendered)stage.dataset.coreRendered="true";
  }
 }
@@ -79,15 +84,16 @@ function refresh(){
   if(paused&&inView&&!document.hidden){opening=Number(isOpening());openingVelocity=0;draw();}
  }else if(!frame){last=0;frame=requestAnimationFrame(tick);}
 }
-window.matchMedia("(prefers-color-scheme: light)").addEventListener("change",refresh);
+light.addEventListener("change",refresh);
 document.addEventListener("visibilitychange",refresh);
-new IntersectionObserver(([entry])=>{
- inView=entry.isIntersecting;
+new IntersectionObserver(entries=>{
+ // A direct link to #orbital can queue both the initial and scrolled frames.
+ inView=entries.at(-1).isIntersecting;
  refresh();
 }).observe(stage);
 const resizeObserver=new ResizeObserver(size);
 resizeObserver.observe(canvas);
 resizeObserver.observe(stage);
 for(const link of planetLinks)resizeObserver.observe(link);
-size();setMotion(paused);
 motion.hidden=false;trigger.hidden=false;
+size();setMotion(paused);

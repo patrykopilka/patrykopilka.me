@@ -1,0 +1,302 @@
+diff --git a/apps/web/src/components/HomeContent.astro b/apps/web/src/components/HomeContent.astro
+index 4f8a415..7c277c6 100644
+--- a/apps/web/src/components/HomeContent.astro
++++ b/apps/web/src/components/HomeContent.astro
+@@ -15,2 +15,2 @@ import ScrollArrow from "./ScrollArrow.astro";
+-    position: fixed;
+-    inset: 0;
++    position: absolute;
++    inset: auto 0 0;
+@@ -18 +18 @@ import ScrollArrow from "./ScrollArrow.astro";
+-    height: 100%;
++    height: 100dvh;
+diff --git a/apps/web/src/components/LiquidOrbit.astro b/apps/web/src/components/LiquidOrbit.astro
+index 55d2735..7319127 100644
+--- a/apps/web/src/components/LiquidOrbit.astro
++++ b/apps/web/src/components/LiquidOrbit.astro
+@@ -41,7 +40,0 @@ const destinations = Array.from(new Set([
+-.chamber::before {
+-  content:"";
+-  position:absolute;
+-  inset:0;
+-  background:radial-gradient(circle closest-side, var(--bg) 36%, transparent);
+-  opacity:.9;
+-}
+diff --git a/apps/web/src/pages/index.astro b/apps/web/src/pages/index.astro
+index 17e1723..a1e7cce 100644
+--- a/apps/web/src/pages/index.astro
++++ b/apps/web/src/pages/index.astro
+@@ -65,0 +66 @@ import HomeContent from "../components/HomeContent.astro";
++    position: relative;
+diff --git a/apps/web/src/scripts/liquid-orbit/app.mjs b/apps/web/src/scripts/liquid-orbit/app.mjs
+index a3cc44a..3c1c68d 100644
+--- a/apps/web/src/scripts/liquid-orbit/app.mjs
++++ b/apps/web/src/scripts/liquid-orbit/app.mjs
+@@ -9,2 +9,3 @@ const stage=document.getElementById("stage"), canvas=document.getElementById("co
+-const paintBlackHole=c && initBlackHole();
+-const pauseLife=setupOrbitalLife();
++const light=window.matchMedia("(prefers-color-scheme: light)");
++const paintBlackHole=c && initBlackHole(light);
++const paintLife=setupOrbitalLife(light);
+@@ -43 +44 @@ function setMotion(p){
+- paused=p;pauseLife(p);stage.dataset.motion=p?"paused":"running";
++ paused=p;stage.dataset.motion=p?"paused":"running";
+@@ -65 +66,2 @@ function draw(){
+-  paintBlackHole(c,w,h,radius,time,opening);
++  const horizon=paintBlackHole(c,w,h,radius,time,opening);
++  paintLife(c,w,h,horizon,time);
+@@ -82 +84 @@ function refresh(){
+-window.matchMedia("(prefers-color-scheme: light)").addEventListener("change",refresh);
++light.addEventListener("change",refresh);
+@@ -84,2 +86,3 @@ document.addEventListener("visibilitychange",refresh);
+-new IntersectionObserver(([entry])=>{
+- inView=entry.isIntersecting;
++new IntersectionObserver(entries=>{
++ // A direct link to #orbital can queue both the initial and scrolled frames.
++ inView=entries.at(-1).isIntersecting;
+@@ -92 +94,0 @@ for(const link of planetLinks)resizeObserver.observe(link);
+-size();setMotion(paused);
+@@ -93,0 +96 @@ motion.hidden=false;trigger.hidden=false;
++size();setMotion(paused);
+diff --git a/apps/web/src/scripts/liquid-orbit/black-hole.mjs b/apps/web/src/scripts/liquid-orbit/black-hole.mjs
+index ec04951..4f4b191 100644
+--- a/apps/web/src/scripts/liquid-orbit/black-hole.mjs
++++ b/apps/web/src/scripts/liquid-orbit/black-hole.mjs
+@@ -5,2 +5 @@ const TAU = 2 * Math.PI;
+-export function initBlackHole() {
+-  const scheme = matchMedia("(prefers-color-scheme: light)");
++export function initBlackHole(scheme) {
+@@ -10 +9 @@ export function initBlackHole() {
+-  const dust = Array.from({ length: 2400 }, () => {
++  const dust = Array.from({ length: 1200 }, () => {
+@@ -21 +20 @@ export function initBlackHole() {
+-  // Soufiane Lasri: six fading sparks per degree. Stagger the lifetimes so
++  // Soufiane Lasri: stagger the lifetimes of the fading sparks so
+@@ -23,2 +22,2 @@ export function initBlackHole() {
+-  const sparks = Array.from({ length: 360 * 6 }, (_, i) => ({
+-    angle: Math.floor(i / 6) * TAU / 360,
++  const sparks = Array.from({ length: 1080 }, (_, i) => ({
++    angle: i * TAU / 1080,
+@@ -38,0 +38 @@ export function initBlackHole() {
++    streams(ctx, r, time, light);
+@@ -40,0 +41 @@ export function initBlackHole() {
++    return r;
+@@ -50,2 +51,2 @@ function horizon(ctx, r, light) {
+-  glow.addColorStop(.41, light ? "#00b78e" : "#7ffaddac");
+-  glow.addColorStop(.48, light ? "#00896c38" : "#44eab428");
++  glow.addColorStop(.41, light ? "#00b78e" : "#8affbcda");
++  glow.addColorStop(.48, light ? "#00896c38" : "#35ff9438");
+@@ -57,0 +59,16 @@ function horizon(ctx, r, light) {
++// Successively tighter arcs trace the rotation just outside the horizon.
++function streams(ctx, r, time, light) {
++  ctx.lineCap = "round";
++  for (let i = 0; i < 24; i++) {
++    const lane = (i * .618034) % 1;
++    const a = 2.4 * i + time * (1.35 - lane);
++    const distance = r * (1.04 + .62 * lane * lane);
++    ctx.strokeStyle = light ? (i % 3 ? "#007462" : "#84a902") : (i % 3 ? "#50ffc1" : "#dcff64");
++    ctx.globalAlpha = .12 + .38 * (1 - lane);
++    ctx.lineWidth = Math.max(.5, r * .014 * (1.35 - lane));
++    ctx.beginPath();
++    ctx.arc(0, 0, distance, a, a + .12 + (i % 6) * .13);
++    ctx.stroke();
++  }
++}
++
+diff --git a/apps/web/src/scripts/liquid-orbit/gravity.mjs b/apps/web/src/scripts/liquid-orbit/gravity.mjs
+new file mode 100644
+index 0000000..169b650
+--- /dev/null
++++ b/apps/web/src/scripts/liquid-orbit/gravity.mjs
+@@ -0,0 +1,67 @@
++// Remove live cells before the next neighbor count. Beyond the capture radius
++// the grid still follows B3/S23. Inside it, each square has a continuous orbit.
++export function capture(board, ages, cols, well, time, falling) {
++  const { x, y, dx, dy, radius, reach } = well;
++  const left = Math.max(0, Math.floor((x - reach) / dx));
++  const right = Math.min(cols, Math.ceil((x + reach) / dx));
++  const top = Math.max(0, Math.floor((y - reach) / dy));
++  const bottom = Math.min(board.length / cols, Math.ceil((y + reach) / dy));
++  for (let row = top; row < bottom; row++) {
++    for (let col = left; col < right; col++) {
++      const i = row * cols + col;
++      if (!board[i]) continue;
++      const u = (col + 5 / 12) * dx - x;
++      const v = (row + 5 / 12) * dy - y;
++      const distance = Math.hypot(u, v);
++      if (distance > reach) continue;
++      if (distance > radius && falling.length < 160) {
++        // Store radii relative to the horizon so flights survive a resize.
++        const start = distance / radius;
++        falling.push({
++          angle: Math.atan2(v, u), start, time, shade: ages[i] - 1,
++          duration: 2.25 * (start - 1) * (.92 + .16 * ((i * .618) % 1)),
++        });
++      }
++      board[i] = ages[i] = 0;
++    }
++  }
++}
++
++// Drift away from the grid, then accelerate both inward and around the rim.
++// The angular speed increases as the orbital radius falls.
++export function flight(cell, progress) {
++  const p = Math.min(1, Math.max(0, progress));
++  const radius = cell.start - (cell.start - 1) * (.34 * p + .66 * p * p);
++  const angle = cell.angle + cell.duration * (.29 * p + .68 * p ** 2 + 1.16 * p ** 5);
++  return { x: radius * Math.cos(angle), y: radius * Math.sin(angle), angle };
++}
++
++export function drawInfall(ctx, falling, well, time, colors) {
++  const { radius, dx } = well;
++  ctx.save();
++  ctx.translate(well.width / 2, well.height / 2);
++  for (let i = falling.length - 1; i >= 0; i--) {
++    const cell = falling[i];
++    const p = (time - cell.time) / cell.duration;
++    if (p >= 1) {
++      falling.splice(i, 1);
++      continue;
++    }
++    // A few discrete echoes keep the grid visible all the way to the rim.
++    const size = Math.min(dx * 5 / 6, radius * .21) * (1 - .74 * p * p);
++    for (let k = 4; k >= 0; k--) {
++      const q = p - k * .042 / cell.duration;
++      if (q < 0) continue;
++      const pos = flight(cell, q);
++      const side = size * (1 - k * .15);
++      ctx.save();
++      ctx.translate(pos.x * radius, pos.y * radius);
++      ctx.rotate(pos.angle - cell.angle);
++      ctx.globalAlpha = k ? (.65 - k * .13) * Math.min(1, p * 5) : 1;
++      ctx.fillStyle = colors[k ? (k > 2 ? 3 : 2) : p > .81 ? 0 : p > .56 ? 1 : cell.shade];
++      ctx.fillRect(-side / 2, -side / 2, side, side);
++      ctx.restore();
++    }
++  }
++  ctx.restore();
++}
+diff --git a/apps/web/src/scripts/orbital-life.mjs b/apps/web/src/scripts/orbital-life.mjs
+index 9dab80d..82fd99a 100644
+--- a/apps/web/src/scripts/orbital-life.mjs
++++ b/apps/web/src/scripts/orbital-life.mjs
+@@ -2,0 +3 @@ import { firefly, updateAges } from "./life-colors.mjs";
++import { capture, drawInfall } from "./liquid-orbit/gravity.mjs";
+@@ -4 +5,3 @@ import { firefly, updateAges } from "./life-colors.mjs";
+-export function setupOrbitalLife() {
++const STEP = .26;
++
++export function setupOrbitalLife(light) {
+@@ -9,3 +12,4 @@ export function setupOrbitalLife() {
+-  const light = matchMedia("(prefers-color-scheme: light)");
+-  let board, ages, cols, rows;
+-  let paused = true, visible = false, timer = 0, variant = 0;
++  let board, ages, cols, rows, well;
++  let variant = 0, generation = 0, nextStep;
++  const falling = [];
++  const colors = () => light.matches ? firefly.light : firefly.dark;
+@@ -13,2 +17 @@ export function setupOrbitalLife() {
+-  // The backing store uses six pixels per cell, even on high-DPI screens.
+-  // CSS scales the board to the viewport with a one-pixel gutter per square.
++  // Six backing pixels per cell with a one-pixel gutter.
+@@ -17 +20 @@ export function setupOrbitalLife() {
+-    const colors = light.matches ? firefly.light : firefly.dark;
++    const palette = colors();
+@@ -21 +24 @@ export function setupOrbitalLife() {
+-      ctx.fillStyle = colors[ages[i] - 1];
++      ctx.fillStyle = palette[ages[i] - 1];
+@@ -26,6 +28,0 @@ export function setupOrbitalLife() {
+-  function advance() {
+-    const previous = board;
+-    board = evolve(previous, cols, rows);
+-    updateAges(ages, previous, board);
+-  }
+-
+@@ -37,0 +35 @@ export function setupOrbitalLife() {
++    well = null;
+@@ -47,4 +44,0 @@ export function setupOrbitalLife() {
+-    // Start with real age variation, even if motion stays paused.
+-    if (!previousAges) {
+-      for (let i = 0; i < 8; i++) advance();
+-    }
+@@ -54,3 +48,2 @@ export function setupOrbitalLife() {
+-  function tick() {
+-    advance();
+-    draw();
++  function seedAt(col, row, rotation) {
++    for (const i of plant(board, cols, rows, col, row, rotation)) ages[i] = 1;
+@@ -59,4 +52,5 @@ export function setupOrbitalLife() {
+-  function sync() {
+-    clearInterval(timer);
+-    if (visible && !document.hidden && !paused && board) timer = setInterval(tick, 260);
+-  }
++  function step(time) {
++    capture(board, ages, cols, well, time, falling);
++    const previous = board;
++    board = evolve(previous, cols, rows);
++    updateAges(ages, previous, board);
+@@ -64,6 +58,9 @@ export function setupOrbitalLife() {
+-  function add(x, y) {
+-    const box = canvas.getBoundingClientRect();
+-    const col = Math.floor((x - box.left) * cols / box.width);
+-    const row = Math.floor((y - box.top) * rows / box.height);
+-    for (const i of plant(board, cols, rows, col, row, variant++)) ages[i] = 1;
+-    draw();
++    // Feed an occasional real colony at the edge if the well has cleared
++    // the surrounding field. It stays on the grid until the next generation.
++    if (generation % 3 === 0 && falling.length < 24) {
++      const angle = generation / 3 * 2.4 + .35;
++      const d = well.reach - well.dx * .55;
++      seedAt(Math.floor((well.x + d * Math.cos(angle)) / well.dx),
++             Math.floor((well.y + d * Math.sin(angle)) / well.dy), generation / 3);
++    }
++    generation++;
+@@ -72,2 +68,0 @@ export function setupOrbitalLife() {
+-  // Delegate from the content so links, text selection and touch scrolling
+-  // stay native even where the orbit overlays the canvas.
+@@ -75 +70 @@ export function setupOrbitalLife() {
+-    if (!event.target.closest("#main, .site-footer--home") ||
++    if (!board || !event.target.closest("#main, .site-footer--home") ||
+@@ -78 +73,4 @@ export function setupOrbitalLife() {
+-    add(event.clientX, event.clientY);
++    const box = canvas.getBoundingClientRect();
++    seedAt(Math.floor((event.clientX - box.left) * cols / box.width),
++           Math.floor((event.clientY - box.top) * rows / box.height), variant++);
++    draw();
+@@ -82,6 +80,3 @@ export function setupOrbitalLife() {
+-  document.addEventListener("visibilitychange", sync);
+-  new ResizeObserver(fit).observe(canvas);
+-  new IntersectionObserver(([entry]) => {
+-    visible = entry.isIntersecting;
+-    sync();
+-  }).observe(document.getElementById("main"));
++  const resize = new ResizeObserver(fit);
++  resize.observe(canvas);
++  resize.observe(document.getElementById("main"));
+@@ -89,3 +84,23 @@ export function setupOrbitalLife() {
+-  return stop => {
+-    paused = stop;
+-    sync();
++
++  // Use Orbital's clock for both the discrete board and continuous infall.
++  // Pausing, reduced motion and background tabs all freeze the same frame.
++  return (core, width, height, radius, time) => {
++    if (!board || !radius) return;
++    if (!well || well.width !== width || well.height !== height) {
++      const field = canvas.getBoundingClientRect();
++      const chamber = core.canvas.parentElement.getBoundingClientRect();
++      well = { width, height, dx: field.width / cols, dy: field.height / rows,
++        x: chamber.left + width / 2 - field.left, y: chamber.top + height / 2 - field.top };
++    }
++    well.radius = radius;
++    well.reach = Math.min(radius * 2.55, Math.min(width, height) / 2 - well.dx);
++    // Pre-roll twelve generations once, including when motion starts paused.
++    if (nextStep === undefined) nextStep = time - 11 * STEP;
++    if (time >= nextStep) {
++      while (nextStep <= time + 1e-6) {
++        step(nextStep);
++        nextStep += STEP;
++      }
++      draw();
++    }
++    drawInfall(core, falling, well, time, colors());

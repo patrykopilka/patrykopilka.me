@@ -1,0 +1,77 @@
+body.home-landing[data-tone=light] {
+  --bg:#fff;--fg:#0a1912;--muted:#3f554d;--card:#f6faf8;--line:#bfd6c9;--hover:#e3f4ea;--accent:#006648;
+  color-scheme:light;
+}
+body.home-landing[data-tone=dark] {
+  --bg:#000;--fg:#ecf1ed;--muted:#b1c2ba;--card:#08130e;--line:#274a38;--hover:#12291c;--accent:#a7f3d0;
+  color-scheme:dark;
+}
+#orbital {position:relative;overflow-x:clip;--y-pad:clamp(0px, 4svh - 11px,49px);--x-pad:clamp(8px,3vw,48px);--jade:var(--accent)}
+#stage {font-family:'DM Sans',sans-serif;}
+#paths {position:absolute;inset:0;pointer-events:none;width:100%;height:100%}
+#planet-group .sphere {width:clamp(66px,8.8vw,110px);max-width:13svh;box-shadow:none;isolation:isolate}
+#planet-group .sphere::before,#planet-group .sphere::after,#planet-group .sphere img {display:none}
+#planet-group .sphere canvas {width:192%;height:192%;position:absolute;inset:-46%;pointer-events:none}
+#planet-group .planet-link {padding:.35rem .12rem;outline-offset:2px;min-width:0;}
+#planet-group .planet-link::before {position:absolute;content:"";inset:-35%;z-index:-1;pointer-events:none;background:radial-gradient(ellipse closest-side,var(--bg) 30%,color-mix(in srgb,var(--bg) 76%,transparent) 53%,transparent)}
+#planet-group .planet-link:is(:hover,:focus-visible) canvas {filter:drop-shadow(0 0 7px color-mix(in srgb,var(--accent),transparent 50%))}
+#planet-group strong {
+  position:absolute;top:calc(100% + 4px);left:50%;transform:translateX(-50%);text-align:center;
+  font-size:clamp(14px,1.28vw,18px);font-weight:550;letter-spacing:-.02em;line-height:1.3;
+  color:var(--fg);padding-inline:3px;pointer-events:auto;white-space:nowrap;
+}
+body:is([data-study=mosaic],[data-study=atlas],[data-study=orrery]) #planet-group strong {
+  font:500 clamp(12px,1.06vw,15px)/1.35 var(--mono);letter-spacing:.06em;text-transform:uppercase;
+}
+body:is([data-study=lantern],[data-study=eclipse],[data-study=helix]) #planet-group strong {
+  font-family:Georgia,serif;font-weight:400;font-size:clamp(15px,1.54vw,22px);letter-spacing:.015em;
+}
+#planet-group .planet-link:is(:hover,:focus-visible) strong {text-decoration:underline;text-decoration-thickness:1.5px;text-underline-offset:5px;color:var(--accent)}
+#planet-group .planet-link:focus-visible .sphere {outline:2px solid var(--accent);outline-offset:4px}
+[data-study=swarm] [data-orbital-life],[data-study=lantern] [data-orbital-life],[data-study=eclipse] [data-orbital-life],[data-study=contours] [data-orbital-life]{opacity:.78}
+body:not(.hide-studies) #orbital .orbital-up {justify-self:start;margin-left:calc(var(--x-pad) - var(--pad));z-index:5}
+#studies {position:absolute;top:var(--y-pad);height:44px;left:var(--x-pad);right:var(--x-pad);z-index:4;display:flex;align-items:center;justify-content:center;pointer-events:none}
+.dial,#tone {background:color-mix(in srgb,var(--bg) 92%,var(--fg));border-radius:2rem;border:1px solid color-mix(in srgb,var(--fg) 20%,transparent);pointer-events:auto}
+.dial {display:flex;align-items:center}
+#studies button,#gallery button {font:500 14px/1.25 "DM Sans",sans-serif;display:flex;align-items:center;justify-content:center;background:none;color:inherit;border:0;padding:0;border-radius:24px;outline-offset:2px;min-width:42px;min-height:42px}
+#studies svg,#gallery svg {width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+#studies #browse {border-radius:0;gap:10px;min-width:166px;padding:0 9px}
+#counter,.description b {font:500 12px/1.3 var(--mono);color:var(--accent)}
+#study-name {flex:1;text-align:left}
+#studies #tone {position:absolute;right:0;background:var(--bg);border:1px solid var(--line)}
+#studies button:hover,#gallery button:hover,#studies #tone:hover {background:var(--hover)}
+#gallery {width:min(1050px,96vw);max-width:100vw;max-height:92dvh;overscroll-behavior:contain;border:1px solid var(--line);padding:18px 22px 24px;background:var(--bg);color:var(--fg);border-radius:18px;font:400 16px/1.35 'DM Sans',sans-serif;}
+#gallery::backdrop {background:#030b08c9;backdrop-filter:blur(5px)}
+#gallery header {display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+#gallery h2 {font:500 24px/1.16 'DM Sans',sans-serif;letter-spacing:-.04em;margin:0}
+.choices {display:grid;gap:8px;grid-template-columns:1fr 1fr}
+#gallery .choice {display:grid;grid-template-columns:46% 1fr;justify-content:start;gap:12px;text-align:left;min-height:76px;padding:10px 14px;border-radius:10px;border:1px solid var(--line);background:var(--bg);}
+#gallery .choice[aria-pressed=true] {border-color:var(--accent);background:var(--card)}
+.mini {display:flex;align-items:center;justify-content:space-around}
+.mini canvas {width:39%;margin:0 -7%;aspect-ratio:1}
+.description {display:block}
+.description strong {margin-left:8px;font-weight:600;font-size:16px}
+.description small {display:block;font-size:13px;line-height:1.25;color:var(--muted);margin-top:4px}
+@media(max-width:850px) {
+ #gallery .choice {display:flex;flex-direction:column;gap:4px;padding:10px;}
+ .mini {width:90%;max-width:190px}
+ .description {text-align:center}
+ .description small {display:none}
+}
+@media(max-width:650px) {
+ #planet-group .sphere {width:clamp(45px,15.2vw,68px)}
+ #planet-group strong {font-size:14px;top:100%}
+ body:is([data-study=mosaic],[data-study=atlas],[data-study=orrery]) #planet-group strong {font-size:12px;letter-spacing:.025em}
+ #studies #browse {min-width:129px;padding:0 4px;gap:6px;}
+ #studies button,#studies #tone {font-size:13px;min-width:37px;min-height:40px;}
+ #gallery {padding:10px}
+ #gallery .choice {padding:5px 1px}
+ .description strong {font-size:14px}
+}
+@media(max-height:560px) {
+ #planet-group .sphere {width:clamp(23px,21svh - 42px,54px);max-width:12svh}
+ #planet-group strong,body:is([data-study=lantern],[data-study=eclipse],[data-study=helix]) #planet-group strong {font-size:12px;top:calc(100% - 2px)}
+ #gallery .choice {min-height:55px;flex-direction:row;padding:6px}
+ .mini {width:45%}
+ .description small {display:none}
+}

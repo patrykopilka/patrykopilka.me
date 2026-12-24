@@ -10,5 +10,11 @@
     "build:web": "npm --prefix apps/web run build",
     "dev:api": "npm --prefix apps/api run dev",
     "deploy:api": "npm --prefix apps/api run deploy"
+  },
+  "overrides": {
+    "svgo@4.1.0": {
+      "css-select": "^7.0.0",
+      "css-what": "^8.1.0"
+    }
   }
 }

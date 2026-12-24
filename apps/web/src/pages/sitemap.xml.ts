@@ -12,7 +12,7 @@ const xmlEscape = (text: string) =>
 export const GET: APIRoute = async ({ site }) => {
   if (!site) throw new Error("The Astro site URL is required for canonical sitemap links");
   const published = await getCollection("blog", ({ data }) => !data.draft);
-  const articleRoutes = published.map(({ slug }) => `/blog/${slug}/`);
+  const articleRoutes = published.map(({ id }) => `/blog/${id}/`);
   const topicRoutes = topicLinks(published.flatMap(({ data }) => data.tags)).map(({ href }) => href);
   // Same trailing-slash routes and canonical origin as the page layouts.
   // Export only URLs, never titles, frontmatter, source files or guessed lastmod values.

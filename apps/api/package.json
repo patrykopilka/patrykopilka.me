@@ -9,11 +9,11 @@
     "test": "tsc -p tsconfig.test.json && node --test test/index.test.mjs"
   },
   "dependencies": {
-    "hono": "^4.5.0"
+    "hono": "^4.13.28"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^4.20250109.0",
     "typescript": "^5.4.0",
-    "wrangler": "^4.47.0"
+    "wrangler": "^4.177.0"
   }
 }

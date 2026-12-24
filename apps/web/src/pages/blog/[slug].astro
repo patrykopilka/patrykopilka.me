@@ -7,19 +7,19 @@ import MemoryDiagram from "../../components/blog/MemoryDiagram.astro";
 import ArticleTable from "../../components/blog/ArticleTable.astro";
 import SectionHeading from "../../components/blog/SectionHeading.astro";
 import { articleOutline } from "../../scripts/article-outline.mjs";
-import { getCollection } from "astro:content";
+import { getCollection, render } from "astro:content";
 
 export async function getStaticPaths() {
   const posts = await getCollection("blog", ({ data }) => !data.draft);
-  return posts.map(post => ({ params: { slug: post.slug }, props: { post } }));
+  return posts.map(post => ({ params: { slug: post.id }, props: { post } }));
 }
 
 const { post } = Astro.props;
-const { Content, headings } = await post.render();
+const { Content, headings } = await render(post);
 const { title, date, description, tags, hero } = post.data;
 const byteOrder = hero?.kind === "byte-order";
 const outline = articleOutline(headings);
-const readMinutes = Math.ceil(post.body.split(/\s+/).length / 220);
+const readMinutes = Math.ceil((post.body ?? "").split(/\s+/).length / 220);
 const author = "Patryk Opilka";
 const published = date.toISOString();
 const headline = byteOrder ? `${hero.titleLines.join("")}.` : title;

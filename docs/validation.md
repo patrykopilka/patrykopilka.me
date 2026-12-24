@@ -27,7 +27,7 @@ NODE_PATH="$test_tools/node_modules" node --test apps/web/test/homepage.browser.
 NODE_PATH="$test_tools/node_modules" node --test apps/web/test/project-gestures.browser.cjs
 ```
 
-The homepage checks cover the full-screen Caustic hero, keyboard focus when entering Orbital, independent motion controls and navigation without JavaScript.
+The homepage checks cover the two-screen layout, the animated logo, keyboard focus when entering Orbital, independent motion controls, system colors, click and touch input for Game of Life, and navigation without JavaScript. Short wheel steps, slow swipes and Page Down or Page Up should settle on the next screen in either direction.
 
 The tests send native touch and keyboard input to headless Chrome. They check a rapid tap after a swipe, pinch zoom with the second finger inside and outside the carousel, and vertical scrolling after a sideways nudge.
 

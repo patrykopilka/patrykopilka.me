@@ -2,11 +2,10 @@
 interface Props {
   links: { url: string; label: string }[];
   path: string;
-  id?: string;
 }
-const { links, path, id } = Astro.props;
+const { links, path } = Astro.props;
 ---
-<header class="console-header" data-green-console id={id} tabindex={id ? -1 : undefined}>
+<header class="console-header" data-green-console>
   <div class="console-life" aria-hidden="true"><canvas data-header-life></canvas></div>
   <div class="console-effects" aria-hidden="true"></div>
   <div class="console-inner">

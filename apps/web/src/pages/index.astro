@@ -8,40 +8,140 @@ import HomeContent from "../components/HomeContent.astro";
   <link slot="head" rel="preload" href="/fonts/italiana-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin />
   <CausticHero slot="hero" />
   <HomeContent />
+  <div slot="footer" class="orbit-caption">
+    <a href="/licenses/solar-orbits.txt">Orbit credits</a>
+    <button id="motion" type="button" hidden>Resume motion</button>
+  </div>
+
+  <script>
+    // Short wheel steps and slow swipes can land nearer the starting screen.
+    // Leave zoomed pages to the browser.
+    function canSnap() {
+      return (window.visualViewport?.scale ?? 1) === 1 &&
+        document.documentElement.scrollHeight <= innerHeight * 2 + 1;
+    }
+
+    function snap(delta: number) {
+      // The root's scroll-behavior also handles reduced motion.
+      window.scrollTo({ top: delta > 0 ? document.documentElement.scrollHeight : 0 });
+    }
+
+    let lastWheel = 0;
+    let distance = 0;
+    window.addEventListener("wheel", event => {
+      if (!event.cancelable || event.defaultPrevented || event.ctrlKey || event.metaKey ||
+          event.shiftKey || event.altKey || Math.abs(event.deltaX) >= Math.abs(event.deltaY) ||
+          !canSnap()) return;
+      event.preventDefault();
+      // Accumulate small trackpad deltas without restarting the animation on every frame.
+      if (event.timeStamp - lastWheel > 180 || event.deltaY * distance < 0) distance = 0;
+      lastWheel = event.timeStamp;
+      const threshold = event.deltaMode === WheelEvent.DOM_DELTA_PIXEL ? 10 : 1;
+      if (Math.abs(distance) >= threshold) return;
+      distance += event.deltaY;
+      if (Math.abs(distance) >= threshold) snap(distance);
+    }, { passive: false });
+
+    let touchStart: number | null = null;
+    window.addEventListener("touchstart", event => {
+      touchStart = event.touches.length === 1 && canSnap() ? scrollY : null;
+    }, { passive: true });
+    window.addEventListener("touchend", event => {
+      if (touchStart === null) return;
+      const delta = scrollY - touchStart;
+      touchStart = null;
+      if (Math.abs(delta) >= 48 && canSnap()) requestAnimationFrame(() => snap(delta));
+    }, { passive: true });
+  </script>
 </BaseLayout>
 
 <style is:global>
+  html:root { color-scheme: light dark; }
+  @media (min-height: 320px) {
+    html:root { scroll-snap-type: y mandatory; }
+    .home-landing > :is(.caustic, main) { scroll-snap-align: start; }
+    .site-footer--home { scroll-snap-align: end; }
+  }
   .home-landing {
-    /* Same hero base color as the rest of the site; green only gathers at the foot. */
-    min-height: 100vh;
-    min-height: 100svh;
+    --bg: #000;
+    --fg: #ecf1ed;
+    --muted: #b1c2ba;
+    --card: #08130e;
+    --line: #274a38;
+    --hover: #12291c;
+    --accent: #a7f3d0;
+    --jade: #52ffa1;
+    isolation: isolate;
+    /* The intro gets the first screen. Orbital and its footer share the second. */
+    min-height: 200vh;
+    min-height: 200dvh;
     display: flex;
     flex-direction: column;
-    background: linear-gradient(to top, #06130d, #080d10 min(370px, 41vh));
+    background: var(--bg);
+    color: var(--fg);
   }
-  .home-landing > .console-header { flex-shrink: 0; }
-  /* Tab into Orbital with room for the planet preview under the two-row mobile header. */
-  #orbital .console-brand:focus-visible {
-    scroll-margin-block-end: calc(100dvh - 108px);
+  @media (prefers-color-scheme: light) {
+    .home-landing {
+      --bg: #fff;
+      --fg: #0a1912;
+      --muted: #3f554d;
+      --card: #f6faf8;
+      --line: #bfd6c9;
+      --hover: #e3f4ea;
+      --accent: #006648;
+    }
+    .home-landing .caustic { --accent: #a7f3d0; }
   }
+  .home-landing[data-life-ready] :is(#main, .site-footer--home) { cursor: crosshair; }
+  .home-landing[data-life-ready] :is(a, button) { cursor: pointer; }
+  .home-landing :is(.site-footer--home, .planet-link) {
+    text-shadow: 0 0 3px var(--bg), 0 0 6px var(--bg);
+  }
+  .home-landing :is(#hero, #orbital):focus { outline: none; }
   #stage .planet-link:focus-visible { scroll-margin-block: 14px; }
-  #stage .planet-link:first-child:focus-visible {
-    scroll-margin-block-end: min(54dvh, 300px);
-  }
-  #cube-trigger { scroll-margin-block: 8px; }
+  #black-hole-trigger { scroll-margin-block: 8px; }
   .home-landing > .container--full-bleed {
-    display: flex;
-    flex-direction: column;
+    display: grid;
     flex: 1 0 auto;
-    min-height: 70vh;
+    min-height: 0;
+    margin: 0;
     width: 100%;
   }
   .site-footer--home {
     width: 100%;
-    margin-top: 0;
-    border-top-color: #78b19142;
-    color: #a9c0b1;
-    padding-bottom: max(24px, env(safe-area-inset-bottom));
+    flex: none;
+    margin: 0 auto;
+    border-top-color: var(--line);
+    color: var(--muted);
+    padding-block: 14px max(14px, env(safe-area-inset-bottom));
   }
-  .site-footer--home a { color: #b6ebc9; }
+  .site-footer--home a { color: var(--accent); margin-left: 0; }
+  .orbit-caption {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    font: .78rem/1.4 var(--mono);
+  }
+  .orbit-caption a { text-decoration: underline; }
+  .orbit-caption button {
+    min-height: 40px;
+    padding: .44rem .65rem;
+    border: 1px solid var(--line);
+    background: var(--card);
+    color: var(--fg);
+  }
+  .orbit-caption button:is(:hover, :focus-visible) {
+    border-color: var(--accent);
+    background: var(--hover);
+  }
+  @media (max-width: 730px) {
+    .site-footer--home p:nth-child(2) { display: none; }
+  }
+  @media (max-width: 520px) {
+    .site-footer--home { row-gap: 6px; }
+    .orbit-caption { width: 100%; justify-content: space-between; }
+  }
+  @media (max-height: 540px) {
+    .site-footer--home { padding-block: 6px max(6px, env(safe-area-inset-bottom)); }
+  }
 </style>

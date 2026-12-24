@@ -3,7 +3,7 @@
 The moving rays are replaced by an adaptation of Antoine Wodniack's **Wavy Lines / SVG version / Multiple paths**:
 https://codepen.io/wodniack/pen/abeMZXQ
 
-The design retains the original SVG strings, Perlin-driven wave displacement, and cursor spring response. It is not Matrix character rain. Only the backdrop changes; the orbiting navigation, central cube, copy, and other pages remain intact.
+The Caustic intro uses the original SVG strings, Perlin-driven wave displacement and cursor spring response. The glass trefoil refracts the field. The down arrow leads directly to Orbital, where Conway’s Game of Life runs behind the planets.
 
 ## License
 
@@ -14,7 +14,7 @@ The Pen was publicly readable and marked public on November 7, 2026. Its author 
 
 - Bright green and forest-green strings on nearly black, with lower contrast behind text.
 - Server-rendered SVG provides the static background if JavaScript is unavailable.
-- The existing Pause motion control governs both the orbits and waves.
+- The hero motion control pauses the waves, the lighting on the glass trefoil and the animated logo in the navigation. Orbital has its own footer control for the planets, black hole and Game of Life.
 - The OS reduced-motion preference starts paused; explicit Resume can opt in.
 - Hidden tabs and offscreen backgrounds stop their animation loops.
 - The wave effect is capped at 30fps, 151 paths, and 41 points per path; mobile has fewer strings.

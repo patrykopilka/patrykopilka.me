@@ -11,9 +11,9 @@
 
 Paths beginning `src/` above are relative to `apps/web/`.
 
-Use `apps/web/public/` for files that need stable URLs, such as `/images/example.svg`. Use `apps/web/src/assets/` for imported images processed by Astro. The orbital artwork comes from `planet-pack.png`; `PlanetLink.astro` crops four regions from a shared generated WebP. Changing that image's layout requires updating its viewports and ring clipping path.
+Use `apps/web/public/` for files that need stable URLs, such as `/images/example.svg`. Use `apps/web/src/assets/` for imported images processed by Astro. The homepage planet textures are in `apps/web/public/images/solar-planets/`.
 
-The homepage's motion lives in `OrbitScene.astro`, `MatrixWaves.astro`, and `src/scripts/`. Preserve keyboard navigation, the shared Pause/Resume control, reduced-motion behavior, and the [wave attribution](matrix-waves.md).
+The glass intro uses `CausticHero.astro` and `MatrixWaves.astro`. The planets and black hole use `LiquidOrbit.astro` and `src/scripts/liquid-orbit/`. The interactive background in `src/scripts/orbital-life.mjs` shares Conway’s rules with the header in `src/scripts/life-rules.mjs`. Preserve keyboard navigation, the independent motion controls, reduced-motion behavior, [wave attribution](matrix-waves.md) and [orbit credits](../apps/web/public/licenses/solar-orbits.txt).
 
 ## Add or revise an article
 
@@ -23,7 +23,7 @@ The existing Hello World note remains at `apps/web/src/content/blog/hello-world.
 
 The collection schema requires `title` and `date`. New private manuscripts also require an explicit `slug` and `draft: false` before the production importer will accept them. The private `published.json` manifest is the publication allowlist; drafts must not appear there.
 
-The homepage shows the newest published post, and `/blog/` lists all published posts newest first. Tags do not control inclusion. They create static, shareable topic pages under `/blog/topics/<tag>/` from published articles only. The Journal and each article link to those pages. Reuse existing tag spellings when writing about the same subject. Future dates do **not** schedule publication; a manifest-listed article with `draft: false` appears on the next successful production build.
+The homepage links to `/blog/` from the Journal menu item and the Writing planet. The Journal lists all published posts newest first. Tags do not control inclusion. They create static, shareable topic pages under `/blog/topics/<tag>/` from published articles only. The Journal and each article link to those pages. Reuse existing tag spellings when writing about the same subject. Future dates do **not** schedule publication. A manifest-listed article with `draft: false` appears on the next successful production build.
 
 ## Content tests
 

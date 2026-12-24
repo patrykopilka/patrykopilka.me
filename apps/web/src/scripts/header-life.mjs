@@ -1,4 +1,4 @@
-import { evolve, seed, plant, pointToCell } from "./header-life-rules.mjs";
+import { evolve, seed, plant, pointToCell } from "./life-rules.mjs";
 
 // Shared portfolio header. The journal uses its own layout and never loads this.
 export function setupHeaderLife(header, motion = document.querySelector("[data-header-motion]")) {

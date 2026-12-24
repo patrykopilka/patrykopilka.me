@@ -2,6 +2,7 @@
 // through it, while a second texture lets us relight it without a 3D engine.
 export function initCaustic(hero: HTMLElement) {
   const toggle = hero.querySelector<HTMLButtonElement>("[data-caustic-motion]")!;
+  const emblem = hero.querySelector<HTMLImageElement>(".emblem")!;
   const field = hero.querySelector<SVGSVGElement>("#caustic-field")!;
   const lens = hero.querySelector<SVGSVGElement>(".caustic-lens")!;
   const sample = lens.querySelector("use")!;
@@ -52,6 +53,7 @@ export function initCaustic(hero: HTMLElement) {
 
   function setMotion(stop: boolean) {
     paused = stop;
+    emblem.src = paused ? "/images/trefoil-knot.png" : "/images/trefoil-knot.webp";
     toggle.dataset.motion = paused ? "paused" : "running";
     toggle.title = paused ? "Resume hero motion" : "Pause hero motion";
     toggle.setAttribute("aria-label", toggle.title);

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { evolve, plant, pointToCell } from "../src/scripts/header-life-rules.mjs";
+import { evolve, plant, pointToCell, seedField } from "../src/scripts/life-rules.mjs";
 import { setupHeaderLife } from "../src/scripts/header-life.mjs";
 
 test("all 512 neighborhoods obey B3/S23 without mutating the previous generation", () => {
@@ -24,6 +24,15 @@ test("the planted center is live, the cluster wraps, and the next generation evo
   assert.equal(pointToCell(0,102,9,11),0);
   assert.equal(pointToCell(50,102,9,11),5);
   assert.equal(pointToCell(101,102,9,11),10);
+});
+
+test("the full field starts populated and resizing preserves existing cells", () => {
+  const board = seedField(160, 100);
+  assert.ok(board.some(Boolean));
+  assert.ok(board.slice(160 * 33, 160 * 67).some(Boolean));
+  plant(board, 160, 100, 85, 50);
+  const wider = seedField(180, 120, board, 160);
+  assert.deepEqual(seedField(160, 100, wider, 180), board);
 });
 
 test("reduced motion, logo fallback, and header-only planting use the production controller", () => {

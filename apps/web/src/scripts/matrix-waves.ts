@@ -115,7 +115,7 @@ export function initMatrixWaves(root: HTMLElement) {
   function tick(now: number) {
     frame = 0;
     if (!canAnimate()) { last = 0; return; }
-    // 30fps is ample for this slow ambient effect. The cube/orbits keep their rate.
+    // 30fps is ample for this slow ambient effect. Orbital has its own animation loop.
     if (last && now - last < 1000 / 30 - 1) { frame = requestAnimationFrame(tick); return; }
     const delta = last ? Math.min(now - last, 50) : 1000 / 30;
     last = now;

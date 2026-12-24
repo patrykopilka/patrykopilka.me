@@ -99,6 +99,14 @@ test("only the four planet destinations receive Signature and no gallery control
   }
 });
 
+test("only Home receives Reprise and all four destinations link home", () => {
+  assert.deepEqual(files.filter(path => read(path).includes("planet-reprise")), ["index.html"]);
+  for (const path of ["about/index.html", "blog/index.html", "projects/index.html", "resume/index.html"]) {
+    assert.match(read(path), /<a [^>]*href="\/"/);
+  }
+  assert.doesNotMatch(read("index.html"), /Homeward\.html|return=daybreak|studio\.mjs/);
+});
+
 test("only live links and assets need local files", () => {
   const example = '<a href="/blog/stale/">Example</a>';
   const html = `<!--${example}--><template>${example}</template><script>const sample = '${example}';</script>

@@ -47,7 +47,20 @@ function setMotion(p){
  paused=p;stage.dataset.motion=p?"paused":"running";
  motion.textContent=p?"Resume motion":"Pause motion";refresh();
 }
-motion.addEventListener("click",()=>setMotion(!paused));pref.addEventListener("change",e=>setMotion(e.matches));
+// A Back navigation can reload this document instead of restoring it from
+// cache. Keep the user's explicit pause across the round trip in this tab.
+function orbitPaused(){
+ try{return !!sessionStorage.getItem("orbit-paused");}catch{return false;}
+}
+paused ||= orbitPaused();
+motion.addEventListener("click",()=>{
+ setMotion(!paused);
+ try{
+  if(paused)sessionStorage.setItem("orbit-paused","1");
+  else sessionStorage.removeItem("orbit-paused");
+ }catch{ /* The local control still works without storage. */ }
+});
+pref.addEventListener("change",e=>setMotion(e.matches||orbitPaused()));
 function size(){
  const box=canvas.getBoundingClientRect(), pixel=Math.min(devicePixelRatio||1,1.75);
  w=box.width;h=box.height;

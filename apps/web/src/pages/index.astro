@@ -1,12 +1,14 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
 import CausticHero from "../components/CausticHero.astro";
+import Reprise from "../components/Reprise.astro";
 import HomeContent from "../components/HomeContent.astro";
 ---
 
 <BaseLayout title="Patryk Opilka — Computer engineering & experiments" description="Explore Patryk Opilka’s computer engineering portfolio, with systems projects, technical writing, a résumé, and notes on hardware and software." fullBleed homeLanding>
   <link slot="head" rel="preload" href="/fonts/italiana-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin />
   <Fragment slot="hero">
+    <Reprise />
     <CausticHero />
     <canvas id="starfall" aria-hidden="true" width="1" height="1"></canvas>
   </Fragment>

@@ -1,7 +1,8 @@
+import { colors } from "./planet-flight.mjs";
+
 // Keep the anchors native. Send the visible orbital layers through this tab
 // just once, so the actual destination can lay out its own type and play it.
 export function setupDeparture(stage) {
-  const colors = { earth: "#5ff6aa", jupiter: "#73f6aa", neptune: "#67efff", saturn: "#e0fc69" };
   const still = matchMedia("(prefers-reduced-motion: reduce), (forced-colors: active)");
 
   // Hold the captured positions while the browser opens the next document.

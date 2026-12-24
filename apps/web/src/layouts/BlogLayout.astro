@@ -1,4 +1,5 @@
 ---
+import Wormhole from "../components/Wormhole.astro";
 import Signature from "../components/Signature.astro";
 import ShareMetadata from "../components/seo/ShareMetadata.astro";
 interface Props {
@@ -40,6 +41,7 @@ const links = [{url:"/blog/",label:"Journal"},{url:"/",label:"Portfolio"},{url:"
   </head>
   <body>
     <a class="skip" href="#main">Skip to content</a>
+    <Wormhole />
     {canonical.pathname === "/blog/" && <Signature />}
     <div class="progress-track" aria-hidden="true"><span id="reading-progress"></span></div>
     <div class="site-shell">

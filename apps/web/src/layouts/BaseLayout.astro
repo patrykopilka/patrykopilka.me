@@ -1,5 +1,6 @@
 ---
 import "../styles/global.scss";
+import Wormhole from "../components/Wormhole.astro";
 import Signature from "../components/Signature.astro";
 import ShareMetadata from "../components/seo/ShareMetadata.astro";
 import GreenConsoleHeader from "../components/GreenConsoleHeader.astro";
@@ -40,6 +41,7 @@ const links = [
     <a class="skip-link" href="#main">
       Skip to content
     </a>
+    {!notFound && <Wormhole home={homeLanding} />}
     {!homeLanding && !notFound && <Signature />}
     <slot name="hero" />
     {showHeader && <GreenConsoleHeader links={links} path={path} />}

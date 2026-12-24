@@ -10,6 +10,8 @@ const {
   showHeader = !homeLanding,
   notFound = false,
 } = Astro.props;
+// Keep Orbital and its footer on one layer during the homepage transition.
+const Screen = homeLanding ? "div" : Fragment;
 const path = Astro.url.pathname;
 const canonical = new URL(path, Astro.site);
 const links = [
@@ -39,22 +41,24 @@ const links = [
     </a>
     <slot name="hero" />
     {showHeader && <GreenConsoleHeader links={links} path={path} />}
-    <main id="main" class:list={["container", { "container--full-bleed": fullBleed }]} tabindex="-1">
-      <slot />
-    </main>
-    <footer class:list={["site-footer", { "site-footer--home": homeLanding }]}>
-      <p>© {new Date().getFullYear()} Patryk Opilka</p>
-      <p>Made with curiosity. Built with Astro.</p>
-      <div class="portfolio-footer-actions">
-        {showHeader && (
-          <button type="button" data-header-motion hidden aria-label="Pause header motion">Pause header motion</button>
-        )}
-        <a href="https://github.com/po63njit">
-          GitHub <span class="arrow-icon" aria-hidden="true"></span>
-        </a>
-      </div>
-      <slot name="footer" />
-    </footer>
+    <Screen class={homeLanding ? "orbital-screen" : undefined}>
+      <main id="main" class:list={["container", { "container--full-bleed": fullBleed }]} tabindex="-1">
+        <slot />
+      </main>
+      <footer class:list={["site-footer", { "site-footer--home": homeLanding }]}>
+        <p>© {new Date().getFullYear()} Patryk Opilka</p>
+        <p>Made with curiosity. Built with Astro.</p>
+        <div class="portfolio-footer-actions">
+          {showHeader && (
+            <button type="button" data-header-motion hidden aria-label="Pause header motion">Pause header motion</button>
+          )}
+          <a href="https://github.com/po63njit">
+            GitHub <span class="arrow-icon" aria-hidden="true"></span>
+          </a>
+        </div>
+        <slot name="footer" />
+      </footer>
+    </Screen>
   </body>
 </html>
 

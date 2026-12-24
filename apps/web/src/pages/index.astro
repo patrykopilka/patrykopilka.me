@@ -6,7 +6,10 @@ import HomeContent from "../components/HomeContent.astro";
 
 <BaseLayout title="Patryk Opilka — Computer engineering & experiments" description="Explore Patryk Opilka’s computer engineering portfolio, with systems projects, technical writing, a résumé, and notes on hardware and software." fullBleed homeLanding>
   <link slot="head" rel="preload" href="/fonts/italiana-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin />
-  <CausticHero slot="hero" />
+  <Fragment slot="hero">
+    <CausticHero />
+    <canvas id="starfall" aria-hidden="true" width="1" height="1"></canvas>
+  </Fragment>
   <HomeContent />
   <div slot="footer" class="orbit-caption">
     <a href="/licenses/solar-orbits.txt">Orbit credits</a>
@@ -14,44 +17,7 @@ import HomeContent from "../components/HomeContent.astro";
   </div>
 
   <script>
-    // Short wheel steps and slow swipes can land nearer the starting screen.
-    // Leave zoomed pages to the browser.
-    function canSnap() {
-      return (window.visualViewport?.scale ?? 1) === 1 &&
-        document.documentElement.scrollHeight <= innerHeight * 2 + 1;
-    }
-
-    function snap(delta: number) {
-      // The root's scroll-behavior also handles reduced motion.
-      window.scrollTo({ top: delta > 0 ? document.documentElement.scrollHeight : 0 });
-    }
-
-    let lastWheel = 0;
-    let distance = 0;
-    window.addEventListener("wheel", event => {
-      if (!event.cancelable || event.defaultPrevented || event.ctrlKey || event.metaKey ||
-          event.shiftKey || event.altKey || Math.abs(event.deltaX) >= Math.abs(event.deltaY) ||
-          !canSnap()) return;
-      event.preventDefault();
-      // Accumulate small trackpad deltas without restarting the animation on every frame.
-      if (event.timeStamp - lastWheel > 180 || event.deltaY * distance < 0) distance = 0;
-      lastWheel = event.timeStamp;
-      const threshold = event.deltaMode === WheelEvent.DOM_DELTA_PIXEL ? 10 : 1;
-      if (Math.abs(distance) >= threshold) return;
-      distance += event.deltaY;
-      if (Math.abs(distance) >= threshold) snap(distance);
-    }, { passive: false });
-
-    let touchStart: number | null = null;
-    window.addEventListener("touchstart", event => {
-      touchStart = event.touches.length === 1 && canSnap() ? scrollY : null;
-    }, { passive: true });
-    window.addEventListener("touchend", event => {
-      if (touchStart === null) return;
-      const delta = scrollY - touchStart;
-      touchStart = null;
-      if (Math.abs(delta) >= 48 && canSnap()) requestAnimationFrame(() => snap(delta));
-    }, { passive: true });
+    import "../scripts/home-scroll.mjs";
   </script>
 </BaseLayout>
 
@@ -59,7 +25,7 @@ import HomeContent from "../components/HomeContent.astro";
   html:root { color-scheme: light dark; }
   @media (min-height: 320px) {
     html:root { scroll-snap-type: y mandatory; }
-    .home-landing > :is(.caustic, main) { scroll-snap-align: start; }
+    .home-landing > :is(.caustic, .orbital-screen) { scroll-snap-align: start; }
     .site-footer--home { scroll-snap-align: end; }
   }
   .home-landing {
@@ -108,7 +74,29 @@ import HomeContent from "../components/HomeContent.astro";
   .home-landing :is(#hero, #orbital):focus { outline: none; }
   #stage .planet-link:focus-visible { scroll-margin-block: 14px; }
   #black-hole-trigger { scroll-margin-block: 8px; }
-  .home-landing > .container--full-bleed {
+  .orbital-screen {
+    position: relative;
+    isolation: isolate;
+    background: var(--bg);
+    display: flex;
+    flex-direction: column;
+    flex: 1 0 auto;
+    min-height: 100dvh;
+  }
+  /* Only overlap the two screens during a flight. At either end the links,
+     fragment targets, and scroll snap points stay in normal document flow. */
+  #starfall { display: none; pointer-events: none; }
+  html[data-starfall] { scroll-snap-type: none; scroll-behavior: auto; }
+  [data-starfall] :is(#hero, .orbital-screen, #starfall) {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100dvh;
+    pointer-events: none;
+  }
+  [data-starfall] #starfall { display: block; z-index: 2; }
+  [data-starfall] #stage :is(.planet-link, #black-hole-trigger) { pointer-events: none; }
+  .orbital-screen > .container--full-bleed {
     display: grid;
     flex: 1 0 auto;
     min-height: 0;

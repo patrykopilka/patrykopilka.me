@@ -96,7 +96,7 @@ async function assertLanding(page, id) {
 for (const [slug, id] of [
   ['endianness', 'byte-lab'],
   ['endianness', companion],
-  ['s390-linux-kernel', '11-further-reading-start-with-the-contract-you-need'],
+  ['s390-linux-kernel', '07-when-it-breaks'],
 ]) {
   test(`a direct link to #${id} stays aligned and visible after fonts load`, async t => {
     const page = await articlePage(t);
@@ -184,3 +184,48 @@ test('the focused contents link stays visible until focus leaves the panel', asy
   assert.equal(await page.evaluate(() => scrollY), y);
   await assertCurrent(page, companion);
 });
+
+for (const javaScriptEnabled of [true, false]) {
+  test(`s390x figures work at phone width with scripting ${javaScriptEnabled ? 'on' : 'off'}`, async t => {
+    const page = await browser.newPage({
+      viewport: { width: 360, height: 760 }, reducedMotion: 'reduce', javaScriptEnabled,
+    });
+    t.after(() => page.close());
+    await page.goto(new URL('/blog/s390-linux-kernel/', site).href);
+    await page.evaluate(() => document.fonts.ready);
+
+    const steps = page.locator('#psw-steps li:visible');
+    const next = page.locator('#s390-lowcore [data-next]');
+    const back = page.locator('#s390-lowcore [data-back]');
+    const input = page.locator('#dat-address');
+    const walker = page.locator('#s390-dat-indices');
+    assert.equal(await steps.count(), javaScriptEnabled ? 1 : 5);
+    assert.equal(await next.isVisible(), javaScriptEnabled);
+    assert.equal(await input.isEditable(), javaScriptEnabled);
+    assert.equal(await input.inputValue(), '0x0000000080123456');
+    assert.deepEqual(await walker.locator('.machine').first().locator('dd b').allTextContents(),
+      ['0x0', '0x0', '0x1', '0x1', '0x23', '0x456']);
+    assert.equal(await walker.locator('button:visible').count(), javaScriptEnabled ? 3 : 0);
+
+    if (javaScriptEnabled) {
+      assert.ok(await back.isDisabled());
+      await next.press('Enter');
+      assert.equal(await page.locator('#s390-lowcore [data-count]').textContent(), '2 of 5');
+      await back.press('Enter');
+      for (let i = 0; i < 4; i++) await next.press('Space');
+      assert.match(await steps.innerText(), /r2 = 4096/);
+      await next.press('Enter');
+      assert.ok(await back.isDisabled());
+
+      await walker.locator('button').nth(1).press('Enter');
+      assert.match(await walker.locator('.note').first().textContent(), /4 table lookups/);
+      await input.fill('xyz');
+      assert.equal(await input.getAttribute('aria-invalid'), 'true');
+      assert.ok(await walker.locator('#dat-error').isVisible());
+      await walker.locator('button').last().click();
+      assert.ok(await walker.locator('#dat-error').isHidden());
+      assert.match(await walker.locator('.note').first().textContent(), /5 table lookups/);
+    }
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  });
+}

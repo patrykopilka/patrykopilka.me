@@ -1,0 +1,56 @@
+---
+import Frame from './S390LedgerFigure.astro';
+const steps = [
+  ['s390', 'Program', 'Issue svc 0 with the read number in r1.', 'r2 · r3 · r4'],
+  ['s390', 'CPU', 'Save the old PSW and load the SVC entry PSW.', '0x140 → 0x1c0'],
+  ['s390', 'Entry', 'Save registers in a kernel stack frame.', 'arch/s390/kernel/entry.S'],
+  ['shared', 'System call', 'Find the file and call vfs_read().', 'fs/read_write.c'],
+  ['shared', 'Page cache', 'Look for the requested bytes.', 'mm/filemap.c'],
+  ['shared', 'Block layer', 'Queue a request for the missing data.', 'block/'],
+  ['shared', 'Disk driver', 'Offer buffers on a virtqueue.', 'drivers/block/virtio_blk.c'],
+  ['s390', 'Transport', 'Notify the host if it needs a kick.', 'drivers/s390/virtio/virtio_ccw.c'],
+  ['host', 'QEMU', 'Read the backing file and post a used buffer.', 'hw/block/virtio-blk.c'],
+  ['s390', 'I/O interrupt', 'Enter the handler and check the queue.', '0x170 → 0x1f0'],
+  ['shared', 'Copy out', 'Copy the requested bytes to the user buffer.', 'mm/filemap.c'],
+  ['s390', 'Return', 'Restore registers and load the return PSW.', 'arch/s390/kernel/entry.S'],
+] as const;
+const roles = {s390: 's390x', shared: 'Shared Linux', host: 'Host'};
+---
+<Frame id="s390-read-route" number="02" title="The route of one read()" label="GUEST → HOST → GUEST"
+  caption="Follow a buffered read of /dev/vda in Lab 3. This path shows a cache miss with an interrupt. The host can satisfy the request from its own cache.">
+  <div class="key" aria-hidden="true">
+    {Object.entries(roles).map(([type, label]) => <span class={type}><i></i>{label}</span>)}
+  </div>
+  <ol class="route" role="list">
+    {steps.map(([type, name, detail, path], index) => (
+      <li class={type}>
+        <b aria-hidden="true">{String(index + 1).padStart(2, '0')}</b>
+        <strong><span class="sr-only">{roles[type]} · </span>{name}</strong>
+        <div>{detail}<small>{path}</small></div>
+        {index === 4 && <aside>Bytes already cached? For this read, skip to 11 ↓</aside>}
+      </li>
+    ))}
+  </ol>
+</Frame>
+<style>
+  .s390 {--ink: var(--accent)}
+  .shared {--ink: var(--fg)}
+  .host {--ink: var(--muted)}
+  .key, .key span {display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1.1rem}
+  .key {font: .78rem/1.4 var(--mono); margin-bottom: 1rem}
+  .key span {gap: .4rem}
+  .key i, .route b {background: var(--ink); color: var(--bg); width: 1.1rem; height: 1.1rem; border-radius: 50%}
+  .host i, .host b {background: var(--bg); border: 1px dashed var(--ink); color: var(--ink); border-radius: 0}
+  ol.route {margin: 0; padding: 0; list-style: none}
+  .route li {position: relative; display: grid; align-items: baseline; grid-template-columns: 2rem 7.5rem 1fr; gap: .15rem .65rem; padding: .55rem 0; margin: 0; font: .94rem/1.45 var(--sans)}
+  .route li:not(:last-child)::before {content: ''; position: absolute; top: .6rem; bottom: -.6rem; left: 1rem; border-left: 1px solid var(--line)}
+  .route b {z-index: 1; display: grid; place-items: center; font: .79rem var(--mono); width: 2rem; height: 2rem}
+  .route strong {color: var(--ink)}
+  small {display: block; margin-top: .2rem; font: .75rem/1.5 var(--mono); color: var(--muted)}
+  aside {grid-column: 3; margin-top: .3rem; padding-top: .3rem; border-top: 1px dashed var(--line); font-style: italic; color: var(--accent)}
+  .sr-only {position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)}
+  @media(max-width: 660px) {
+    .route li {grid-template-columns: 2rem 1fr}
+    .route div, aside {grid-column: 2}
+  }
+</style>

@@ -1,0 +1,30 @@
+---
+import Frame from './S390LedgerFigure.astro';
+const entries = [
+  ['KASLR disabled: CPU has no PRNG', 'This virtual CPU lacks the randomness source the kernel wants for address randomization.'],
+  ['setup: Linux is running under KVM in 64-bit mode', 'The guest recognizes the KVM interface. QEMU is translating instructions in software.'],
+  ['cpu: 2 configured CPUs, 0 standby CPUs', 'Both virtual CPUs are configured. There are no extra CPUs on standby.'],
+  ['Discipline DIAG cannot be used without z/VM', 'This DASD driver mode needs z/VM. Our virtio disk uses a different driver.'],
+  ['virtio_blk virtio0: [vda] 16384 512-byte logical blocks', 'The 8 MiB disk has appeared.'],
+  ['[    3.420732] Run /init as init process\nLAB: reached s390x initramfs PID=1\ns390x', 'The kernel starts /init. The script prints its process ID and the guest architecture.'],
+  ['/sys/block/vda -> ../devices/css0/0.0.0000/0.0.0000/virtio0/block/vda', 'Follow the path through the channel subsystem, subchannel, CCW device and virtio to the disk. The PCI device directory was empty.'],
+  ['block_rq_issue: 253,0 RA 16384 () 0 + 32\nblock_rq_complete: 253,0 RA () 0 + 32', 'The program asked for 4 KiB. Linux issued and completed 16 KiB of readahead.'],
+  ['VAI:  0  1   before\nVAI:  0  2   after', 'In the untraced run, the virtual I/O adapter interrupt count went up by one on the second CPU.'],
+];
+---
+<Frame id="s390-boot-log" number="08" title="The guest says KVM. The host says TCG." label="LABS 2–3 · CONSOLE"
+  caption="Excerpts from two x86-64 runs of QEMU 8.2.2 in software emulation. Long lines are shortened. The before and after labels mark separate snapshots of /proc/interrupts.">
+  <dl>
+    {entries.map(([output, note]) => (
+      <div><dt><samp>{output}</samp></dt><dd>{note}</dd></div>
+    ))}
+  </dl>
+</Frame>
+<style>
+  dl, dd {margin: 0}
+  dl div {display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 1rem; border-top: 1px solid var(--line); padding: .8rem 0}
+  dt {font: .83rem/1.6 var(--mono); overflow-wrap: anywhere}
+  samp {font: inherit; white-space: pre-wrap}
+  dd {font: .94rem/1.5 var(--sans); color: var(--muted)}
+  @media(max-width: 620px) {dl div {grid-template-columns: 1fr; gap: .3rem}}
+</style>

@@ -1,21 +1,164 @@
 ---
 import Frame from './S390LedgerFigure.astro';
+interface Props { number?: string }
+const { number = '01' } = Astro.props;
+
+const user = 'Problem state · DAT on · I/O and external interrupts enabled';
+const kernel = 'Supervisor state · DAT on · I/O and external interrupts masked';
+const entry = ['system_call', kernel];
+const resume = ['0x3ff8a2c41e6', user];
+const steps = [
+  {
+    title: 'The program reaches svc 0',
+    detail: 'Linux has already filled the new PSW slot with the address and mask for kernel entry. The old slot still belongs to an earlier call.',
+    cpu: ['0x3ff8a2c41e4', user],
+    registers: ['r0–r15', 'The caller’s values are live in the CPU.'],
+    highlight: 'cpu',
+  },
+  {
+    title: 'The CPU saves the return address',
+    detail: 'In one interruption the CPU saves the old PSW and loads the new one. Look at the saved address. It points two bytes past svc.',
+    cpu: entry,
+    registers: ['r0–r15', 'No general registers saved yet.'],
+    highlight: 'old',
+  },
+  {
+    title: 'Look at the new PSW',
+    detail: 'The CPU is in supervisor state with a different interrupt mask and an instruction address in Linux. Where are the caller’s registers? Still in the CPU.',
+    cpu: entry,
+    registers: ['r0–r15', 'No general registers saved yet.'],
+    highlight: 'new',
+  },
+  {
+    title: 'Linux builds the stack frame',
+    detail: 'Linux stores r8–r15 in lowcore, switches stacks and saves r0–r7. It copies the high registers and the old PSW into pt_regs on the kernel stack.',
+    cpu: ['__do_syscall', kernel],
+    registers: ['r0–r15 → pt_regs', 'The kernel now has a copy of all 16 values.'],
+    highlight: 'registers',
+  },
+  {
+    title: 'The program resumes',
+    detail: 'On a normal return, Linux restores the registers and loads the return PSW from lowcore at 0x290. Execution picks up two bytes past the original address.',
+    cpu: resume,
+    registers: ['r2 = 4096', 'In this example the full 4 KiB read succeeded.'],
+    highlight: 'cpu',
+  },
+];
 ---
-<Frame id="s390-lowcore" number="01" title="Who saves what on a system call?" label="CONTROL TRANSFER" caption="Offsets are within the prefix area, not global physical addresses. Loading the new PSW does not save all general registers.">
-  <ol>
-    <li><span class="actor">USERSPACE</span><strong>Issue <code>svc</code></strong><span>The running PSW describes the interrupted context.</span></li>
-    <li><span class="actor">PROCESSOR</span><strong>Exchange PSWs through lowcore</strong><div class="slots"><div><code>0x0140</code><br />Save the old PSW</div><div><code>0x01c0</code><br />Load the new PSW</div></div></li>
-    <li><span class="actor">LINUX ENTRY CODE</span><strong>Save general registers</strong><span>Form a <code>pt_regs</code> frame, then hand off to the kernel’s syscall handler.</span></li>
-  </ol>
-  <p class="source"><a href="https://github.com/torvalds/linux/blob/v6.12/arch/s390/include/asm/lowcore.h">Linux v6.12 lowcore layout</a></p>
+<Frame id="s390-lowcore" number={number} title="One system call, two 16-byte PSWs" label="SYSTEM CALL" caption="The user addresses are illustrative. Offsets refer to this CPU’s lowcore. The saved PSW and the kernel entry PSW occupy separate slots.">
+  <div class="psw">
+    <div class="controls" hidden>
+      <button type="button" aria-controls="psw-steps" data-back>Back</button>
+      <span role="status" aria-atomic="true"><span data-count></span><span class="step-announcement"></span></span>
+      <button type="button" aria-controls="psw-steps" data-next>Next step</button>
+    </div>
+    <ol id="psw-steps">
+      {steps.map((step, i) => (
+        <li>
+          <strong>{step.title}</strong>
+          <span>{step.detail}</span>
+          <dl>
+            {[
+              { name: 'PSW in the CPU', value: step.cpu, active: step.highlight !== 'registers' },
+              { name: '0x140 · SVC old PSW', value: i ? resume : ['Previous call', 'Awaiting the next SVC.'], active: step.highlight === 'old' },
+              { name: '0x1c0 · SVC new PSW', value: entry, active: step.highlight === 'new' },
+              { name: 'General registers', value: step.registers, active: step.highlight === 'registers' },
+            ].map(({name, value, active}) => (
+              <div class:list={[{active}]}>
+                <dt>{name}</dt>
+                <dd><b>{value[0]}</b>{value[1]}</dd>
+              </div>
+            ))}
+          </dl>
+        </li>
+      ))}
+    </ol>
+    <div class="sources">
+      Linux v6.12
+      <a href="https://github.com/torvalds/linux/blob/v6.12/arch/s390/include/asm/lowcore.h#L86-L109">Lowcore</a>
+      <a href="https://github.com/torvalds/linux/blob/v6.12/arch/s390/kernel/setup.c#L413-L414">Setup</a>
+      <a href="https://github.com/torvalds/linux/blob/v6.12/arch/s390/kernel/entry.S#L266-L302">Entry and return</a>
+      <a href="https://github.com/torvalds/linux/blob/v6.12/arch/s390/kernel/syscall.c#L123-L134">Dispatch</a>
+    </div>
+  </div>
 </Frame>
+
+<script>
+  document.querySelectorAll('#s390-lowcore .psw').forEach(figure => {
+    const controls = figure.querySelector<HTMLElement>('.controls')!;
+    const back = controls.querySelector<HTMLButtonElement>('[data-back]')!;
+    const next = controls.querySelector<HTMLButtonElement>('[data-next]')!;
+    const count = controls.querySelector('[data-count]')!;
+    const announcement = controls.querySelector('.step-announcement')!;
+    const steps = figure.querySelectorAll('li');
+    let index = 0;
+
+    function showStep(position: number) {
+      index = position;
+      steps.forEach((step, i) => {
+        if (i === index) step.setAttribute('aria-current', 'step');
+        else step.removeAttribute('aria-current');
+      });
+      back.disabled = index === 0;
+      next.textContent = index === steps.length - 1 ? 'Start again' : 'Next step';
+      count.textContent = `${index + 1} of ${steps.length}`;
+      announcement.textContent = `. ${steps[index].querySelector('strong')!.textContent}. ${steps[index].querySelector('span')!.textContent}`;
+    }
+
+    back.addEventListener('click', () => { if (index > 0) showStep(index - 1); });
+    next.addEventListener('click', () => showStep((index + 1) % steps.length));
+    showStep(0);
+    controls.hidden = false;
+  });
+</script>
+
 <style>
-  .actor{font:600 .68rem/1.2 var(--mono,monospace);letter-spacing:.10em}
-  ol{display:grid;grid-template-columns:1fr 1.28fr 1fr;gap:.65rem;list-style:none!important;margin:0!important;padding:0!important}
-  li{min-width:0;display:grid;align-content:start;gap:.4rem;margin:0!important;padding:.6rem;background:rgba(255,255,255,.34);border:1px solid #a5a294;font-size:.86rem;line-height:1.35}
-  li strong{font-size:1rem}
-  .slots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.32rem}
-  .slots div{border-top:1px solid #797669;padding-top:.22rem}
-  @media(max-width:680px){ol{grid-template-columns:1fr}}
-  .source{margin:.6rem 0 0;font:.75rem/1.45 var(--mono,monospace)}
+  .psw { container-type: inline-size; }
+  .controls {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem;
+    font: 500 .83rem/1.4 var(--mono);
+  }
+  .step-announcement {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  button { min-height: 44px; min-width: 5rem; border: 1px solid var(--accent); color: var(--accent); }
+  button[data-next] { min-width: 13ch; background: var(--accent); color: var(--bg); }
+  button:disabled { color: var(--muted); border-color: var(--line); cursor: default; }
+  button:hover:enabled { text-decoration: underline; text-underline-offset: .2em; }
+  .psw ol { margin: 0; padding-left: 1.25rem; }
+  .psw li { padding: 0; margin: .8rem 0; font: .95rem/1.5 var(--sans); }
+  .psw li > strong { display: block; font: 600 1.06rem/1.5 var(--reading); margin-bottom: .35rem; }
+  .psw li:not(:first-child) dl { display: none; }
+  dl { margin: 1rem 0 0; display: grid; gap: .5rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  dl div {
+    padding: .6rem;
+    border: 1px solid var(--line);
+    background: var(--bg);
+  }
+  dl div:first-child, dl div:last-child { grid-column: 1 / -1; }
+  .active { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+  .active b { color: var(--accent); }
+  dt { font: 500 .78rem/1.5 var(--mono); }
+  dd { margin: 0; color: var(--muted); font: .84rem/1.45 var(--sans); }
+  dd b { display: block; font: 600 .92rem/1.45 var(--mono); color: var(--fg); }
+  .sources { display: flex; flex-wrap: wrap; gap: .25rem 1rem; font: .77rem/1.65 var(--mono); }
+  @container (max-width: 24rem) {
+    dl { grid-template-columns: 1fr; }
+    button { min-width: 4rem; }
+  }
+  @media screen {
+    /* Stack the steps in one grid cell to keep the controls and the page still. */
+    .controls:not([hidden]) + ol { display: grid; list-style: none; padding: 0; }
+    .controls:not([hidden]) + ol li { grid-area: 1 / 1; }
+    .controls:not([hidden]) + ol li:not([aria-current]) { visibility: hidden; }
+    .controls:not([hidden]) + ol li dl { display: grid; }
+  }
+  @media print { .controls { display: none; } }
 </style>

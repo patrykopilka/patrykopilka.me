@@ -1,0 +1,46 @@
+---
+import Frame from './S390LedgerFigure.astro';
+const total = 35_023_185;
+const groups = [
+  {label: 'arch/s390 + drivers/s390', lines: 258_870, color: 'var(--accent)'},
+  {label: 'arch/x86', lines: 475_802, color: 'var(--fg)'},
+  {label: 'All other paths', lines: total - 258_870 - 475_802, color: 'var(--other)'},
+];
+const highlights = groups.slice(0, 2).flatMap(({lines, color}) =>
+  Array<string>(Math.round(lines * 1000 / total)).fill(color)
+);
+---
+<Frame id="s390-source-share" number="01" title="Seven lines in every thousand" label="LINUX v6.12"
+  caption="Each square represents about 35,000 of the 35,023,185 lines in regular .c, .h and .S files, including comments and blank lines. The count measures source size.">
+  <div class="share">
+    <svg viewBox="0 0 500 200" aria-hidden="true">
+      <defs>
+        <pattern id="source-grid" patternUnits="userSpaceOnUse" width="10" height="10">
+          <rect width="8" height="8" fill="var(--other)" />
+        </pattern>
+      </defs>
+      <rect width="500" height="200" fill="url(#source-grid)" />
+      {highlights.map((color, index) => (
+        <rect x={index * 10} y="0" width="8" height="8" fill={color} />
+      ))}
+    </svg>
+    <dl>
+      {groups.map(({label, lines, color}) => (
+        <div>
+          <dt><i style={{background: color}}></i>{label}</dt>
+          <dd>{lines.toLocaleString('en-US')} <strong>{(lines / total * 100).toFixed(2)}%</strong></dd>
+        </div>
+      ))}
+    </dl>
+  </div>
+</Frame>
+<style>
+  .share {--other: color-mix(in srgb, var(--fg) 22%, var(--bg))}
+  svg {display: block; width: 100%}
+  dl {margin: 1rem 0 0; font: .83rem/1.5 var(--mono)}
+  dl div, dt, dd {display: flex; align-items: baseline; gap: .45rem}
+  dl div {justify-content: space-between; flex-wrap: wrap; gap: .1rem 1rem; border-top: 1px solid var(--line); padding: .4rem 0}
+  i {height: .85em; width: .85em; flex-shrink: 0}
+  dd {margin: 0 0 0 auto}
+  strong {min-width: 7ch; text-align: right}
+</style>

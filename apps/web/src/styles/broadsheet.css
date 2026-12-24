@@ -245,3 +245,17 @@ a:hover { color: var(--accent); }
   .article-body h2 { font-size: 21pt; }
   .article-body h3 { font-size: 16pt; }
 }
+
+.article-body > details.study {
+  margin: 1.5rem 0;
+  padding: 0 1rem;
+  border-block: 1px solid var(--line);
+}
+.article-body > details.study > summary {
+  cursor: pointer;
+  padding-block: .85rem;
+  font: 600 1rem/1.5 var(--sans);
+  color: var(--accent);
+}
+.article-body > details.study > summary::marker { color: var(--accent); }
+.article-body > details.study > p { font-size: .96em; }

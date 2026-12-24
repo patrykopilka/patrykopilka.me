@@ -431,12 +431,28 @@ test("Longhand keeps the résumé content and contact links without JavaScript",
   for (const { document } of parseHtmlDocuments(read("resume/index.html"))) {
     const main = [...elements(document)].find(node => node.tagName === "main");
     const nodes = [...elements(main)];
-    assert.equal(headingText(nodes.find(node => node.tagName === "h1")), "Patryk Opilka");
+    const heading = nodes.find(node => node.tagName === "h1");
+    assert.equal(headingText(heading), "Patryk Opilka");
+    const monogram = nodes.find(node => node.tagName === "svg" && hasClass(node, "monogram"));
+    const signature = [...elements(heading)].find(node => node.tagName === "svg");
+    assert.ok(monogram && signature);
+    const useHrefs = svg => [...elements(svg)]
+      .filter(node => node.tagName === "use").map(node => attr(node, "href"));
+    const capitals = useHrefs(monogram);
+    assert.equal(capitals.length, 2);
+    assert.equal(new Set(capitals).size, 2);
+    assert.deepEqual(useHrefs(signature), capitals);
+    const definitions = nodes.filter(node => node.tagName === "defs").flatMap(node => [...elements(node)]);
+    for (const href of capitals) {
+      assert.match(href, /^#.+/);
+      assert.ok(definitions.some(node => attr(node, "id") === href.slice(1)), `Missing capital ${href}`);
+    }
     assert.equal(headingText(nodes.find(node => node.tagName === "h2")), "IBM");
     assert.ok(nodes.some(node => node.tagName === "p" && headingText(node) === "A fuller resume is in progress."));
     const links = nodes.filter(node => node.tagName === "a");
     assert.deepEqual(links.map(link => [headingText(link), attr(link, "href")]), [
       ["po63@njit.edu", "mailto:po63@njit.edu"],
+      ["patryk.opilka@ibm.com", "mailto:patryk.opilka@ibm.com"],
       ["About me", "/about/"],
       ["GitHub", "https://github.com/po63njit"],
     ]);

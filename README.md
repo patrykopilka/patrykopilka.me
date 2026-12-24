@@ -6,7 +6,7 @@ The site is built with Astro 7, MDX, TypeScript, and Sass, then served as static
 
 ## Run locally
 
-Use Node.js 24 and npm 11. CI and Cloudflare Pages use the release in [apps/web/.node-version](apps/web/.node-version). Run commands from the repository root.
+Use Node.js 24 and npm 11. CI reads the exact release from [apps/web/.node-version](apps/web/.node-version). Cloudflare Pages has [separate build settings](docs/publication.md#existing-hosting). Run commands from the repository root.
 
 ```bash
 npm ci

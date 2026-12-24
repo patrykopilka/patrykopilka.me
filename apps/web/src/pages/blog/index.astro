@@ -27,7 +27,7 @@ const filters = topicFilters(posts);
   </section>
   {featured ? (
     <>
-      <a class="featured-article" href={`/blog/${featured.slug}/`} aria-labelledby="latest-title">
+      <a class="featured-article" href={`/blog/${featured.id}/`} aria-labelledby="latest-title">
         <div class="section-label">Latest article</div>
         <div class="featured-copy">
           <time datetime={featured.data.date.toISOString()}>

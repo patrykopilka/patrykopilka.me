@@ -4,7 +4,7 @@ import { topicLinks } from "../scripts/blog-topics";
 const published = await getCollection("blog", ({ data }) => !data.draft);
 const destinations = Array.from(new Set([
   "/about/", "/blog/", "/projects/", "/resume/",
-  ...published.map(({ slug }) => `/blog/${slug}/`),
+  ...published.map(({ id }) => `/blog/${id}/`),
   ...topicLinks(published.flatMap(({ data }) => data.tags)).map(({ href }) => href),
 ])).sort();
 ---

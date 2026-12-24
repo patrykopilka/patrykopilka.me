@@ -1,6 +1,6 @@
 # Validation
 
-Run the ordered commands in the [README](../README.md#check-a-change). The [CI workflow](../.github/workflows/ci.yml) uses Node.js 20 and runs on pull requests and pushes to `main`.
+Run the ordered commands in the [README](../README.md#check-a-change). The [CI workflow](../.github/workflows/ci.yml) uses the Node.js version in [apps/web/.node-version](../apps/web/.node-version) and runs on pull requests and pushes to `main`.
 
 ## What the checks cover
 
@@ -61,4 +61,8 @@ Report the commit, commands, and browser/device coverage actually tested. Keep r
 - **`test:build` cannot find `dist/` or sees old content:** run `npm run build:web` first.
 - **A new post fails the route/latest-post tests:** set `BLOG_EXPECT_ARTICLES` as described in [private article publishing](private-articles.md).
 - **Canonical URL assertion fails:** check the `site` value in `apps/web/astro.config.mjs` and the expected domain in `test/build.test.mjs`. The current config does not load `PUBLIC_SITE_URL` overrides from shell or `.env`.
-- **Astro reports legacy content collections:** the repository currently uses `src/content/config.ts`. Migration is separate work; do not change the schema just to hide a warning.
+- **An article route changes after a content update:** the glob loader in `apps/web/src/content.config.ts` uses each entry ID as its route. Keep the explicit frontmatter slug on nested articles.
+
+## Dependency upgrades
+
+Run `npm audit` after a clean install to check both workspaces, including build tools. The root `package.json` overrides the selector dependencies of SVGO 4.1.0 because its version ranges exclude the patched releases. Recheck those ranges when upgrading Astro or SVGO and remove the overrides when upstream includes the fixes.

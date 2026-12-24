@@ -15,6 +15,14 @@ const files = readdirSync(dist, { recursive: true }).filter((p) =>
 );
 const read = (p) => readFileSync(resolve(dist, p), "utf8");
 
+// The CSS minifier can reorder declarations. Require all of them in one rule.
+function assertClassRule(css, name, declarations) {
+  const rules = css.matchAll(new RegExp("\\." + name + "(?:\\[data-astro-cid-[^\\]]+\\])?\\{([^{}]*)\\}", "g"));
+  const matches = Array.from(rules, ([, body]) => body.split(";"));
+  assert.ok(matches.some(rule => declarations.every(d => rule.includes(d))),
+    `Expected .${name} to contain ${declarations.join(", ")}`);
+}
+
 // Independent element checks may visit both renderings together. Heading
 // order, IDs and section links must instead be checked per document.
 function* renderedElements(html) {
@@ -360,8 +368,8 @@ test("Portfolio pages share the Green Console header while Journal output keeps 
   assert.match(styles, /--tip:\s*clamp\(26px,\s*2\.8vw,\s*38px\)/);
   assert.match(styles, /min-inline-size:clamp\(119px,\s*14\.7vw,\s*188px\)/);
   assert.match(styles, /\.console-nav[^{}]* a[^{}]*\{[^{}]*min-inline-size:0;[^{}]*font-size:13px/);
-  assert.match(styles, /\.console-inner[^{}]*\{[^{}]*padding:0 var\(--pad\);min-height:79px/);
-  assert.match(styles, /\.console-nav[^{}]*\{[^{}]*align-self:stretch;align-items:stretch/);
+  assertClassRule(styles, "console-inner", ["padding:0 var(--pad)", "min-height:79px"]);
+  assertClassRule(styles, "console-nav", ["align-self:stretch", "align-items:stretch"]);
   assert.match(styles, /\.console-nav-item[^{}]*\{[^{}]*align-items:stretch/);
   assert.match(styles, /drop-shadow\(0 0 5px/);
   assert.doesNotMatch(styles, /animation:[^};]*phosphor-(?:wordmark|trail)[^};]*infinite/);
@@ -1082,7 +1090,7 @@ test("Projects alone has a click-through matrix canvas and a manual motion toggl
     assert.doesNotMatch(read(path), /data-projects-matrix|data-matrix-toggle/);
   const styles = [...page.matchAll(/<link rel="stylesheet" href="\/([^"]+)"/g)]
     .map((m) => read(m[1])).join("\n");
-  assert.match(styles, /\.project-atmosphere[^{}]*\{[^{}]*position:fixed[^{}]*inset:0[^{}]*pointer-events:none/);
+  assertClassRule(styles, "project-atmosphere", ["position:fixed", "inset:0", "pointer-events:none"]);
 });
 
 function decodeHtmlText(value) {

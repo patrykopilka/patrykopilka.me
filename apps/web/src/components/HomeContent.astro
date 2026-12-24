@@ -16,7 +16,7 @@ const systemsNotes = [
   { slug: "s390-linux-kernel", previewTitle: "The s390x Linux Kernel: From IPL to I/O",
     summary: "Follow Linux on IBM Z from boot to channel I/O and PCIe." },
 ].flatMap(({ slug, previewTitle, summary }) => {
-  const article = posts.find((entry) => entry.slug === slug);
+  const article = posts.find((entry) => entry.id === slug);
   const path = `/blog/${slug}/`;
   if (article) return [{ href: path, title: article.data.title, summary }];
   if (isBranchPreview) return [{ href: `https://patrykopilka.me${path}`, title: previewTitle, summary }];
@@ -90,7 +90,7 @@ const tailTraces = Array.from({ length: 101 }, (_, index) => {
       </ul>
     </section>
   ) : post ? (
-    <a href={`/blog/${post.slug}/`} class="bottom-link">
+    <a href={`/blog/${post.id}/`} class="bottom-link">
       <>
         <span class="eyebrow">Latest field note</span>
         <h2>

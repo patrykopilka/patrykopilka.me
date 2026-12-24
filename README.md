@@ -2,11 +2,11 @@
 
 Personal portfolio and blog at **[patrykopilka.me](https://patrykopilka.me)**.
 
-The site is built with Astro 5, MDX, TypeScript, and Sass, then served as static files by Cloudflare Pages. A separate Hono/Cloudflare Worker provides a small example API. The website does not call or require that API.
+The site is built with Astro 7, MDX, TypeScript, and Sass, then served as static files by Cloudflare Pages. A separate Hono/Cloudflare Worker provides a small example API. The website does not call or require that API.
 
 ## Run locally
 
-Use Node.js 20 (the CI version) and npm 10+. Run commands from the repository root.
+Use Node.js 24 and npm 11. CI and Cloudflare Pages use the release in [apps/web/.node-version](apps/web/.node-version). Run commands from the repository root.
 
 ```bash
 npm ci

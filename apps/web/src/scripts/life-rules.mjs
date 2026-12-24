@@ -67,12 +67,15 @@ export function seedField(cols, rows, previous, oldCols) {
       }
     }
   }
-  if (previous) {
-    const width = Math.min(cols, oldCols);
-    const height = Math.min(rows, previous.length / oldCols);
-    for (let y = 0; y < height; y++) {
-      cells.set(previous.subarray(y * oldCols, y * oldCols + width), y * cols);
-    }
-  }
+  if (previous) copyOverlap(cells, cols, previous, oldCols);
   return cells;
+}
+
+// Use the same origin when resizing the binary grid and its display history.
+export function copyOverlap(cells, cols, previous, oldCols) {
+  const width = Math.min(cols, oldCols);
+  const height = Math.min(cells.length / cols, previous.length / oldCols);
+  for (let y = 0; y < height; y++) {
+    cells.set(previous.subarray(y * oldCols, y * oldCols + width), y * cols);
+  }
 }

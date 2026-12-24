@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { evolve, plant, pointToCell, seedField } from "../src/scripts/life-rules.mjs";
 import { setupHeaderLife } from "../src/scripts/header-life.mjs";
+import { updateAges } from "../src/scripts/life-colors.mjs";
 
 test("all 512 neighborhoods obey B3/S23 without mutating the previous generation", () => {
   for (let mask = 0; mask < 512; mask++) {
@@ -33,6 +34,25 @@ test("the full field starts populated and resizing preserves existing cells", ()
   plant(board, 160, 100, 85, 50);
   const wider = seedField(180, 120, board, 160);
   assert.deepEqual(seedField(160, 100, wider, 180), board);
+});
+
+test("Orbital colors cap at four generations, leave one trace and reset on rebirth", () => {
+  let board = new Uint8Array(25);
+  board.set([1, 1, 1], 11); // A blinker has one stable center and alternating arms.
+  const ages = board.slice();
+  for (let step = 1; step <= 6; step++) {
+    const next = evolve(board, 5, 5);
+    updateAges(ages, board, next);
+    assert.equal(ages[12], Math.min(step + 1, 4));
+    assert.equal(ages[11], step % 2 ? 5 : 1);
+    assert.equal(ages[7], step % 2 ? 1 : 5);
+    board = next;
+  }
+  const empty = new Uint8Array(25);
+  updateAges(ages, board, empty);
+  assert.equal(ages[12], 5);
+  updateAges(ages, empty, empty);
+  assert.ok(!ages.some(Boolean));
 });
 
 test("reduced motion, logo fallback, and header-only planting use the production controller", () => {

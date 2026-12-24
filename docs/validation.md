@@ -23,8 +23,11 @@ With Google Chrome installed, build the site and run `npm --workspace web run pr
 ```sh
 test_tools=$(mktemp -d)
 npm install --prefix "$test_tools" --no-save playwright-core@1.66.1
+NODE_PATH="$test_tools/node_modules" node --test apps/web/test/homepage.browser.cjs
 NODE_PATH="$test_tools/node_modules" node --test apps/web/test/project-gestures.browser.cjs
 ```
+
+The homepage checks cover the full-screen Caustic hero, keyboard focus when entering Orbital, independent motion controls and navigation without JavaScript.
 
 The tests send native touch and keyboard input to headless Chrome. They check a rapid tap after a swipe, pinch zoom with the second finger inside and outside the carousel, and vertical scrolling after a sideways nudge.
 

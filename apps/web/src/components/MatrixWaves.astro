@@ -1,10 +1,12 @@
 ---
 import { createWaveField, moveWaves, wavePath } from "../scripts/matrix-waves";
+interface Props { fieldId?: string }
+const { fieldId } = Astro.props;
 const lines = createWaveField(1200, 800);
 moveWaves(lines, 0);
 ---
 <div class="matrix-waves" data-matrix-waves aria-hidden="true">
-  <svg viewBox="0 0 1200 800" preserveAspectRatio="none" focusable="false">
+  <svg id={fieldId} viewBox="0 0 1200 800" preserveAspectRatio="none" focusable="false">
     {lines.map((points) => <path d={wavePath(points)} />)}
   </svg>
 </div>

@@ -274,7 +274,31 @@ test("homepage ships decorative static waves, no rays, and the MIT notice", () =
   assert.match(read("licenses/wodniack-waves.txt"), /Permission is hereby granted/);
 });
 
-test("only Orbital, Horizon, Signal and Longhand use a full-width layout", () => {
+test("Caustic leads into the complete Orbital homepage with or without JavaScript", () => {
+  for (const { document } of parseHtmlDocuments(read("index.html"))) {
+    const nodes = [...elements(document)];
+    const hero = nodes.find(n => hasClass(n, "caustic"));
+    const header = nodes.find(n => attr(n, "id") === "orbital");
+    const orbit = nodes.find(n => hasClass(n, "home--orbital"));
+    assert.ok(hero && header && orbit);
+    assert.ok(nodes.indexOf(hero) < nodes.indexOf(header) && nodes.indexOf(header) < nodes.indexOf(orbit));
+    assert.ok(hasClass(header, "console-header"));
+    const opening = [...elements(hero)];
+    assert.equal(headingText(opening.find(n => n.tagName === "h1")), "Patryk Opilka");
+    assert.deepEqual(opening.filter(n => n.tagName === "a").map(n => attr(n, "href")),
+      ["/projects/", "/about/", "/resume/", "/blog/", "#orbital"]);
+    assert.ok(opening.some(n => attr(n, "src") === "/images/caustic/trefoil.webp"));
+    assert.ok(opening.some(n => attr(n, "data-caustic-motion") !== undefined));
+    for (const section of [hero, orbit]) {
+      assert.equal([...elements(section)].filter(n => attr(n, "data-matrix-waves") !== undefined).length, 1);
+    }
+    assert.ok([...elements(orbit)].some(n => attr(n, "data-liquid-orbit") !== undefined));
+  }
+  for (const key of ["italiana", "dm-sans"]) assert.match(read(`fonts/${key}-OFL.txt`), /SIL OPEN FONT LICENSE/i);
+  assert.ok(existsSync(resolve(dist, "images/caustic/reflections.png")));
+});
+
+test("only the homepage, Horizon, Signal and Longhand use a full-width layout", () => {
   const home = read("index.html");
   assert.match(home, /<main id="main" class="container container--full-bleed"/);
   assert.match(read("about/index.html"), /<main id="main" class="container container--full-bleed"[^>]*>\s*<section class="horizon"/);

@@ -83,7 +83,7 @@ export function initMatrixWaves(root: HTMLElement) {
   const svg = root.querySelector<SVGSVGElement>("svg");
   if (!svg) return;
   const home = root.closest(".home") || root;
-  const scene = home.querySelector<HTMLElement>("[data-orbit-scene]");
+  const scene = home.querySelector<HTMLElement>("[data-orbit-scene], [data-caustic-motion]");
   const preference = window.matchMedia("(prefers-reduced-motion: reduce)");
   const controller = new AbortController();
   const { signal } = controller;

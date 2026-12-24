@@ -47,7 +47,14 @@ test('short wheel steps snap smoothly both ways and respect reduced motion', asy
   for (const [delta, top] of [[100, 900], [-100, 0]]) {
     await page.evaluate(() => { window.steps = []; });
     await page.mouse.wheel(0, delta);
+    await page.waitForFunction(() => scrollY > innerHeight * .35 && scrollY < innerHeight * .65);
+    const painted = await page.locator('#starfall').evaluate(canvas => {
+      const { data } = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
+      return data.some((channel, index) => index % 4 === 3 && channel > 100);
+    });
+    assert.ok(painted, 'Starfall draws particles in both directions');
     await atScreen(page, top);
+    assert.equal(await page.locator('#starfall').isVisible(), false);
     assert.ok(await page.evaluate(() => window.steps.some(y => y > 0 && y < innerHeight)));
   }
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -55,6 +62,21 @@ test('short wheel steps snap smoothly both ways and respect reduced motion', asy
   await page.mouse.wheel(0, 80);
   await atScreen(page, 900);
   assert.ok(await page.evaluate(() => window.steps.every(y => y === 0 || y === innerHeight)));
+  assert.equal(await page.locator('#starfall').isVisible(), false);
+});
+
+test('Back and Forward during Starfall restore the intended screen and focus', async t => {
+  const page = await openHome(t, 1280, 800, { reducedMotion: 'no-preference', colorScheme: 'dark' });
+  await page.locator('.caustic-scroll').click();
+  await page.waitForFunction(() => scrollY > 240 && scrollY < 480);
+  await page.goBack();
+  await atScreen(page, 0);
+  await page.waitForFunction(() => document.activeElement.id === 'hero');
+  await page.goForward();
+  await atScreen(page, 800);
+  await page.waitForFunction(() => document.activeElement.id === 'orbital');
+  assert.equal(await page.locator('#starfall').isVisible(), false);
+  assert.equal(await page.locator('#orbital').evaluate(el => el.getBoundingClientRect().top), 0);
 });
 
 test('a short swipe between the two screens settles even without a fling', async t => {
@@ -71,6 +93,15 @@ test('a short swipe between the two screens settles even without a fling', async
     await touch('touchEnd');
     await atScreen(page, top);
   }
+  // A collapsing browser toolbar changes viewport height under the finger.
+  await touch('touchStart', 610);
+  for (let i = 1; i <= 6; i++) await touch('touchMove', 610 - i * 20);
+  await page.locator('#starfall').waitFor();
+  await page.setViewportSize({ width: 390, height: 900 });
+  await touch('touchMove', 445);
+  await touch('touchEnd');
+  await atScreen(page, 900);
+  assert.equal(await page.locator('#starfall').isVisible(), false);
 });
 
 test('Page Down and Page Up land on the two screens without scripting', async t => {

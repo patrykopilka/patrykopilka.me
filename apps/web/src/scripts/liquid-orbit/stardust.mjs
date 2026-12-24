@@ -249,6 +249,8 @@ function drawTrails(ctx, centers, { rx, ry }, radius, t, light) {
   });
 }
 
+// Starfall lands on the visible globes, including when their clock is paused.
+export let orbitFrame;
 export function setupStardust(stage, links, scheme) {
   const paths = stage.querySelector("#paths");
   const trails = paths.getContext("2d");
@@ -267,6 +269,7 @@ export function setupStardust(stage, links, scheme) {
     const light = scheme.matches;
     // Repaint on theme changes and resizes even if the clock is paused.
     if (!resized && lastTheme === light && time - lastPaint < 0.033) return;
+    orbitFrame = { centers, radius };
     lastPaint = time;
     lastTheme = light;
     if (resized) {

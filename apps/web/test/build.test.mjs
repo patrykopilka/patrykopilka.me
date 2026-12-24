@@ -272,6 +272,11 @@ test("Caustic links straight to the Orbital canvas with or without JavaScript", 
     const content = [...elements(main)];
     const orbit = content.find(n => attr(n, "id") === "orbital");
     assert.ok(hero && orbit && hasClass(orbit, "home--orbital"));
+    const starfall = nodes.filter(n => attr(n, "id") === "starfall");
+    assert.equal(starfall.length, 1);
+    assert.equal(starfall[0].tagName, "canvas");
+    assert.equal(attr(starfall[0], "aria-hidden"), "true");
+    assert.ok(!nodes.some(n => ["gallery", "preview", "browse"].includes(attr(n, "id"))));
     assert.ok(nodes.indexOf(hero) < nodes.indexOf(main));
     assert.equal(attr(orbit, "tabindex"), "-1");
     const opening = [...elements(hero)];

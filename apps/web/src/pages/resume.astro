@@ -24,7 +24,7 @@ import { ibmExperience } from "../data/experience";
         <use href="#resume-o" x="142"/>
         <path stroke-width="2.5" d="M38 129Q110 118 231 124Q203 124 147 132"/>
       </svg>
-      <header><span>Résumé</span><span>In progress</span></header>
+      <header>Résumé</header>
       <h1 id="resume-title">
         <span>Patryk Opilka</span>
         <svg aria-hidden="true" viewBox="0 0 769 142">
@@ -75,7 +75,6 @@ import { ibmExperience } from "../data/experience";
         </div>
         <p>{ibmExperience.summary}</p>
       </section>
-      <p>A fuller resume is in progress.</p>
       <nav aria-label="Résumé links">
         <a href="/about/">About me</a>
         <a href="https://github.com/po63njit" target="_blank" rel="noreferrer">GitHub</a>
@@ -149,12 +148,11 @@ import { ibmExperience } from "../data/experience";
     width: min(9.5rem, var(--paper-margin) - 3.25rem);
     transform: rotate(-5deg);
   }
-  header, address, nav, .entry-heading {
+  address, nav, .entry-heading {
     display: flex;
     align-items: center;
     flex-wrap: wrap;
   }
-  header { column-gap: 1.6rem; }
   h1, h2, p { margin: 0; text-wrap: pretty; }
   h1, h2 {
     position: relative;

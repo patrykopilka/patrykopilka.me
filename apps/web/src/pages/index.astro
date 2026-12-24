@@ -97,6 +97,13 @@ import HomeContent from "../components/HomeContent.astro";
   .home-landing :is(.site-footer--home, .planet-link) {
     text-shadow: 0 0 3px var(--bg), 0 0 6px var(--bg);
   }
+  .home-landing .planet-link strong {
+    background: var(--bg);
+    box-shadow: 0 0 6px 3px var(--bg);
+  }
+  .home-landing .orbital-up {
+    background: radial-gradient(closest-side, var(--bg) 45%, transparent);
+  }
   .home-landing :is(#hero, #orbital):focus { outline: none; }
   #stage .planet-link:focus-visible { scroll-margin-block: 14px; }
   #black-hole-trigger { scroll-margin-block: 8px; }
@@ -113,6 +120,7 @@ import HomeContent from "../components/HomeContent.astro";
     margin: 0 auto;
     border-top-color: var(--line);
     color: var(--muted);
+    background: color-mix(in srgb, var(--bg) 80%, transparent);
     padding-block: 14px max(14px, env(safe-area-inset-bottom));
   }
   .site-footer--home a { color: var(--accent); margin-left: 0; }

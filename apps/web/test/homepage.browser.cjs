@@ -172,6 +172,32 @@ test('Orbital follows system colors and repaints Halo while paused', async t => 
   assert.equal(await page.locator('#stage').getAttribute('data-motion'), 'paused');
 });
 
+test('Orbital uses Firefly without a picker and repaints paused cells on a system theme change', async t => {
+  const { firefly } = await import('../src/scripts/life-colors.mjs');
+  const page = await openHome(t, 1440, 900, { path: '/#orbital', colorScheme: 'dark' });
+  const life = page.locator('[data-orbital-life]');
+  assert.equal(await page.locator('#life-colors, [data-life-colors]').count(), 0);
+  const checkColors = async palette => {
+    const colors = await life.evaluate(canvas => {
+      const { data } = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
+      const pixels = new DataView(data.buffer);
+      const visible = new Set();
+      for (let i = 0; i < data.length; i += 4) {
+        if (data[i + 3]) visible.add(pixels.getUint32(i) >>> 8);
+      }
+      return [...visible].map(rgb => '#' + rgb.toString(16).padStart(6, '0'));
+    });
+    assert.ok(colors.length > 1, 'reduced motion starts with multiple cell ages');
+    for (const color of colors) assert.ok(palette.includes(color), color);
+  };
+  await checkColors(firefly.dark);
+  const dark = await frame(life);
+  await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+  await page.waitForFunction(last => document.querySelector('[data-orbital-life]').toDataURL() !== last, dark);
+  await checkColors(firefly.light);
+  assert.equal(await page.locator('#stage').getAttribute('data-motion'), 'paused');
+});
+
 for (const [width, height] of [[1440, 900], [390, 844], [320, 640]]) {
   test(`Orbital grows Life at the pointer and pauses both canvases at ${width}×${height}`, async t => {
     const page = await openHome(t, width, height, { path: '/#orbital' });

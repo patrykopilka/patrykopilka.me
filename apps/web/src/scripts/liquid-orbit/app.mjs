@@ -4,6 +4,7 @@ import {orbitBounds,orbitClearance} from "./geometry.mjs";
 import {initBlackHole} from "./black-hole.mjs";
 import {setupStardust} from "./stardust.mjs";
 import {setupOrbitalLife} from "../orbital-life.mjs";
+import {setupDeparture} from "../planet-departure.mjs";
 const trigger=document.getElementById("black-hole-trigger"), journeyStatus=document.getElementById("journey-status");
 let holeHover=false,journey=null,navTimer=0;
 const stage=document.getElementById("stage"), canvas=document.getElementById("core"), c=canvas.getContext("2d");
@@ -73,6 +74,7 @@ function draw(){
 }
 function tick(now){
  frame=0;if(paused||document.hidden||!inView){last=0;return;}
+ if("departing" in stage.dataset){last=0;frame=requestAnimationFrame(tick);return;}
  const dt=last?Math.min(.045,(now-last)/1000):.016;last=now;
  time+=dt;const target=Number(isOpening());
  [opening,openingVelocity]=stepMass(opening,target?openingVelocity:Math.min(0,openingVelocity),target,dt);
@@ -95,5 +97,6 @@ const resizeObserver=new ResizeObserver(size);
 resizeObserver.observe(canvas);
 resizeObserver.observe(stage);
 for(const link of planetLinks)resizeObserver.observe(link);
+setupDeparture(stage);
 motion.hidden=false;trigger.hidden=false;
 size();setMotion(paused);

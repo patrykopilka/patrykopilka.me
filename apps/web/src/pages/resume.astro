@@ -201,12 +201,13 @@ import { ibmExperience } from "../data/experience";
     column-gap: clamp(1.2rem, 3.4vw, 2.8rem);
     row-gap: var(--spacing);
   }
+  nav { color: var(--navy); }
   a {
     max-width: 100%;
     padding-block: calc(.25 * var(--spacing));
     margin-block: calc(-.25 * var(--spacing));
     color: inherit;
-    text-decoration: underline 1px #0008;
+    text-decoration: underline 1px color-mix(in srgb, currentColor 53.33%, transparent);
     text-underline-offset: .18em;
   }
   a:hover { color: var(--navy); text-decoration-color: currentColor; }

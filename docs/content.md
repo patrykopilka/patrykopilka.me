@@ -23,7 +23,9 @@ The existing Hello World note remains at `apps/web/src/content/blog/hello-world.
 
 The collection schema requires `title` and `date`. New private manuscripts also require an explicit `slug` and `draft: false` before the production importer will accept them. The private `published.json` manifest is the publication allowlist; drafts must not appear there.
 
-The homepage links to `/blog/` from the Journal menu item and the Writing planet. When all three Linux on IBM Z articles are published, the Journal features them in reading order. The other notes appear below, newest first. If any part is missing, the latest article leads and all remaining posts appear in date order. The series order and short teasers live in `apps/web/src/scripts/journal.mjs`. The articles supply their titles, dates and reading times.
+The homepage links to `/blog/` from the Journal menu item and the Writing planet. When all three Linux on IBM Z articles are published, the Journal features them in reading order. If the newest standalone article has a later publication date than every part, it appears once above the series under “Latest article”. A tied date keeps the series first. Remaining notes appear below, newest first.
+
+If any part is missing, the latest article leads and all remaining posts appear in date order. The series order and short teasers live in `apps/web/src/scripts/journal.mjs`. The articles supply their titles, dates and reading times.
 
 Tags create static, shareable topic pages under `/blog/topics/<tag>/` from published articles only. Each matching article has its own entry, including series parts. The Journal and each article link to those pages. Reuse existing tag spellings when writing about the same subject. Future dates do **not** schedule publication. A manifest-listed article with `draft: false` appears on the next successful production build.
 

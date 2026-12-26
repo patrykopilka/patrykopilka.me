@@ -116,7 +116,7 @@ function verifyListing(page, route, articles, topics) {
   if (features !== (route === '/blog/' ? 1 : 0))
     throw new Error('Unexpected Journal feature count.');
   const missing = new Set(articles);
-  for (const article of [...page.featuredLinks, ...page.seriesLinks, ...page.resultLinks]) {
+  for (const article of [...page.featuredLinks, ...page.latestLinks, ...page.seriesLinks, ...page.resultLinks]) {
     if (!missing.delete(article))
       throw new Error('Unexpected or duplicate article result.');
   }

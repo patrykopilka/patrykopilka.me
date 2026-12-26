@@ -791,14 +791,24 @@ test("rendered portfolio and journal navigation use direct directory URLs", () =
     assert.match(read(`${section}/index.html`), new RegExp(`href="/${section}/" aria-current="page"`));
   }
   const journal = read("blog/index.html");
-  const { featuredLinks, seriesLinks, resultLinks } = parseBlogPage(journal);
+  const { featuredLinks, latestLinks, seriesLinks, resultLinks } = parseBlogPage(journal);
   const articles = files.filter(path => /^blog\/[^/]+\/index\.html$/.test(path));
   const routes = articles.map(path => "/" + path.replace(/index\.html$/, ""));
   const series = ["/blog/s390-linux-kernel/", "/blog/running-linux-on-ibm-z/", "/blog/ibm-z-troubleshooting/"];
   const complete = series.every(route => routes.includes(route));
   assert.deepEqual(seriesLinks, complete ? series : [], "Only the complete series appears in reading order");
   assert.equal(featuredLinks.length, complete ? 0 : 1, "Exactly one series or standalone feature");
-  assert.deepEqual([...featuredLinks, ...seriesLinks, ...resultLinks].sort(), routes.sort());
+  assert.deepEqual([...featuredLinks, ...latestLinks, ...seriesLinks, ...resultLinks].sort(), routes.sort());
+  if (complete) {
+    const dates = new Map(routes.map(route => {
+      const { meta } = headMetadata(read(route.slice(1) + "index.html"));
+      return [route, Date.parse(meta["article:published_time"])];
+    }));
+    const lastPart = Math.max(...series.map(route => dates.get(route)));
+    const latest = Math.max(...dates.values());
+    assert.equal(latestLinks.length, latest > lastPart ? 1 : 0);
+    if (latestLinks.length) assert.equal(dates.get(latestLinks[0]), latest);
+  }
   if (files.includes("blog/endianness/index.html")) {
     assert.match(journal, /href="\/blog\/endianness\/"/);
   }
@@ -932,6 +942,7 @@ test("topic links generate static filtered pages and preserve every matching art
     }
     if (route !== '/blog/') {
       assert.deepEqual(page.featuredLinks, [], route);
+      assert.deepEqual(page.latestLinks, [], route);
       assert.deepEqual(page.seriesLinks, [], route);
       assert.deepEqual(page.resultLinks.sort(), byTopic.get(route).sort(), route);
     }

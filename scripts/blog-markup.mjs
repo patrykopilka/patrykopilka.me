@@ -192,6 +192,19 @@ function featuredRoute(feature, maps) {
   return localRoute(href);
 }
 
+function latestRoute(section, maps) {
+  const anchors = children(section, 'a', 'lead');
+  if (anchors.length !== 1 || hasExtraLink(section, maps, anchors))
+    throw new Error('Expected one latest article link.');
+  const [link] = anchors;
+  const titles = children(link, 'div').flatMap(copy => children(copy, 'h2'));
+  if (titles.length !== 1 || hiddenFromOutline(titles[0]) || !text(titles[0], { skipDecoration: true }).trim())
+    throw new Error('Missing latest article title.');
+  const id = attr(titles[0], 'id');
+  if (!id || attr(link, 'aria-labelledby') !== id) throw new Error('Invalid latest article label.');
+  return rowRoute(link, link);
+}
+
 function seriesRoutes(section, maps) {
   const spreads = children(section, 'div', 'series-spread');
   const lists = spreads.flatMap(spread => children(spread, 'ol', 'series-list'));
@@ -268,7 +281,7 @@ function readPage(document, scriptingEnabled, path) {
     node.tagName === 'meta' && tokens(attr(node, 'property')?.toLowerCase()).includes('og:type'));
 
   const maps = linkedMapNames(document);
-  const links = [], topicLinks = [], featuredLinks = [], seriesLinks = [], resultLinks = [], headings = [];
+  const links = [], topicLinks = [], featuredLinks = [], latestLinks = [], seriesLinks = [], resultLinks = [], headings = [];
   function visit(node, inArticle, inTopics, disabled) {
     if (!node.tagName) return;
     if (node.namespaceURI !== root.namespaceURI) {
@@ -293,7 +306,13 @@ function readPage(document, scriptingEnabled, path) {
       }
       for (const feature of children(node, 'a', 'featured-article'))
         featuredLinks.push(featuredRoute(feature, maps));
-      for (const section of children(node, 'section', 'featured-series')) {
+      const series = children(node, 'section', 'featured-series');
+      for (const section of children(node, 'section', 'newest')) {
+        if (latestLinks.length || !series.length || node.childNodes.indexOf(section) > node.childNodes.indexOf(series[0]))
+          throw new Error('The latest article must appear once before the featured series.');
+        latestLinks.push(latestRoute(section, maps));
+      }
+      for (const section of series) {
         if (seriesLinks.length) throw new Error('Duplicate featured series.');
         seriesLinks.push(...seriesRoutes(section, maps));
       }
@@ -321,6 +340,7 @@ function readPage(document, scriptingEnabled, path) {
     links,
     topicLinks,
     featuredLinks,
+    latestLinks,
     seriesLinks,
     resultLinks,
   };

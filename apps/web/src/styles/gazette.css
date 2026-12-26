@@ -203,6 +203,39 @@ h2 {
 }
 .featured-copy p { font-size: clamp(1rem, 1.34vw, 1.3rem); }
 
+/* A newer standalone article leads without repeating the series illustration. */
+.newest { container-type: inline-size; }
+.newest .lead {
+  display: grid;
+  grid-template-columns: minmax(0, .98fr) minmax(0, 1.1fr) auto;
+  gap: 3cqw;
+  align-items: center;
+  padding: clamp(1rem, 1.9cqw, 1.6rem) 0 .2rem;
+}
+.newest .lead:not(:has(p)) { grid-template-columns: minmax(0, 1fr) auto; }
+.newest time { display: block; font: 400 clamp(.77rem, 1.05cqw, .86rem)/1.42 var(--mono); }
+.newest h2 {
+  font: 600 clamp(1.75rem, 3.08cqw, 2.85rem)/1.15 var(--book);
+  letter-spacing: -.05em;
+  margin: .21em 0 0;
+  text-align: left;
+}
+.newest p { font: 400 clamp(1rem, 1.5cqw, 1.2rem)/1.52 var(--book); text-wrap: pretty; }
+.newest svg { width: 1.44rem; color: var(--accent); height: auto; }
+.newest .lead:hover { text-decoration: none; }
+.newest .lead:is(:hover, :focus-visible) h2 {
+  color: var(--accent);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: .16em;
+}
+@container (width <= 48rem) {
+  .newest .lead { grid-template-columns: minmax(0, 1fr) auto; gap: .55rem 1rem; }
+  .newest p { grid-column: 1 / -1; }
+  .newest h2 { font-size: clamp(1.55rem, 6.9cqw, 2.05rem); }
+  .newest svg { align-self: start; width: 1rem; grid-column: 2; grid-row: 1; margin-top: .12rem; }
+}
+
 .journal-note {
   margin-top: calc(clamp(32px, 4vw, 64px) - var(--space));
   border-top: 1px solid var(--line);

@@ -216,8 +216,8 @@ h2 {
 
 /* Let the columns stack sooner when readers enlarge the text. */
 @container (width > 62em) {
-  main:has(.older-posts) { grid-template-columns: minmax(0, 2.42fr) minmax(0, 1fr); }
-  .older-posts { padding-left: var(--space); border-left: 1px solid var(--ink); }
+  main:has(.featured-article + .older-posts) { grid-template-columns: minmax(0, 2.42fr) minmax(0, 1fr); }
+  .featured-article + .older-posts { padding-left: var(--space); border-left: 1px solid var(--ink); }
   main:not(:has(.older-posts)) .featured-article { max-width: 960px; width: 100%; margin-inline: auto; }
 }
 @container (width <= 62em) {
@@ -226,6 +226,23 @@ h2 {
   .featured-article h2 { font-size: clamp(2.4rem, 5vw, 3.6rem); }
   .older-posts { display: grid; grid-template-columns: 1.6fr 1fr; column-gap: var(--space); }
   .older-posts article + article { border: 0; margin-top: 0; }
+}
+/* A series spans the page, with the remaining notes in a row underneath. */
+.featured-series + .older-posts h2 { font-size: clamp(1.44rem, 2vw, 1.95rem); margin-bottom: 0; }
+.featured-series + .older-posts p { margin-top: .45em; }
+@container (width > 37.125em) {
+  .featured-series + .older-posts {
+    display: grid;
+    grid-template-columns: 1.65fr 1fr;
+    gap: 1.2rem var(--space);
+  }
+  .featured-series + .older-posts article { margin: 0; padding: 0; border: 0; }
+  .featured-series + .older-posts article:nth-of-type(even) {
+    padding-left: var(--space);
+    border-left: 1px solid var(--line);
+  }
+  .featured-series + .older-posts article:only-of-type { grid-column: 1 / -1; }
+  .featured-series + .older-posts h2 a { min-height: 0; }
 }
 @container (width <= 44em) {
   h1 span { display: block; }

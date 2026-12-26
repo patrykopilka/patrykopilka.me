@@ -253,9 +253,9 @@ test("the Journal index includes the public note", () => {
   assert.match(read("blog/index.html"), /href="\/blog\/hello-world\/"/);
 });
 
-test("Gazette exposes topics without scripting and only shows a column for existing notes", () => {
+test("Gazette exposes topics without scripting and lists earlier notes only when present", () => {
   const html = read("blog/index.html");
-  const { resultLinks } = parseBlogPage(html);
+  const { resultLinks, seriesLinks } = parseBlogPage(html);
   for (const { document } of parseHtmlDocuments(html)) {
     const nodes = [...elements(document)];
     const topics = nodes.find(node => node.tagName === "details" && hasClass(node, "topics"));
@@ -263,7 +263,7 @@ test("Gazette exposes topics without scripting and only shows a column for exist
     assert.ok(topics.childNodes.some(node => node.tagName === "nav" && hasClass(node, "journal-topics")));
     assert.equal(nodes.some(node => hasClass(node, "older-posts")), resultLinks.length > 0);
 
-    const lead = nodes.find(node => hasClass(node, "featured-article"));
+    const lead = nodes.find(node => hasClass(node, seriesLinks.length ? "featured-series" : "featured-article"));
     const label = attr(lead, "aria-labelledby");
     assert.ok(label && [...elements(lead)].some(node => node.tagName === "h2" && attr(node, "id") === label));
     const illustration = [...elements(lead)].find(node => node.tagName === "img");
@@ -791,11 +791,14 @@ test("rendered portfolio and journal navigation use direct directory URLs", () =
     assert.match(read(`${section}/index.html`), new RegExp(`href="/${section}/" aria-current="page"`));
   }
   const journal = read("blog/index.html");
-  const { featuredLinks, resultLinks } = parseBlogPage(journal);
-  assert.equal(featuredLinks.length, 1, "Journal must have one featured article");
+  const { featuredLinks, seriesLinks, resultLinks } = parseBlogPage(journal);
   const articles = files.filter(path => /^blog\/[^/]+\/index\.html$/.test(path));
-  assert.deepEqual([...featuredLinks, ...resultLinks].sort(),
-    articles.map(path => "/" + path.replace(/index\.html$/, "")).sort());
+  const routes = articles.map(path => "/" + path.replace(/index\.html$/, ""));
+  const series = ["/blog/s390-linux-kernel/", "/blog/running-linux-on-ibm-z/", "/blog/ibm-z-troubleshooting/"];
+  const complete = series.every(route => routes.includes(route));
+  assert.deepEqual(seriesLinks, complete ? series : [], "Only the complete series appears in reading order");
+  assert.equal(featuredLinks.length, complete ? 0 : 1, "Exactly one series or standalone feature");
+  assert.deepEqual([...featuredLinks, ...seriesLinks, ...resultLinks].sort(), routes.sort());
   if (files.includes("blog/endianness/index.html")) {
     assert.match(journal, /href="\/blog\/endianness\/"/);
   }
@@ -929,6 +932,7 @@ test("topic links generate static filtered pages and preserve every matching art
     }
     if (route !== '/blog/') {
       assert.deepEqual(page.featuredLinks, [], route);
+      assert.deepEqual(page.seriesLinks, [], route);
       assert.deepEqual(page.resultLinks.sort(), byTopic.get(route).sort(), route);
     }
   }

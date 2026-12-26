@@ -112,10 +112,11 @@ function verifyListing(page, route, articles, topics) {
   // Keep checking all links for stale routes, including links outside the list.
   const expected = new Set(['/blog/', ...topics.keys(), ...articles]);
   for (const links of page.linksByMode) verifyBlogLinks(links, expected, route);
-  if (page.featuredLinks.length !== (route === '/blog/' ? 1 : 0))
-    throw new Error('Unexpected featured article count.');
+  const features = page.featuredLinks.length + (page.seriesLinks.length ? 1 : 0);
+  if (features !== (route === '/blog/' ? 1 : 0))
+    throw new Error('Unexpected Journal feature count.');
   const missing = new Set(articles);
-  for (const article of [...page.featuredLinks, ...page.resultLinks]) {
+  for (const article of [...page.featuredLinks, ...page.seriesLinks, ...page.resultLinks]) {
     if (!missing.delete(article))
       throw new Error('Unexpected or duplicate article result.');
   }

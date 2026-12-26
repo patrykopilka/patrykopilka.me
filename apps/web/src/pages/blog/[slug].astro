@@ -7,6 +7,7 @@ import MemoryDiagram from "../../components/blog/MemoryDiagram.astro";
 import ArticleTable from "../../components/blog/ArticleTable.astro";
 import SectionHeading from "../../components/blog/SectionHeading.astro";
 import { articleOutline } from "../../scripts/article-outline.mjs";
+import { journalDate, readingMinutes } from "../../scripts/journal.mjs";
 import { getCollection, render } from "astro:content";
 
 export async function getStaticPaths() {
@@ -19,14 +20,12 @@ const { Content, headings } = await render(post);
 const { title, date, description, tags, hero } = post.data;
 const byteOrder = hero?.kind === "byte-order";
 const outline = articleOutline(headings);
-const readMinutes = Math.ceil((post.body ?? "").split(/\s+/).length / 220);
+const readMinutes = readingMinutes(post.body);
 const author = "Patryk Opilka";
 const published = date.toISOString();
 const headline = byteOrder ? `${hero.titleLines.join("")}.` : title;
 const subtitle = headline.match(/^(.+?:)\s+(.+)$/);
-const dateLabel = date.toLocaleDateString("en-US", {
-  month: "long", day: "numeric", year: "numeric", timeZone: "UTC",
-});
+const dateLabel = journalDate(date);
 ---
 <BlogLayout
   title={`${title} — Patryk Opilka`}

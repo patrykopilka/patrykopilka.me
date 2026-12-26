@@ -155,29 +155,33 @@ function linkedMapNames(document) {
   return names;
 }
 
-// The title link must be the only live link anywhere in its result row.
-function hasExtraLink(node, maps, title) {
+// Only the expected title links may be live inside a result row or feature.
+function hasExtraLink(node, maps, allowed = []) {
   return node.childNodes.some(child => {
     if (!child.tagName || child.tagName === 'template' || inactive(child)) return false;
-    if (child !== title && linkHref(child) !== undefined) return true;
+    if (!allowed.includes(child) && linkHref(child) !== undefined) return true;
     if (child.tagName === 'img') {
       const ref = attr(child, 'usemap');
       if (ref?.includes('#') && maps.has(ref.slice(ref.indexOf('#') + 1))) return true;
     }
-    return hasExtraLink(child, maps, title);
+    return hasExtraLink(child, maps, allowed);
   });
+}
+
+function rowRoute(row, anchor) {
+  const slug = attr(row, 'data-article-slug');
+  const route = localRoute(attr(anchor, 'href'));
+  if (!slug || route !== `/blog/${slug}/`) throw new Error('Invalid article result.');
+  return route;
 }
 
 function resultRoute(row, maps) {
   const headings = children(row, 'h2');
   const anchors = headings.length === 1 ? children(headings[0], 'a') : [];
-  const slug = attr(row, 'data-article-slug');
   if (anchors.length !== 1 || !text(anchors[0], { skipDecoration: true }).trim())
     throw new Error('Missing article title link.');
-  if (hasExtraLink(row, maps, anchors[0])) throw new Error('Duplicate article link.');
-  const route = localRoute(attr(anchors[0], 'href'));
-  if (!slug || route !== `/blog/${slug}/`) throw new Error('Invalid article result.');
-  return route;
+  if (hasExtraLink(row, maps, anchors)) throw new Error('Duplicate article link.');
+  return rowRoute(row, anchors[0]);
 }
 
 function featuredRoute(feature, maps) {
@@ -186,6 +190,30 @@ function featuredRoute(feature, maps) {
   if (headings.length !== 1 || !text(headings[0], { skipDecoration: true }).trim() || !href || hasExtraLink(feature, maps))
     throw new Error('Invalid featured article.');
   return localRoute(href);
+}
+
+function seriesRoutes(section, maps) {
+  const spreads = children(section, 'div', 'series-spread');
+  const lists = spreads.flatMap(spread => children(spread, 'ol', 'series-list'));
+  const parts = lists.length === 1 ? children(lists[0], 'li') : [];
+  if (parts.length !== 3) throw new Error('Incomplete featured series.');
+  const anchors = parts.map(part => children(part, 'a', 'part')[0]);
+  if (hasExtraLink(section, maps, anchors)) throw new Error('Duplicate series link.');
+  return parts.map((part, i) => {
+    const anchor = anchors[i];
+    if (!anchor) throw new Error('Missing series link.');
+    const numbers = children(anchor, 'span', 'serial');
+    const titles = children(anchor, 'div', 'piece').flatMap(piece => children(piece, 'h3'));
+    if (titles.length !== 1 || hiddenFromOutline(titles[0]) || !text(titles[0], { skipDecoration: true }).trim())
+      throw new Error('Missing series title.');
+    if (numbers.length !== 1 || hiddenFromOutline(numbers[0]) ||
+        text(numbers[0], { skipDecoration: true }).trim() !== `Part ${String(i + 1).padStart(2, '0')}`)
+      throw new Error('Invalid series part number.');
+    const number = attr(numbers[0], 'id'), title = attr(titles[0], 'id');
+    if (!number || !title || attr(anchor, 'aria-labelledby') !== `${number} ${title}`)
+      throw new Error('Invalid series link label.');
+    return rowRoute(part, anchor);
+  });
 }
 
 function topicLink(anchor, href, includeFallback) {
@@ -240,7 +268,7 @@ function readPage(document, scriptingEnabled, path) {
     node.tagName === 'meta' && tokens(attr(node, 'property')?.toLowerCase()).includes('og:type'));
 
   const maps = linkedMapNames(document);
-  const links = [], topicLinks = [], featuredLinks = [], resultLinks = [], headings = [];
+  const links = [], topicLinks = [], featuredLinks = [], seriesLinks = [], resultLinks = [], headings = [];
   function visit(node, inArticle, inTopics, disabled) {
     if (!node.tagName) return;
     if (node.namespaceURI !== root.namespaceURI) {
@@ -265,6 +293,10 @@ function readPage(document, scriptingEnabled, path) {
       }
       for (const feature of children(node, 'a', 'featured-article'))
         featuredLinks.push(featuredRoute(feature, maps));
+      for (const section of children(node, 'section', 'featured-series')) {
+        if (seriesLinks.length) throw new Error('Duplicate featured series.');
+        seriesLinks.push(...seriesRoutes(section, maps));
+      }
       for (const section of children(node, 'section', 'older-posts'))
         for (const row of children(section, 'article')) resultLinks.push(resultRoute(row, maps));
     }
@@ -289,6 +321,7 @@ function readPage(document, scriptingEnabled, path) {
     links,
     topicLinks,
     featuredLinks,
+    seriesLinks,
     resultLinks,
   };
 }

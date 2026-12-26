@@ -213,14 +213,19 @@ const featured = '<a class="featured-article featured-text-only" href="/blog/hel
 const row = (route, href = route) => `<article data-article-slug="${route.split('/')[2]}"><h2>${linkTo(href)}</h2></article>`;
 const results = routes => routes.length ? `<section class="older-posts">${routes.map(route => row(route)).join('')}</section>` : '';
 
-function syntheticBuild(t, env = production) {
-  const { status, directory, copiedScript, selection } = runPreparation(t, { env });
+function syntheticBuild(t, env = production, slugs = [entry.slug]) {
+  const responseBodies = responses();
+  const entries = slugs.map(slug => ({ slug, file: `published/${slug}.mdx` }));
+  responseBodies[manifestURL] = encodedFile(manifest(entries));
+  for (const { slug, file } of entries)
+    responseBodies[`${base}/contents/${file}?ref=${sha}`] = encodedFile(article.replace('slug: example', `slug: ${slug}`));
+  const { status, directory, copiedScript, selection } = runPreparation(t, { env, responseBodies });
   assert.equal(status, 0);
   const dist = join(directory, 'apps/web/dist');
   const articles = ['/blog/hello-world/'];
   if (existsSync(selection)) {
-    assert.equal(readFileSync(selection, 'utf8'), '["example"]');
-    articles.push('/blog/example/');
+    assert.deepEqual(JSON.parse(readFileSync(selection, 'utf8')), slugs);
+    articles.push(...slugs.map(slug => `/blog/${slug}/`));
   }
   const intro = '/blog/topics/intro/';
   const routes = ['/blog/', intro, ...articles];
@@ -271,6 +276,34 @@ function syntheticBuild(t, env = production) {
   }
   return { verify, expectRejections, dist, index, topic, page, sitemap, selection };
 }
+
+test('the Journal can feature a complete series once while topics keep ordinary rows', async (t) => {
+  const slugs = ['one', 'two', 'three'];
+  const { verify, expectRejections, index, topic } = syntheticBuild(t, production, slugs);
+  const routes = slugs.map(slug => `/blog/${slug}/`);
+  const earlier = results(['/blog/hello-world/']);
+  const parts = slugs.map((slug, i) => `<li data-article-slug="${slug}">
+    <a class="part" href="${routes[i]}" aria-labelledby="part-${i} name-${i}">
+      <span class="serial" id="part-${i}"><span>Part </span>0${i + 1}</span>
+      <div class="piece"><h3 id="name-${i}">Title ${slug}</h3></div>
+    </a></li>`);
+  const series = `<section class="featured-series" aria-labelledby="series-name">
+    <div class="series-spread"><header class="series-mast"><h2 id="series-name">Series</h2></header>
+    <ol class="series-list">${parts.join('')}</ol></div></section>`;
+  writeFileSync(index, readFileSync(index, 'utf8').replace(featured + results(routes), series + earlier));
+  verify(0);
+  await expectRejections([
+    ['simultaneous series and standalone feature', index, earlier, featured],
+    ['series on topic page', topic, results(['/blog/hello-world/', ...routes]), series + earlier],
+    ['incomplete series with final link elsewhere', index, parts[2], linkTo(routes[2])],
+    ['mismatched part slug', index, 'data-article-slug="two"', 'data-article-slug="one"'],
+    ['mislabelled part', index, 'aria-labelledby="part-1 name-1"', 'aria-labelledby="part-1 name-0"'],
+    ['repeated part number', index, '</span>02</span>', '</span>01</span>'],
+    ['hidden series title', index, 'Title two', '<span hidden>$&</span>'],
+    ['extra fallback link', index, '</ol>', `$&<noscript>${linkTo(routes[0])}</noscript>`],
+    ['part repeated in earlier notes', index, earlier, results(['/blog/hello-world/', routes[0]])],
+  ]);
+});
 
 test('postbuild rejects hidden article destinations without rejecting unrelated raw HTML', async (t) => {
   const { page, verify, expectRejections } = syntheticBuild(t);

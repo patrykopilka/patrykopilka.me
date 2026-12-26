@@ -4,6 +4,7 @@ import vm from "node:vm";
 import { existsSync, readFileSync } from "node:fs";
 import ts from "typescript";
 import { articleOutline, markArticleSections } from "../src/scripts/article-outline.mjs";
+import { journalSections } from "../src/scripts/journal.mjs";
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 const data = read("../src/data/experience.ts");
@@ -16,6 +17,26 @@ const output = ts.transpileModule(data, {
 const context = { exports: {} };
 vm.runInNewContext(output, context);
 const entry = context.exports.ibmExperience;
+
+test("the Journal groups the IBM Z articles in reading order and keeps other posts in date order", () => {
+  const first = { id: "s390-linux-kernel" };
+  const second = { id: "running-linux-on-ibm-z" };
+  const third = { id: "ibm-z-troubleshooting" };
+  const newest = { id: "other" };
+  const oldest = { id: "hello-world" };
+  const posts = [newest, third, second, first, oldest];
+  const { featured, series, older } = journalSections(posts);
+  assert.equal(featured, undefined);
+  assert.deepEqual(series.map(part => part.post), [first, second, third]);
+  assert.deepEqual(older, [newest, oldest]);
+
+  for (const omitted of [first, second, third]) {
+    const partial = posts.filter(post => post !== omitted);
+    assert.deepEqual(journalSections(partial), { featured: newest, series: [], older: partial.slice(1) });
+  }
+  assert.deepEqual(journalSections([oldest]), { featured: oldest, series: [], older: [] });
+  assert.deepEqual(journalSections([]), { featured: undefined, series: [], older: [] });
+});
 
 test("only headings collected by Astro receive the article section marker", () => {
   const heading = { type: "element", tagName: "h2", properties: { id: "intro" } };

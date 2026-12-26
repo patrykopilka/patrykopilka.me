@@ -1,14 +1,16 @@
 ---
 import BlogLayout from "../../layouts/BlogLayout.astro";
 import JournalList from "../../components/blog/JournalList.astro";
+import JournalSeries from "../../components/blog/JournalSeries.astro";
 import TopicNav from "../../components/blog/TopicNav.astro";
 import { topicFilters } from "../../scripts/blog-topics";
+import { journalDate, journalSections } from "../../scripts/journal.mjs";
 import { getCollection } from "astro:content";
 import "../../styles/gazette.css";
 
 const posts = (await getCollection("blog", ({ data }) => !data.draft))
   .sort((a, b) => b.data.date.getTime() - a.data.date.getTime());
-const [featured, ...older] = posts;
+const { featured, series, older } = journalSections(posts);
 const filters = topicFilters(posts);
 ---
 <BlogLayout>
@@ -25,26 +27,22 @@ const filters = topicFilters(posts);
       )}
     </div>
   </section>
-  {featured ? (
-    <>
-      <a class="featured-article" href={`/blog/${featured.id}/`} aria-labelledby="latest-title">
-        <div class="section-label">Latest article</div>
-        <div class="featured-copy">
-          <time datetime={featured.data.date.toISOString()}>
-            {featured.data.date.toLocaleDateString("en-US", {
-              month: "long", day: "numeric", year: "numeric", timeZone: "UTC",
-            })}
-          </time>
-          <h2 id="latest-title">{featured.data.title}</h2>
-          <p>{featured.data.description ?? "Notes, questions, and experiments."}</p>
-        </div>
-        <img src="/blog-assets/gazette-terminal.svg" width="540" height="460" alt="" />
-      </a>
-      <JournalList posts={older} label="Earlier notes" />
-    </>
+  {series.length > 0 ? (
+    <JournalSeries parts={series} />
+  ) : featured ? (
+    <a class="featured-article" href={`/blog/${featured.id}/`} aria-labelledby="latest-title">
+      <div class="section-label">Latest article</div>
+      <div class="featured-copy">
+        <time datetime={featured.data.date.toISOString()}>{journalDate(featured.data.date)}</time>
+        <h2 id="latest-title">{featured.data.title}</h2>
+        <p>{featured.data.description ?? "Notes, questions, and experiments."}</p>
+      </div>
+      <img src="/blog-assets/gazette-terminal.svg" width="540" height="460" alt="" />
+    </a>
   ) : (
     <p class="empty">Nothing published yet. A quiet place to begin.</p>
   )}
+  <JournalList posts={older} label="Earlier notes" />
   <div class="journal-note">
     <span aria-hidden="true">⌁</span>
     <p>A place for careful explanations,<br />reproducible examples, and questions worth following.</p>

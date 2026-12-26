@@ -303,6 +303,22 @@ test('the Journal can feature a complete series once while topics keep ordinary 
     ['extra fallback link', index, '</ol>', `$&<noscript>${linkTo(routes[0])}</noscript>`],
     ['part repeated in earlier notes', index, earlier, results(['/blog/hello-world/', routes[0]])],
   ]);
+
+  const latest = `<section class="newest" aria-label="Latest article">
+    <a class="lead" data-article-slug="hello-world" href="/blog/hello-world/" aria-labelledby="new-title">
+      <div><time datetime="2026-12-25">December 25, 2026</time><h2 id="new-title">Latest</h2></div>
+    </a></section>`;
+  writeFileSync(index, readFileSync(index, 'utf8').replace(series + earlier, latest + series));
+  verify(0);
+  await expectRejections([
+    ['latest article after the series', index, latest + series, series + latest],
+    ['latest article without a series', index, series, results(routes)],
+    ['latest article repeated in earlier notes', index, series, series + earlier],
+    ['incorrect latest slug', index, 'data-article-slug="hello-world"', 'data-article-slug="other"'],
+    ['mislabelled latest article', index, 'aria-labelledby="new-title"', 'aria-labelledby="series-name"'],
+    ['hidden latest title', index, '<h2 id="new-title">', '<h2 hidden id="new-title">'],
+    ['second latest link in fallback', index, latest, latest.replace('</section>', `<noscript>${linkTo(routes[0])}</noscript></section>`)],
+  ]);
 });
 
 test('postbuild rejects hidden article destinations without rejecting unrelated raw HTML', async (t) => {

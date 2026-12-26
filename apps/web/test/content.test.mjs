@@ -18,18 +18,39 @@ const context = { exports: {} };
 vm.runInNewContext(output, context);
 const entry = context.exports.ibmExperience;
 
-test("the Journal groups the IBM Z articles in reading order and keeps other posts in date order", () => {
-  const first = { id: "s390-linux-kernel" };
-  const second = { id: "running-linux-on-ibm-z" };
-  const third = { id: "ibm-z-troubleshooting" };
-  const newest = { id: "other" };
-  const oldest = { id: "hello-world" };
-  const posts = [newest, third, second, first, oldest];
-  const { featured, series, older } = journalSections(posts);
-  assert.equal(featured, undefined);
-  assert.deepEqual(series.map(part => part.post), [first, second, third]);
-  assert.deepEqual(older, [newest, oldest]);
+const postOn = (id, day) => ({ id, data: { date: new Date(Date.UTC(2026, 0, day)) } });
+const first = postOn("s390-linux-kernel", 2);
+const second = postOn("running-linux-on-ibm-z", 4);
+const third = postOn("ibm-z-troubleshooting", 4);
+const oldest = postOn("hello-world", 1);
 
+test("the Journal leads with the newest standalone post exactly once above the complete series", () => {
+  const newest = postOn("other", 6);
+  const recent = postOn("also-recent", 5);
+  const posts = [newest, recent, third, second, first, oldest];
+  const { featured, series, older } = journalSections(posts);
+  assert.equal(featured, newest);
+  assert.deepEqual(series.map(part => part.post), [first, second, third]);
+  assert.deepEqual(older, [recent, oldest]);
+});
+
+test("the series stays first unless a standalone post is newer than every part", () => {
+  const tied = postOn("same-day", 4);
+  const earlierThird = postOn(third.id, 3);
+  for (const posts of [
+    [tied, second, earlierThird, first, oldest],
+    [third, second, first, oldest],
+    [third, second, first],
+  ]) {
+    const { featured, older } = journalSections(posts);
+    assert.equal(featured, undefined);
+    assert.deepEqual(older, posts.filter(post => post === tied || post === oldest));
+  }
+});
+
+test("the Journal retains the regular latest article layout for incomplete selections", () => {
+  const newest = postOn("other", 5);
+  const posts = [newest, third, second, first, oldest];
   for (const omitted of [first, second, third]) {
     const partial = posts.filter(post => post !== omitted);
     assert.deepEqual(journalSections(partial), { featured: newest, series: [], older: partial.slice(1) });

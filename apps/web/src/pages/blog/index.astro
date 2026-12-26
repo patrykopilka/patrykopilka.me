@@ -27,6 +27,21 @@ const filters = topicFilters(posts);
       )}
     </div>
   </section>
+  {featured && series.length > 0 && (
+    <section class="newest" aria-label="Latest article">
+      <div class="section-label">Latest article</div>
+      <a class="lead" href={`/blog/${featured.id}/`} data-article-slug={featured.id} aria-labelledby="new-title">
+        <div>
+          <time datetime={featured.data.date.toISOString()}>{journalDate(featured.data.date)}</time>
+          <h2 id="new-title">{featured.data.title}</h2>
+        </div>
+        {featured.data.description && <p>{featured.data.description}</p>}
+        <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none">
+          <path d="M4 20 20 4M5 4H20V19" stroke="currentColor" stroke-width="1.6" />
+        </svg>
+      </a>
+    </section>
+  )}
   {series.length > 0 ? (
     <JournalSeries parts={series} />
   ) : featured ? (

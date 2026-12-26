@@ -6,7 +6,7 @@ const ibmZ = [
 ];
 
 /**
- * @template {{ id: string }} T
+ * @template {{ id: string, data: { date: Date } }} T
  * @param {T[]} posts Published posts, newest first.
  */
 export function journalSections(posts) {
@@ -19,7 +19,12 @@ export function journalSections(posts) {
     series.push({ post, teaser });
     remaining.delete(slug);
   }
-  return { featured: undefined, series, older: [...remaining.values()] };
+  const older = [...remaining.values()];
+  // Reading order can differ from publication order. A tied date keeps the series first.
+  const featured = older.length && series.every(({ post }) => older[0].data.date > post.data.date)
+    ? older.shift()
+    : undefined;
+  return { featured, series, older };
 }
 
 /** @param {string | undefined} body */

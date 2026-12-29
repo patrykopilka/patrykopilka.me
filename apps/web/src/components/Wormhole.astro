@@ -1,8 +1,9 @@
 ---
+import { handoff, hold } from "../scripts/wormhole.mjs";
 const { home = false } = Astro.props;
 ---
 {!home && (
-  <script is:inline>
+  <script is:inline define:vars={{ handoff, hold }}>
     (() => {
       let trip;
       try {
@@ -12,9 +13,16 @@ const { home = false } = Astro.props;
         trip = JSON.parse(saved);
       } catch { return; }
       const still = matchMedia("(prefers-reduced-motion: reduce), (forced-colors: active)");
-      if (!trip || !Number.isFinite(trip.p) || !Number.isFinite(trip.time) || still.matches || trip.path !== location.pathname || location.hash || location.search ||
+      // Accept only what enterWormhole can save: exact types, a progress inside
+      // the opaque stretch, and a time that is not in the future.
+      const size = n => Number.isInteger(n) && n > 0;
+      const now = Date.now();
+      if (!trip || !Number.isFinite(trip.p) || trip.p < handoff || trip.p > hold ||
+          !Number.isFinite(trip.time) || trip.time > now || now - trip.time > 4000 ||
+          !size(trip.w) || !size(trip.h) || typeof trip.frame !== "string" ||
+          still.matches || trip.path !== location.pathname || location.hash || location.search ||
           performance.getEntriesByType("navigation")[0]?.type !== "navigate" ||
-          Date.now() - trip.time > 4000 || Math.abs(innerWidth - trip.w) > 20 || Math.abs(innerHeight - trip.h) > 120 ||
+          Math.abs(innerWidth - trip.w) > 20 || Math.abs(innerHeight - trip.h) > 120 ||
           !/^data:image\/jpeg;base64,[a-zA-Z0-9+/=]+$/.test(trip.frame)) return;
 
       const canvas = document.createElement("canvas");

@@ -156,9 +156,19 @@ export function setupProjectCarousel(root: HTMLElement) {
       window.scrollBy({ top: top - visibleTop, behavior: 'instant' });
     });
   };
-  const pick = (index: number, event?: KeyboardEvent | MouseEvent) => {
+  const cancelPointer = () => {
+    const p = pointer;
+    if (!p) return;
+    pointer = undefined; // clear first, so lostpointercapture finds nothing to finish
+    if (!p.dragging) return;
+    delete root.dataset.dragging;
+    suppressClick = true;
+    if (stage.hasPointerCapture(p.id)) stage.releasePointerCapture(p.id);
+  };
+  const pick = (index: number, event?: KeyboardEvent | MouseEvent, fromFinish = false) => {
     cancelReveal();
     cancelWheel();
+    if (!fromFinish) cancelPointer();
     const shortcut = event?.type === 'keydown';
     updateSelected(index, shortcut);
     wheelTarget = selected;
@@ -183,7 +193,9 @@ export function setupProjectCarousel(root: HTMLElement) {
   cards.forEach((card, index) => card.addEventListener('click', (event) => {
     // Ignore the compatibility click from a drag or pinch, never a keyboard activation
     // or a new tap that arrives before a debounce timeout would have expired.
-    if (!suppressClick || event.detail === 0) pick(index, event);
+    const stale = suppressClick && event.detail !== 0;
+    suppressClick = false;
+    if (!stale) pick(index, event);
   }));
   previous.addEventListener('click', event => pick(selected - 1, event));
   next.addEventListener('click', event => pick(selected + 1, event));
@@ -266,7 +278,7 @@ export function setupProjectCarousel(root: HTMLElement) {
     const index = Math.abs(displacement) < .14 ? selected
       : selected + Math.sign(displacement) * Math.max(1, Math.round(Math.abs(displacement)));
     if (stage.hasPointerCapture(id)) stage.releasePointerCapture(id);
-    pick(index);
+    pick(index, undefined, true);
   };
   // A pinch may start outside the stage and need not send pointercancel.
   document.addEventListener('pointerdown', event => {

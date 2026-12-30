@@ -1,19 +1,15 @@
 # Documentation
 
-Start with the repository [README](../README.md) for setup, architecture, commands, and configuration.
+Start with the [README](../README.md) to run the site and check a change.
 
 ## Maintainer guides
 
-- [Content](content.md): page locations, images, blog publishing, and content-sensitive tests.
-- [Validation](validation.md): check coverage, browser checklist, and common failures.
-- [Deployment](publication.md) covers Cloudflare Pages releases and rollback.
-- [Matrix waves](matrix-waves.md): interaction behavior and third-party attribution.
+- [Edit pages and images](content.md)
+- [Preview and publish articles](private-articles.md)
+- [Run browser tests and troubleshoot checks](validation.md)
+- [Deploy or roll back a release](publication.md)
+- [Review wave behavior, accessibility and attribution](matrix-waves.md)
 
-## Reference and history
-
-- [Selected designs](preview-review.md): page-level design decisions.
-- [Résumé reference](resume-draft.md): the approved public experience entry.
-- [Earlier issue proposals](issue-task-proposals.md): historical observations, not a current backlog.
-- `archive/`: preserved earlier source snapshots. These are reference files, not active app code.
+The [design archive](archive/) contains earlier prototypes and galleries.
 
 Update the relevant guide when changing scripts, routes, configuration, or publishing behavior. Keep one-off screenshots and test counts in the associated PR.

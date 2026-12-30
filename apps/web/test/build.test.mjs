@@ -537,7 +537,7 @@ test("Horizon keeps the approved introduction and links in the static About page
   const about = read("about/index.html");
   const { meta } = headMetadata(about);
   const intro = "Computer engineering graduate student and POK IBMer interested in HPC and Embedded systems";
-  assert.equal(meta.description, `Patryk Opilka — ${intro}.`);
+  assert.equal(meta.description, "Patryk Opilka is a computer engineering graduate student at NJIT and works at IBM. Interests include high-performance computing, embedded systems and sci-fi.");
   for (const { document } of parseHtmlDocuments(about)) {
     const main = [...elements(document)].find(node => node.tagName === "main");
     const nodes = [...elements(main)];
@@ -1235,7 +1235,7 @@ function headMetadata(html) {
   return { head, meta: Object.fromEntries(entries.map(([, name, value]) => [name, value])) };
 }
 
-test("public pages have distinct search descriptions and matching text-only link metadata", () => {
+test("public pages have distinct search descriptions and matching link metadata", () => {
   const descriptions = new Set();
   for (const path of files) {
     const { head, meta } = headMetadata(read(path));
@@ -1254,19 +1254,51 @@ test("public pages have distinct search descriptions and matching text-only link
     assert.equal(meta["twitter:description"], meta.description, path);
     assert.equal(meta["og:url"], head.match(/rel="canonical" href="([^"]+)"/)?.[1], path);
     assert.equal(meta["og:site_name"], "Patryk Opilka", path);
-    assert.equal(meta["twitter:card"], "summary", path);
-    assert.ok(!meta["og:image"] && !meta["twitter:image"], path);
+    if (path.startsWith("blog/")) {
+      assert.equal(meta["twitter:card"], "summary", path);
+      assert.ok(!meta["og:image"] && !meta["twitter:image"], path);
+      continue;
+    }
+    assert.equal(meta["twitter:card"], "summary_large_image", path);
+    assert.equal(meta["og:image"], "https://patrykopilka.me/images/patryk-opilka.png", path);
+    assert.equal(meta["twitter:image"], meta["og:image"], path);
+    assert.equal(meta["og:image:type"], "image/png", path);
+    assert.equal(meta["og:image:width"], "1200", path);
+    assert.equal(meta["og:image:height"], "630", path);
+    assert.match(meta["og:image:alt"], /Patryk Opilka.*computer engineer.*NJIT.*IBM/i, path);
+    assert.equal(meta["twitter:image:alt"], meta["og:image:alt"], path);
   }
 });
 
-test("BlogPosting metadata matches the public article headline, author, publication date, and canonical URL", () => {
+test("the portfolio share image is a 1200 × 630 PNG", () => {
+  const image = readFileSync(resolve(dist, "images/patryk-opilka.png"));
+  assert.equal(image.toString("hex", 0, 8), "89504e470d0a1a0a");
+  assert.equal(image.toString("ascii", 12, 16), "IHDR");
+  assert.equal(image.readUInt32BE(16), 1200);
+  assert.equal(image.readUInt32BE(20), 630);
+});
+
+test("Home and About describe the same person and articles keep their BlogPosting data", () => {
   for (const path of files) {
     const html = read(path);
     const { head, meta } = headMetadata(html);
     const declarations = [...head.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)];
     const article = /^blog\/[^/]+\/index\.html$/.test(path);
-    assert.equal(declarations.length, article ? 1 : 0, path);
+    const profile = path === "index.html" || path === "about/index.html";
+    assert.equal(declarations.length, article || profile ? 1 : 0, path);
     assert.equal(meta["og:type"], path === "404.html" ? undefined : article ? "article" : "website", path);
+    if (profile) {
+      assert.deepEqual(JSON.parse(declarations[0][1]), {
+        "@context": "https://schema.org",
+        "@type": "Person",
+        "@id": "https://patrykopilka.me/#person",
+        name: "Patryk Opilka",
+        url: "https://patrykopilka.me/",
+        sameAs: ["https://github.com/patrykopilka"],
+        worksFor: { "@type": "Organization", name: "IBM" },
+        affiliation: { "@type": "CollegeOrUniversity", name: "NJIT" },
+      }, path);
+    }
     if (!article) continue;
     const schema = JSON.parse(declarations[0][1]);
     const visibleHeadline = html.match(/<h1(?:\s[^>]*)?>([\s\S]*?)<\/h1>/)?.[1];

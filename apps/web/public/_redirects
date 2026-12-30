@@ -1,3 +1,6 @@
+# Keep old stylesheets, cached font requests and license links working.
+/blog-assets/fonts/* /fonts/:splat 301
+
 # Withdrawn articles and their topic pages. Cloudflare can keep serving
 # deleted pages for up to a week, so send these addresses to the Journal.
 /blog/ibm-z-* /blog/ 302

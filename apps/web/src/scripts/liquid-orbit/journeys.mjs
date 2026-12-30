@@ -1,3 +1,4 @@
+import { canSend, isPeer, send } from "../handoff.mjs";
 import { destinationsFor } from "./destinations.mjs";
 import { createTunnel, duration, handoff, hold } from "../wormhole.mjs";
 
@@ -12,6 +13,9 @@ export function chooseJourney(rng = Math.random, destinations = destinationsFor(
 export function enterWormhole(core, radius, url, cancel) {
   const still = matchMedia("(prefers-reduced-motion: reduce), (forced-colors: active)");
   if (still.matches || !radius || (window.visualViewport?.scale ?? 1) !== 1) return null;
+  const target = new URL(url, location.href);
+  const away = target.origin !== location.origin;
+  if (away && (!isPeer(target) || !canSend())) return null;
   const screen = core.closest(".orbital-screen");
   const layer = document.createElement("canvas");
   layer.id = "wormhole";
@@ -51,18 +55,20 @@ export function enterWormhole(core, radius, url, cancel) {
       const time = Date.now();
       const p = Math.min(hold, Math.max(handoff, (performance.now() - start) / duration));
       paint(p);
-      sessionStorage.setItem("black-hole-flight", JSON.stringify({
-        path: url, time, p, w: width, h: height, frame: layer.toDataURL("image/jpeg", .8),
-      }));
+      const trip = { path: target.pathname, time, p, w: width, h: height, frame: layer.toDataURL("image/jpeg", .8) };
+      if (away) return send("black-hole-flight", trip, signal);
+      sessionStorage.setItem("black-hole-flight", JSON.stringify(trip));
     } catch {
       // A quota or canvas failure still opens the chosen URL.
     }
   }
 
   function transfer() {
+    deadline = setTimeout(cancel, 4000);
+    // A cross-origin pageswap is too late to wait for the sibling's reply.
+    if (away) return saveFrame();
     if ("onpageswap" in window) window.addEventListener("pageswap", saveFrame, { signal, once: true });
     else saveFrame();
-    deadline = setTimeout(cancel, 4000);
   }
 
   for (const event of ["wheel", "touchmove", "focusin"]) {

@@ -1,0 +1,61 @@
+name: Cross-site transitions
+on:
+  pull_request:
+    paths:
+      - 'apps/web/**'
+      - 'package*.json'
+      - '.github/workflows/transitions.yml'
+permissions:
+  contents: read
+jobs:
+  safari:
+    if: github.event.repository.private == false
+    runs-on: macos-15-intel
+    timeout-minutes: 10
+    env:
+      ASTRO_TELEMETRY_DISABLED: 1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: apps/web/.node-version
+      - run: npm ci
+      - run: TRANSITION_PREVIEW=1 npm run build:web
+      - name: Navigate between two local origins in Safari
+        run: |
+          sudo /usr/bin/safaridriver --enable
+          /usr/bin/safaridriver --port 4444 &
+          driver=$!
+          node apps/web/test/transition-server.mjs &
+          server=$!
+          trap 'kill "$server" "$driver" 2>/dev/null || true' EXIT
+          for endpoint in 4444/status 4173/ 4174/; do
+            curl -fsS --retry 20 --retry-delay 1 --retry-connrefused -o /dev/null "http://127.0.0.1:$endpoint"
+          done
+          node --test apps/web/test/safari.browser.mjs
+  navigation:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      ASTRO_TELEMETRY_DISABLED: 1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: apps/web/.node-version
+      - run: npm ci
+      - run: npx --no-install playwright-core install firefox
+      - run: TRANSITION_PREVIEW=1 npm run build:web
+      - name: Check Chrome and Firefox with two local origins
+        run: |
+          node apps/web/test/transition-server.mjs &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          curl -fsS --retry 10 --retry-delay 1 --retry-connrefused -o /dev/null http://127.0.0.1:4174/
+          node --test apps/web/test/transition.browser.cjs
+          BROWSER=firefox node --test apps/web/test/transition.browser.cjs

@@ -72,3 +72,22 @@ Report the commit, commands, and browser/device coverage actually tested. Keep r
 ## Dependency upgrades
 
 Run `npm audit` after a clean install to check the web workspace and its build tools. The root `package.json` overrides the selector dependencies of SVGO 4.1.0 because its version ranges exclude the patched releases. Recheck those ranges when upgrading Astro or SVGO and remove the overrides when upstream includes the fixes.
+
+### Cross-site transitions
+
+Normal builds keep the current Journal links. An opt-in build sends Neptune and one of the black hole's four choices to the Journal front page. Each site loads the other's hidden `/handoff/` page. It accepts only the paired origin and parent window, and stores a single animation in that tab. A missing frame, blocked storage or a 150 ms timeout leaves the link usable. Back stays native. The Portfolio link flies back to Neptune.
+
+Run from the repository root. Use the same two origins for both builds. Never publish a loopback build.
+
+```sh
+TRANSITION_PREVIEW=1 npm run build:web
+node apps/web/test/transition-server.mjs
+# In another terminal
+node --test apps/web/test/transition.browser.cjs
+npx --no-install playwright-core install firefox
+BROWSER=firefox node --test apps/web/test/transition.browser.cjs
+```
+
+The server binds only to 127.0.0.1. By default it serves the existing public Journal page on port 4174 with its Portfolio link pointing back to port 4173. To use a separate Journal build instead, pass its dist directory as the server's first argument. The PR workflow also checks both trips and the black hole with Apple's SafariDriver.
+
+For a hosted review, build both sites with `TRANSITION_PREVIEW=1` and set `TRANSITION_PORTFOLIO` and `TRANSITION_JOURNAL` to the exact HTTPS origins without a trailing slash. Use sibling addresses on the same site to avoid third-party storage restrictions. Keep review addresses out of source control.

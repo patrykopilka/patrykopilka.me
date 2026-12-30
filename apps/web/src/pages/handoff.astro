@@ -1,0 +1,17 @@
+---
+import { origins } from "../scripts/transition-sites.mjs";
+---
+<!doctype html>
+<html lang="en" {...origins}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="robots" content="noindex" />
+    <title>Transition handoff</title>
+  </head>
+  <body>
+    <script>
+      import { receive } from "../scripts/handoff.mjs";
+      receive();
+    </script>
+  </body>
+</html>

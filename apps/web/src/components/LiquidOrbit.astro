@@ -1,8 +1,10 @@
 ---
+import { paired, journal } from "../scripts/transition-sites.mjs";
 import { getCollection } from "astro:content";
 import { topicLinks } from "../scripts/blog-topics";
 const published = await getCollection("blog", ({ data }) => !data.draft);
-const destinations = Array.from(new Set([
+const journalHome = paired ? journal + "/" : "/blog/";
+const destinations = paired ? ["/about/", journalHome, "/projects/", "/resume/"] : Array.from(new Set([
   "/about/", "/blog/", "/projects/", "/resume/",
   ...published.map(({ id }) => `/blog/${id}/`),
   ...topicLinks(published.flatMap(({ data }) => data.tags)).map(({ href }) => href),
@@ -11,7 +13,7 @@ const destinations = Array.from(new Set([
 <section id="stage" aria-label="Planets orbiting a black hole" data-orbit-scene data-motion="paused" data-liquid-orbit data-destinations={JSON.stringify(destinations)}>
 <canvas id="paths" aria-hidden="true"></canvas>
 <div id="planet-group" role="group" aria-label="Choose a planet">
-<a class="planet-link" href="/blog/" data-planet="neptune" style="--x:78%;--y:24%;--planetglow:#80cbb4"><span class="sphere"><img src="/images/solar-planets/neptune.webp" alt="" width="76" height="76"><canvas width="360" height="360" aria-hidden="true"></canvas></span><strong>Journal</strong></a>
+<a class="planet-link" href={journalHome} data-planet="neptune" style="--x:78%;--y:24%;--planetglow:#80cbb4"><span class="sphere"><img src="/images/solar-planets/neptune.webp" alt="" width="76" height="76"><canvas width="360" height="360" aria-hidden="true"></canvas></span><strong>Journal</strong></a>
 <a class="planet-link" href="/resume/" data-planet="saturn" style="--x:77%;--y:76%;--planetglow:#dbbd83"><span class="sphere saturn"><img src="/images/solar-planets/saturn.webp" alt="" width="76" height="76"><canvas width="360" height="360" aria-hidden="true"></canvas></span><strong>Résumé</strong></a>
 <a class="planet-link" href="/about/" data-planet="earth" style="--x:22%;--y:24%;--planetglow:#81da92"><span class="sphere"><img src="/images/solar-planets/earth.webp" alt="" width="76" height="76"><canvas width="360" height="360" aria-hidden="true"></canvas></span><strong>About</strong></a>
 <a class="planet-link" href="/projects/" data-planet="jupiter" style="--x:23%;--y:76%;--planetglow:#d2b291"><span class="sphere"><img src="/images/solar-planets/jupiter.webp" alt="" width="76" height="76"><canvas width="360" height="360" aria-hidden="true"></canvas></span><strong>Projects</strong></a>

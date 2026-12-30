@@ -9,7 +9,7 @@ interface Props {
 }
 const {
   title = "Journal — Patryk Opilka",
-  description = "Patryk Opilka’s independent technical journal on byte order, Linux on s390x, and the boundaries between hardware and software.",
+  description = "Patryk Opilka’s Journal covers byte order, Linux on s390x, and the boundaries between hardware and software.",
   article,
 } = Astro.props;
 const canonical = new URL(Astro.url.pathname, Astro.site);
@@ -58,7 +58,7 @@ const links = [{url:"/blog/",label:"Journal"},{url:"/",label:"Portfolio"},{url:"
         </nav>
       </header>
       <main id="main" tabindex="-1"><slot /></main>
-      <footer class="site-footer"><a href="/">Patryk Opilka</a><span>INDEPENDENT TECHNICAL WRITING</span><a href="/blog-assets/fonts/LICENSES.txt">Font licenses</a><a href="#main">Back to top ↑</a></footer>
+      <footer class="site-footer"><a href="/">Patryk Opilka</a><span>INDEPENDENT TECHNICAL JOURNAL</span><a href="/blog-assets/fonts/LICENSES.txt">Font licenses</a><a href="#main">Back to top ↑</a></footer>
     </div>
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
     <script>import "../scripts/ledger-blog";</script>

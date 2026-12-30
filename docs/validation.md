@@ -53,7 +53,7 @@ These tests hold back font requests during fragment navigation. They check the l
 
 Use `npm --workspace web run preview` after a fresh build, then repeat the relevant checks on the Pages preview:
 
-- Open Home, About, Projects, Résumé, Writing, and a blog post. Check navigation, Back/Forward, and narrow-screen overflow.
+- Open Home, About, Projects, Résumé, the Journal, and an article. Check navigation, Back/Forward, and narrow-screen overflow.
 - Tab through links and the motion control; confirm visible focus and usable targets.
 - In a local article build, check that each contents link matches its heading. Unnumbered headings, including titles like “4.2 limits”, should keep the full title with an empty number. Jump to the Byte lab, scroll past its title, then visit the next chapter and go back. Repeat with the lab before and after the second heading in a test article. The underline and `aria-current="location"` should follow the same link in article order.
 - Pause and resume animation. Check the initial reduced-motion setting and background-tab behavior after interaction changes.

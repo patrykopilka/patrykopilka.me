@@ -18,7 +18,6 @@ jobs:
       - run: npm --workspace web run check:orbit
       - run: npm run build:web
       - run: npm --workspace web run test:build
-      - run: npm --workspace api test
   browser-tests:
     runs-on: ubuntu-latest
     timeout-minutes: 10

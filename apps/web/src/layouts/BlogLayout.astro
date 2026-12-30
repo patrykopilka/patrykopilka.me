@@ -37,7 +37,7 @@ const links = [{url:"/blog/",label:"Journal"},{url:"/",label:"Portfolio"},{url:"
     {articleData && <script type="application/ld+json" set:html={articleData} />}
     <link rel="canonical" href={canonical} />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="stylesheet" href="/blog-assets/fonts/fonts.css" />
+    <link rel="stylesheet" href="/fonts/fonts.css" />
   </head>
   <body>
     <a class="skip" href="#main">Skip to content</a>
@@ -58,7 +58,7 @@ const links = [{url:"/blog/",label:"Journal"},{url:"/",label:"Portfolio"},{url:"
         </nav>
       </header>
       <main id="main" tabindex="-1"><slot /></main>
-      <footer class="site-footer"><a href="/">Patryk Opilka</a><span>INDEPENDENT TECHNICAL JOURNAL</span><a href="/blog-assets/fonts/LICENSES.txt">Font licenses</a><a href="#main">Back to top ↑</a></footer>
+      <footer class="site-footer"><a href="/">Patryk Opilka</a><span>INDEPENDENT TECHNICAL JOURNAL</span><a href="/fonts/LICENSES.txt">Font licenses</a><a href="#main">Back to top ↑</a></footer>
     </div>
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
     <script>import "../scripts/ledger-blog";</script>

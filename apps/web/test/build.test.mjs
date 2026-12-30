@@ -168,6 +168,26 @@ test("every local page link and asset resolves in the production output", () => 
   for (const path of files) assertLocalReferences(read(path), path);
 });
 
+test("About, Projects and the Journal use the site's shared fonts", () => {
+  for (const path of files) {
+    const journal = path.startsWith("blog/");
+    if (!journal && path !== "about/index.html" && path !== "projects/index.html") continue;
+    const nodes = [...renderedElements(read(path))];
+    assert.ok(nodes.some(node => node.tagName === "link" && attr(node, "rel") === "stylesheet"
+      && attr(node, "href") === "/fonts/fonts.css"), path);
+    if (journal) assert.ok(nodes.some(node => attr(node, "href") === "/fonts/LICENSES.txt"), path);
+  }
+
+  // HTML link checks don't follow the relative URLs inside the stylesheet.
+  const urls = read("fonts/fonts.css").matchAll(/url\(\s*['"]?(?:\.\/)?([\w-]+\.woff2)['"]?\s*\)/g);
+  const fonts = new Set(Array.from(urls, match => match[1]));
+  assert.equal(fonts.size, 8);
+  for (const name of fonts) assert.ok(statSync(resolve(dist, "fonts", name)).isFile(), name);
+  const notices = new Set(read("fonts/LICENSES.txt").match(/[\w-]+-OFL\.txt/g));
+  assert.equal(notices.size, 5);
+  for (const name of notices) assert.match(read(`fonts/${name}`), /SIL OPEN FONT LICENSE/i);
+});
+
 test("article links resolve to published blog pages in both scripting modes", () => {
   const routes = new Set(files.filter(path => path.startsWith("blog/")).map(path => "/" + path.replace(/index\.html$/, "")));
   for (const route of routes) {
@@ -521,7 +541,7 @@ test("Horizon keeps the approved introduction and links in the static About page
       ["Projects", "/projects/"], ["Journal", "/blog/"], ["Email", "mailto:po63@njit.edu"],
     ]);
     assert.ok(nodes.some(node => attr(node, "href") === "/licenses/solar-orbits.txt"));
-    assert.ok(nodes.some(node => attr(node, "href") === "/blog-assets/fonts/LICENSES.txt"));
+    assert.ok(nodes.some(node => attr(node, "href") === "/fonts/LICENSES.txt"));
   }
   for (const path of files) assert.doesNotMatch(read(path), /Computer Engineering student/);
 });

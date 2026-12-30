@@ -160,15 +160,17 @@ export function setupProjectCarousel(root: HTMLElement) {
     const p = pointer;
     if (!p) return;
     pointer = undefined; // clear first, so lostpointercapture finds nothing to finish
+    // A held press can still click the old card, even before a drag starts.
+    suppressClick = true;
     if (!p.dragging) return;
     delete root.dataset.dragging;
-    suppressClick = true;
     if (stage.hasPointerCapture(p.id)) stage.releasePointerCapture(p.id);
   };
-  const pick = (index: number, event?: KeyboardEvent | MouseEvent, fromFinish = false) => {
+  const pick = (index: number, event?: KeyboardEvent | MouseEvent) => {
     cancelReveal();
     cancelWheel();
-    if (!fromFinish) cancelPointer();
+    // A pending wheel timer may finish after a newer press has started.
+    if (event) cancelPointer();
     const shortcut = event?.type === 'keydown';
     updateSelected(index, shortcut);
     wheelTarget = selected;
@@ -191,11 +193,12 @@ export function setupProjectCarousel(root: HTMLElement) {
   });
 
   cards.forEach((card, index) => card.addEventListener('click', (event) => {
-    // Ignore the compatibility click from a drag or pinch, never a keyboard activation
-    // or a new tap that arrives before a debounce timeout would have expired.
-    const stale = suppressClick && event.detail !== 0;
-    suppressClick = false;
-    if (!stale) pick(index, event);
+    // A keyboard activation (detail 0) can arrive before the canceled pointer's click.
+    if (suppressClick && event.detail !== 0) {
+      suppressClick = false;
+      return;
+    }
+    pick(index, event);
   }));
   previous.addEventListener('click', event => pick(selected - 1, event));
   next.addEventListener('click', event => pick(selected + 1, event));
@@ -278,7 +281,7 @@ export function setupProjectCarousel(root: HTMLElement) {
     const index = Math.abs(displacement) < .14 ? selected
       : selected + Math.sign(displacement) * Math.max(1, Math.round(Math.abs(displacement)));
     if (stage.hasPointerCapture(id)) stage.releasePointerCapture(id);
-    pick(index, undefined, true);
+    pick(index);
   };
   // A pinch may start outside the stage and need not send pointercancel.
   document.addEventListener('pointerdown', event => {

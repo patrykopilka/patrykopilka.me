@@ -4,7 +4,7 @@
 
 - **Home:** `apps/web/src/components/HomeContent.astro`.
 - **About:** `apps/web/src/components/AboutContent.astro`; its page metadata is in `src/pages/about.astro`.
-- **Projects:** `apps/web/src/pages/projects.astro`. Entries are intentionally placeholders. Earlier project markup is preserved in `docs/archive/projects-before-cleanup.astro.txt`.
+- **Projects** lives in `apps/web/src/pages/projects.astro`.
 - **Résumé:** `apps/web/src/pages/resume.astro`, with experience data in `apps/web/src/data/experience.ts`. Keep the current approved public summary intact unless a replacement is approved; do not infer employment details.
 - **Navigation, shared metadata, footer:** `apps/web/src/layouts/BaseLayout.astro`.
 - **Shared styles:** `apps/web/src/styles/global.scss`; components also contain scoped styles.

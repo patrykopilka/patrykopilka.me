@@ -1095,7 +1095,7 @@ test("the homepage ends with the Orbital footer and omits project and article ca
   const footer = home.match(/<footer[^>]*class="site-footer site-footer--home"[^>]*>[\s\S]*?<\/footer>/)?.[0];
   assert.ok(footer);
   assert.match(footer, /Patryk Opilka/);
-  assert.match(footer, /Made with curiosity\. Built with Astro\./);
+  assert.match(footer, /<p lang="pl"[^>]*>Działa\? Nie ruszaj\.<\/p>/);
   assert.match(footer, /href="https:\/\/github\.com\/patrykopilka"/);
   for (const path of files.filter(p => p !== "index.html")) {
     assert.doesNotMatch(read(path), /data-home-landing-tail|class="[^"]*(?:home-landing|site-footer--home)/);
@@ -1146,6 +1146,7 @@ test("the top-level 404 has useful links, no canonical, and cannot enter the sit
   assert.doesNotMatch(html, /rel="canonical"|http-equiv="refresh"/);
   const main = html.match(/<main[^>]+>[\s\S]*?<\/main>/)?.[0];
   assert.ok(main);
+  assert.match(main, /<span lang="pl"[^>]*>U mnie działa\.<\/span>/);
   for (const href of ["/", "/blog/"]) assert.ok(main.includes(`href="${href}"`), href);
   assert.doesNotMatch(read("sitemap.xml"), /\/404(?:\.html|\/)<\/loc>/);
 });

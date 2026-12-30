@@ -133,8 +133,14 @@ import HomeContent from "../components/HomeContent.astro";
     border-color: var(--accent);
     background: var(--hover);
   }
-  @media (max-width: 730px) {
-    .site-footer--home p:nth-child(2) { display: none; }
+  @media (min-width: 521px) and (max-width: 650px) {
+    .site-footer--home {
+      display: grid;
+      grid-auto-flow: column;
+      grid-template-rows: auto auto;
+      row-gap: 0;
+    }
+    .site-footer--home > div { grid-row: span 2; }
   }
   @media (max-width: 520px) {
     .site-footer--home { row-gap: 6px; }

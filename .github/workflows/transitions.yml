@@ -10,7 +10,7 @@ permissions:
 jobs:
   safari:
     if: github.event.repository.private == false
-    runs-on: macos-26
+    runs-on: macos-26-intel
     timeout-minutes: 10
     env:
       ASTRO_TELEMETRY_DISABLED: 1

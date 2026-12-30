@@ -329,6 +329,19 @@ test("Caustic links straight to the Orbital canvas with or without JavaScript", 
   assert.ok(existsSync(resolve(dist, "images/caustic/reflections.png")));
 });
 
+test("Orbital and About share a static title without adding it to the hero or résumé", () => {
+  for (const [path, section] of [["index.html", "home--orbital"], ["about/index.html", "intro"]]) {
+    for (const { document } of parseHtmlDocuments(read(path))) {
+      const nodes = [...elements(document)];
+      const titles = nodes.filter(node => attr(node, "data-visit-title") !== undefined);
+      assert.equal(titles.length, 1);
+      assert.equal(headingText(titles[0]), "Bare-Metal Ripperdoc & Kernel Hacker");
+      assert.ok([...elements(nodes.find(node => hasClass(node, section)))].includes(titles[0]));
+    }
+  }
+  assert.doesNotMatch(read("resume/index.html"), /data-visit-title|Ripperdoc/);
+});
+
 test("only the homepage, Horizon, Signal and Longhand use a full-width layout", () => {
   const home = read("index.html");
   assert.match(home, /<main id="main" class="container container--full-bleed"/);

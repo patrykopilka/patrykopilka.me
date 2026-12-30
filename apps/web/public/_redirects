@@ -1,0 +1,14 @@
+# Withdrawn articles and their topic pages. Cloudflare can keep serving
+# deleted pages for up to a week, so send these addresses to the Journal.
+/blog/ibm-z-* /blog/ 302
+/blog/s390-linux-kernel/* /blog/ 302
+/blog/s390x-strlen/* /blog/ 302
+/blog/running-linux-on-ibm-z/* /blog/ 302
+/blog/topics/cics/* /blog/ 302
+/blog/topics/db2/* /blog/ 302
+/blog/topics/dfsort/* /blog/ 302
+/blog/topics/ebcdic/* /blog/ 302
+/blog/topics/jcl/* /blog/ 302
+/blog/topics/qsam/* /blog/ 302
+/blog/topics/vsam/* /blog/ 302
+/blog/topics/zos/* /blog/ 302

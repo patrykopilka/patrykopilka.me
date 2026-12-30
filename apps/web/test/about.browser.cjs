@@ -64,13 +64,23 @@ test('keyboard scrolling works and enlarged credit links stay visible on short s
   await page.waitForFunction(atFooter);
   await page.keyboard.press('Home');
   await page.waitForFunction(atTop);
-  await page.addStyleTag({ content: 'html { font-size: 200% }' });
+  // Enlarge the text before the page loads, as a visitor's browser would. Changing it
+  // on a loaded page makes Chrome snap again and scroll away from the focused link.
+  await page.addInitScript(() => {
+    const style = document.createElement('style');
+    style.textContent = 'html { font-size: 200% !important }';
+    document.documentElement.append(style);
+  });
+  await page.reload();
+  await page.evaluate(() => document.fonts.ready);
   await page.locator('.credit').focus();
   for (const link of await page.locator('#logo-credit a, .site-footer a').all()) {
+    const label = await link.textContent();
     await page.keyboard.press('Tab');
-    assert.ok(await link.evaluate(node => {
+    // Chrome can scroll to the focused link a frame or more after the key press.
+    await page.waitForFunction(node => {
       const { top, bottom } = node.getBoundingClientRect();
       return document.activeElement === node && top >= 0 && bottom <= innerHeight;
-    }), await link.textContent());
+    }, await link.elementHandle()).catch(() => assert.fail(`${label} is not focused and visible`));
   }
 });

@@ -9,6 +9,7 @@
     "preview": "astro preview",
     "test": "node --test test/content.test.mjs test/orbit.test.mjs test/matrix-waves.test.mjs test/private-blog.test.mjs test/byte-order.test.mjs test/s390-address.test.mjs test/active-section.test.mjs test/project-carousel.test.mjs test/projects-matrix.test.mjs test/liquid-orbit.test.mjs test/header-life.test.mjs",
     "test:build": "node --test test/build.test.mjs",
+    "test:browser": "node --test --test-concurrency=2 test/homepage.browser.cjs test/signature.browser.cjs test/reprise.browser.cjs test/wormhole.browser.cjs test/about.browser.cjs test/project-gestures.browser.cjs",
     "check:orbit": "tsc --noEmit --strict --lib es2022,dom --target es2022 --module esnext --moduleResolution bundler --skipLibCheck src/scripts/orbit-scene.ts src/scripts/about-horizon.ts src/data/experience.ts src/scripts/matrix-waves.ts src/scripts/caustic.ts src/scripts/byte-order.ts src/scripts/s390-address.ts src/scripts/ledger-blog.ts src/scripts/project-carousel.ts src/scripts/projects-matrix.ts",
     "prebuild": "node ../../scripts/prepare-private-blog.mjs",
     "postbuild": "node ../../scripts/prepare-private-blog.mjs --verify",
@@ -23,6 +24,7 @@
   "devDependencies": {
     "inline-style-parser": "0.2.6",
     "parse5": "8.1.1",
+    "playwright-core": "1.66.1",
     "sass": "^1.94.0",
     "saxes": "6.0.0",
     "typescript": "^5.4.0"

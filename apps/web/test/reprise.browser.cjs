@@ -1,4 +1,4 @@
-// Opt-in Chrome integration tests. See docs/validation.md for setup.
+// Chrome integration tests. See docs/validation.md for setup.
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright-core');

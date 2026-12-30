@@ -138,3 +138,7 @@ test("production source excludes the private review hub and alternate designs", 
     /home--observatory|home--terminal|variant/,
   );
 });
+
+test("required check blocks this verification PR", () => {
+  assert.fail("Intentional failure to verify branch rules. Close without merging.");
+});

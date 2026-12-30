@@ -1,0 +1,24 @@
+---
+const titles = [
+  "Bare-Metal Ripperdoc & Kernel Hacker",
+  "Zero-Abstraction Hardware Hacker",
+  "Dark-Silicon & Bare-Metal Engineer",
+  "Silicon Whisperer // Low-Level Systems",
+  "Chrome & Clock-Cycle Architect",
+  "Boot-ROM to Kernel Systems Builder",
+];
+---
+<div data-visit-title {...Astro.props}>{titles[0]}</div>
+<script is:inline define:vars={{ titles }}>
+  // Choose before first paint and keep the same title across both pages.
+  try {
+    let title = sessionStorage.getItem("visit-title");
+    if (!titles.includes(title)) {
+      title = titles[Math.floor(Math.random() * titles.length)];
+      sessionStorage.setItem("visit-title", title);
+    }
+    document.querySelector("[data-visit-title]").textContent = title;
+  } catch {
+    // Keep the first title if storage is unavailable.
+  }
+</script>

@@ -117,6 +117,35 @@ for (const [width, height] of [[320, 568], [568, 320], [1920, 540]]) {
   });
 }
 
+test('Orbital keeps the same title on reload and when visiting About', async t => {
+  const page = await openHome(t, 390, 844, { path: '/#orbital' });
+  const title = page.locator('[data-visit-title]');
+  const chosen = await title.innerText();
+  assert.equal(chosen, await page.evaluate(() => sessionStorage.getItem('visit-title')));
+  await page.reload();
+  assert.equal(await title.innerText(), chosen);
+  await page.locator('[data-planet="earth"]').tap();
+  await page.waitForURL('**/about/');
+  assert.equal(await title.innerText(), chosen);
+});
+
+test('the longest title fits below the return arrow on a small screen', async t => {
+  const page = await openHome(t, 320, 320, { path: '/#orbital' });
+  const longest = 'Silicon Whisperer // Low-Level Systems';
+  await page.evaluate(value => sessionStorage.setItem('visit-title', value), longest);
+  await page.reload();
+  await atScreen(page, 320);
+  const title = page.locator('[data-visit-title]');
+  assert.equal(await title.innerText(), longest);
+  const box = await title.boundingBox();
+  const arrow = await page.locator('.orbital-up').boundingBox();
+  assert.ok(Math.abs(box.x + box.width / 2 - 160) < 1 && box.x >= 0);
+  assert.ok(box.y >= arrow.y + arrow.height);
+  for (const planet of await page.locator('.sphere').all()) {
+    assert.ok(box.y + box.height <= (await planet.boundingBox()).y);
+  }
+});
+
 test('Page Down and Page Up land on the two screens without scripting', async t => {
   const page = await openHome(t, 1440, 900, { javaScriptEnabled: false });
   await page.keyboard.press('PageDown');

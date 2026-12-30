@@ -1,6 +1,7 @@
 ---
 import LiquidOrbit from "./LiquidOrbit.astro";
 import ScrollArrow from "./ScrollArrow.astro";
+import VisitTitle from "./VisitTitle.astro";
 ---
 
 <canvas data-orbital-life aria-hidden="true"></canvas>
@@ -8,6 +9,7 @@ import ScrollArrow from "./ScrollArrow.astro";
   <a class="orbital-up" href="#hero" aria-label="Back to the top">
     <ScrollArrow />
   </a>
+  <VisitTitle class="orbital-title" />
   <LiquidOrbit />
 </section>
 <style>
@@ -39,5 +41,19 @@ import ScrollArrow from "./ScrollArrow.astro";
     margin-top: clamp(0px, 4svh - 11px, 49px);
     transform: rotate(180deg);
     outline-offset: -2px;
+  }
+  .orbital-title {
+    /* Share the stage row without moving the orbit or the arrow. */
+    position: absolute;
+    grid-area: 2 / 1 / 3 / 2;
+    align-self: start;
+    margin-top: clamp(0px, 5svh - 25px, 2rem);
+    z-index: 1;
+    font: clamp(.75rem, min(3.8vw, 2svh), 1.0625rem)/1.25 var(--mono);
+    text-align: center;
+    text-wrap: balance;
+    color: var(--accent);
+    background: var(--bg);
+    box-shadow: 0 0 6px 3px var(--bg);
   }
 </style>

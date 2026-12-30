@@ -78,7 +78,7 @@ function backdrop(selected) {
   c.fillRect(box.x, box.y, box.width, 1);
   c.textBaseline = "middle";
   c.textAlign = "center";
-  for (const label of document.querySelectorAll(".planet-link strong, .site-footer--home :is(a, p, button)")) {
+  for (const label of document.querySelectorAll("[data-visit-title], .planet-link strong, .site-footer--home :is(a, p, button)")) {
     const box = label.getBoundingClientRect();
     if (!box.width) continue;
     const style = getComputedStyle(label);

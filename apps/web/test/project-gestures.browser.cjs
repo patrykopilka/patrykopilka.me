@@ -221,6 +221,23 @@ for (const height of [360, 260]) {
   });
 }
 
+for (const drag of [false, true]) {
+  test(`releasing a ${drag ? 'drag after Home and Enter' : 'held press after Home'} keeps the keyboard selection`, async t => {
+    const { page, x, y, selected } = await openCarousel(t, {
+      viewport: { width: 1280, height: 800 }, isMobile: false, hasTouch: false, reducedMotion: 'no-preference',
+    });
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    if (drag) await page.mouse.move(x - 80, y, { steps: 3 });
+    await page.keyboard.press('Home');
+    if (drag) await page.keyboard.press('Enter');
+    await page.mouse.up();
+    assert.equal(await selected(), 'project-workbench');
+    await waitForSettledCard(page, 'project-workbench');
+    assert.equal(await page.locator('[data-dragging]').count(), 0);
+  });
+}
+
 test('a fast swipe leaves the next tap available to the visible neighbor', async t => {
   const { page, touch, x, y, left, selected } = await openCarousel(t);
   await touch('touchStart', [x + 40, y]);

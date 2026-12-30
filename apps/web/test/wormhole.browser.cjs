@@ -12,7 +12,7 @@ const home = new URL('/#orbital', site).href;
 const trigger = '#black-hole-trigger';
 const canvas = 'canvas#wormhole';
 
-async function orbit(t, mobile = false, media = {}) {
+async function newPage(t, mobile = false, media = {}) {
   const page = await browser.newPage({
     viewport: mobile ? { width: 390, height: 844 } : { width: 1280, height: 800 },
     isMobile: mobile, hasTouch: mobile, colorScheme: mobile ? 'light' : 'dark',
@@ -25,6 +25,11 @@ async function orbit(t, mobile = false, media = {}) {
     await page.close();
     assert.deepEqual(errors, []);
   });
+  return page;
+}
+
+async function orbit(t, mobile, media) {
+  const page = await newPage(t, mobile, media);
   await page.goto(home);
   await page.locator('#stage[data-stardust][data-core-rendered=true]').waitFor();
   await page.waitForFunction(() => document.querySelector('#orbital').getBoundingClientRect().top === 0);
@@ -52,6 +57,36 @@ async function settled(page) {
     return !main.closest('[inert]') && main.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true }) &&
       document.documentElement.scrollWidth <= innerWidth;
   }), 'the destination is visible, fits the viewport and accepts input');
+}
+
+for (const fault of ['early progress', 'late progress', 'future time', 'string width', 'fractional height', 'array frame']) {
+  test(`Wormhole discards an arrival with ${fault}`, async t => {
+    const page = await newPage(t);
+    await page.addInitScript(fault => {
+      const frame = document.createElement('canvas').toDataURL('image/jpeg');
+      const trip = { path: '/about/', time: Date.now(), p: .5, w: innerWidth, h: innerHeight, frame };
+      const bad = {
+        'early progress': { p: .38 },
+        'late progress': { p: .62 },
+        'future time': { time: trip.time + 60_000 },
+        'string width': { w: String(innerWidth) },
+        'fractional height': { h: innerHeight + .5 },
+        'array frame': { frame: [frame] },
+      };
+      sessionStorage.setItem('black-hole-flight', JSON.stringify({ ...trip, ...bad[fault] }));
+      // A transient cover may already be gone when the load event fires.
+      window.sawWormhole = false;
+      new MutationObserver(records => {
+        for (const record of records) {
+          if ([...record.addedNodes].some(node => node.id === 'wormhole')) window.sawWormhole = true;
+        }
+      }).observe(document, { childList: true, subtree: true });
+    }, fault);
+    await page.goto(new URL('/about/', site).href);
+    assert.equal(await page.evaluate(() => sessionStorage.getItem('black-hole-flight')), null);
+    assert.equal(await page.evaluate(() => window.sawWormhole), false);
+    await settled(page);
+  });
 }
 
 for (const [path, action] of [

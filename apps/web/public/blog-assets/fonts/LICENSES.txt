@@ -1,4 +1,4 @@
-Self-hosted blog fonts
+Self-hosted Journal fonts
 
 All bundled font families use SIL Open Font License 1.1. Family-specific notices are included beside each font:
 

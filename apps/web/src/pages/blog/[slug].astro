@@ -29,7 +29,7 @@ const dateLabel = journalDate(date);
 ---
 <BlogLayout
   title={`${title} — Patryk Opilka`}
-  description={description ?? `Read ${title}, from Patryk Opilka’s technical journal.`}
+  description={description ?? `Read ${title} in Patryk Opilka’s Journal.`}
   article={{ headline, published, author }}
 >
   <header class="opening">
@@ -88,7 +88,7 @@ const dateLabel = journalDate(date);
         </div>
       )}
       <Content components={{ h2: SectionHeading, table: ArticleTable }} />
-      <p class="back-link"><a href="/blog/">← Back to the journal</a></p>
+      <p class="back-link"><a href="/blog/">← Back to the Journal</a></p>
     </article>
   </div>
 </BlogLayout>

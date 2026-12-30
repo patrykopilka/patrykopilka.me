@@ -113,7 +113,7 @@ test('Page Down and Page Up land on the two screens without scripting', async t 
 });
 
 for (const [width, height] of [[1440, 900], [390, 844], [844, 390], [568, 320]]) {
-  test(`Tab from Caustic focuses Writing and Enter opens the Journal at ${width}×${height}`, async t => {
+  test(`Tab from Caustic focuses the Journal planet and Enter opens it at ${width}×${height}`, async t => {
     const page = await openHome(t, width, height);
     const planet = page.locator('[data-planet="neptune"]');
     for (let step = 0; step < 20; step++) {
@@ -130,7 +130,7 @@ for (const [width, height] of [[1440, 900], [390, 844], [844, 390], [568, 320]])
 }
 
 for (const [name, path, width, height] of [
-  ['Writing', '/blog/', 1440, 900], ['Résumé', '/resume/', 390, 844],
+  ['Journal', '/blog/', 1440, 900], ['Résumé', '/resume/', 390, 844],
   ['About', '/about/', 1440, 900], ['Projects', '/projects/', 568, 320],
 ]) {
   test(`${name} opens ${path} with one ${width < 1000 ? 'tap' : 'click'}`, async t => {

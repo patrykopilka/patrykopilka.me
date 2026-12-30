@@ -5,7 +5,7 @@ import ProjectCardArt from "../components/ProjectCardArt.astro";
 const projects = [
   {
     id: 'workbench', name: 'Journal', label: 'Linux / Hardware',
-    eyebrow: 'Technical writing', status: 'IN PROGRESS',
+    eyebrow: 'Technical articles', status: 'IN PROGRESS',
     copy: 'New interactive articles are on the way. Each one will explain how a piece of hardware or software works.',
     bullets: [
       'Follow data through the Linux kernel.',
@@ -42,7 +42,7 @@ const formatNumber = (value: number) => String(value).padStart(2, '0');
 ---
 <BaseLayout
   title="Projects — Patryk Opilka"
-  description="Explore Patryk Opilka’s projects: a technical journal, the offline Android lifting log SimpleJim, and the WADAFUK!? anti-doping reference."
+  description="Explore Patryk Opilka’s Journal, the offline Android lifting log SimpleJim, and the WADAFUK!? anti-doping reference."
   fullBleed
 >
   <link slot="head" rel="stylesheet" href="/blog-assets/fonts/fonts.css" />
@@ -54,7 +54,7 @@ const formatNumber = (value: number) => String(value).padStart(2, '0');
         <h1 id="projects-title">Projects<span>.</span></h1>
       </div>
       <div class="gallery-meta">
-        <p class="gallery-intro">A technical journal, an Android workout log and an anti-doping reference.</p>
+        <p class="gallery-intro">The Journal, an Android workout log and an anti-doping reference.</p>
         <button type="button" class="matrix-toggle" data-matrix-toggle hidden>Pause background</button>
       </div>
     </div>

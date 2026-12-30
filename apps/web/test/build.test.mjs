@@ -410,7 +410,7 @@ test("the header trefoil has local animated and reduced-motion artwork with attr
 
 test("homepage uses four distinct locally hosted solar planets and the same links", () => {
   const home = read("index.html");
-  const links = [["neptune", "/blog/", "Writing"], ["saturn", "/resume/", "Résumé"], ["earth", "/about/", "About"], ["jupiter", "/projects/", "Projects"]];
+  const links = [["neptune", "/blog/", "Journal"], ["saturn", "/resume/", "Résumé"], ["earth", "/about/", "About"], ["jupiter", "/projects/", "Projects"]];
   let assetBytes = 0;
   for (const [name, href, label] of links) {
     assert.equal((home.match(new RegExp(`data-planet="${name}"`, "g")) || []).length, 1);
@@ -483,7 +483,7 @@ test("Longhand keeps the résumé content and contact links without JavaScript",
       ["po63@njit.edu", "mailto:po63@njit.edu"],
       ["patryk.opilka@ibm.com", "mailto:patryk.opilka@ibm.com"],
       ["About me", "/about/"],
-      ["GitHub", "https://github.com/po63njit"],
+      ["GitHub", "https://github.com/patrykopilka"],
     ]);
   }
 });
@@ -785,7 +785,28 @@ test("extra listing links cannot disguise blog routes with an encoded prefix", (
   assert.throws(() => check("/%62log%2Fstale/"), /Unexpected blog link/);
 });
 
-test("rendered portfolio and journal navigation use direct directory URLs", () => {
+test("each page names the Journal in navigation and uses the correct footer", () => {
+  for (const path of files) {
+    const nodes = [...renderedElements(read(path))];
+    const nav = nodes.find(node => node.tagName === "nav");
+    assert.ok(nav, path);
+    const link = [...elements(nav)].find(node => attr(node, "href") === "/blog/");
+    assert.ok(link, path);
+    assert.equal(headingText(link).trim(), "Journal", path);
+
+    const footer = nodes.find(node => node.tagName === "footer" && hasClass(node, "site-footer"));
+    assert.ok(footer, path);
+    if (path.startsWith("blog/")) {
+      assert.match(headingText(footer), /INDEPENDENT TECHNICAL JOURNAL/, path);
+    } else {
+      const profile = [...elements(footer)].find(node => node.tagName === "a" && headingText(node).trim() === "GitHub");
+      assert.ok(profile, path);
+      assert.equal(attr(profile, "href"), "https://github.com/patrykopilka", path);
+    }
+  }
+});
+
+test("rendered portfolio and Journal navigation use direct directory URLs", () => {
   for (const path of files) assertNavigationUrls(read(path), path);
   for (const section of ["projects", "resume", "blog"]) {
     assert.match(read(`${section}/index.html`), new RegExp(`href="/${section}/" aria-current="page"`));
@@ -1038,7 +1059,7 @@ test("the homepage ends with the Orbital footer and omits project and article ca
   assert.ok(footer);
   assert.match(footer, /Patryk Opilka/);
   assert.match(footer, /Made with curiosity\. Built with Astro\./);
-  assert.match(footer, /href="https:\/\/github\.com\/po63njit"/);
+  assert.match(footer, /href="https:\/\/github\.com\/patrykopilka"/);
   for (const path of files.filter(p => p !== "index.html")) {
     assert.doesNotMatch(read(path), /data-home-landing-tail|class="[^"]*(?:home-landing|site-footer--home)/);
     assert.match(read(path), /<footer class="site-footer"/);

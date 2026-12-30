@@ -239,6 +239,9 @@ const formatNumber = (value: number) => String(value).padStart(2, '0');
       rotate(var(--tilt, 0deg)) scale(var(--size, 1));
     opacity: var(--shade, 1);
     z-index: var(--layer, 1);
+    /* Scripts place the cards. The global reduced-motion rule gives every element a
+       .01ms transition, which would leave a card at its old spot for one frame. */
+    transition-property: none;
     /* A gesture may start on the clipped card itself. */
     touch-action: pan-y pinch-zoom;
     user-select: none;

@@ -21,15 +21,10 @@ Postbuild and `test:build` reject marked headings and Byte lab widgets hidden by
 With Google Chrome installed, build the site and run `npm --workspace web run preview`. In a second terminal, run the following from the repository root. Set `TEST_SITE` if the local preview uses a URL other than `http://localhost:4321`.
 
 ```sh
-test_tools=$(mktemp -d)
-npm install --prefix "$test_tools" --no-save playwright-core@1.66.1
-NODE_PATH="$test_tools/node_modules" node --test apps/web/test/homepage.browser.cjs
-NODE_PATH="$test_tools/node_modules" node --test apps/web/test/signature.browser.cjs
-NODE_PATH="$test_tools/node_modules" node --test apps/web/test/reprise.browser.cjs
-NODE_PATH="$test_tools/node_modules" node --test apps/web/test/wormhole.browser.cjs
-NODE_PATH="$test_tools/node_modules" node --test apps/web/test/about.browser.cjs
-NODE_PATH="$test_tools/node_modules" node --test apps/web/test/project-gestures.browser.cjs
+npm --workspace web run test:browser
 ```
+
+CI runs the same command in the `browser-tests` job on every pull request.
 
 The homepage checks cover the two-screen layout, the animated logo, keyboard focus when entering Orbital, independent motion controls, system colors, click and touch input for Game of Life, and navigation without JavaScript. Short wheel steps, slow swipes and Page Down or Page Up should settle on the next screen in either direction. Check that Starfall draws particles both ways, skips the effect with reduced motion, and restores the correct screen after a change in viewport height or a Back and Forward action during the transition.
 
@@ -50,7 +45,7 @@ At high zoom, Shift+Tab from a card should reveal the full background motion but
 For the Journal checks, use a [local article build](private-articles.md#local-development) that includes both published articles, Endianness and The s390x Linux Kernel. Run the following against that preview using the same Chrome setup. The public theme build alone omits those pages.
 
 ```sh
-NODE_PATH="$test_tools/node_modules" node --test apps/web/test/article-navigation.browser.cjs
+node --test apps/web/test/article-navigation.browser.cjs
 ```
 
 These tests hold back font requests during fragment navigation. They check the landing position, the visible and accessible current link, and scrolling away before fonts arrive. The contents panel should follow the article without moving the page or stealing keyboard focus.

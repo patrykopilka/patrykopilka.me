@@ -1,4 +1,4 @@
-// Opt-in Chrome integration tests. See docs/validation.md for the local setup.
+// Chrome integration tests. See docs/validation.md for the local setup.
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright-core');
@@ -35,12 +35,22 @@ async function activateCard(page, key = 'Space', id) {
 }
 
 async function waitForSettledCard(page, id = 'project-tools') {
-  // With reduced motion the card centers synchronously, before the focus scroll runs.
-  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(resolve)));
   await page.waitForFunction(id => {
     const card = document.querySelector(`[aria-controls="${id}"]:focus`);
     return card?.style.getPropertyValue('--shift-x') === '0%';
   }, id, { timeout: 3000 });
+  // The focus scroll runs a few frames after the card centers. Measuring before
+  // it lands can pass on a position the visitor never keeps.
+  await page.evaluate(() => new Promise(resolve => {
+    let last, still = 0;
+    requestAnimationFrame(function check() {
+      const { offsetLeft, offsetTop } = visualViewport;
+      const now = [offsetLeft, offsetTop, scrollX, scrollY].join();
+      still = now === last ? still + 1 : 0;
+      last = now;
+      if (still >= 8) resolve(); else requestAnimationFrame(check);
+    });
+  }));
 }
 
 async function pinchCard(page, touch, steps, x, y) {

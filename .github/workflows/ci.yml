@@ -19,3 +19,20 @@ jobs:
       - run: npm run build:web
       - run: npm --workspace web run test:build
       - run: npm --workspace api test
+  browser-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      ASTRO_TELEMETRY_DISABLED: 1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: apps/web/.node-version
+      - run: npm ci
+      - run: npm run build:web
+      - name: Test in Chrome
+        run: |
+          npm --workspace web run preview > preview.log 2>&1 &
+          curl --silent --fail --retry 30 --retry-delay 1 --retry-connrefused --output /dev/null http://localhost:4321/ || { cat preview.log; exit 1; }
+          npm --workspace web run test:browser

@@ -20,6 +20,25 @@ async function openAbout(t, width, height, options = {}) {
 const atFooter = () => scrollY === document.documentElement.scrollHeight - innerHeight;
 const atTop = () => scrollY === 0;
 
+test('the personal section is reachable by keyboard without JavaScript', async t => {
+  const page = await openAbout(t, 320, 568, { javaScriptEnabled: false, reducedMotion: 'reduce' });
+  await page.locator('a[href="#personal"]').focus();
+  await page.keyboard.press('Enter');
+  await page.waitForURL('**/about/#personal');
+  const section = page.locator('#personal');
+  const box = await section.boundingBox();
+  assert.ok(box.y >= 0 && box.y + box.height <= 568);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
+  assert.equal(await section.locator('h2').innerText(), 'Silesian-born, now in the USA.');
+  assert.equal(await section.locator('p').innerText(), 'Runs on sci-fi and epic dark fantasy.');
+  assert.deepEqual(await section.locator('dt, dd').allInnerTexts(), [
+    'Films', '2001: A Space Odyssey, The Lord of the Rings',
+    'Series', 'Fringe, The X-Files',
+    'Books', 'The Expanse',
+    'Games', 'Bloodborne, Monster Hunter: World',
+  ]);
+});
+
 test('About holds isolated wheel steps and opens the footer on a sustained scroll', async t => {
   const page = await openAbout(t, 1440, 900);
   await page.mouse.move(280, 420);
@@ -73,6 +92,10 @@ test('keyboard scrolling works and enlarged credit links stay visible on short s
   });
   await page.reload();
   await page.evaluate(() => document.fonts.ready);
+  const nav = await page.locator('.intro nav').boundingBox();
+  const links = await page.locator('.horizon-footer').boundingBox();
+  assert.ok(nav.y + nav.height <= links.y, 'enlarged links must stay below the main navigation');
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
   await page.locator('.credit').focus();
   for (const link of await page.locator('#logo-credit a, .site-footer a').all()) {
     const label = await link.textContent();

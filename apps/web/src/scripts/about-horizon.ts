@@ -15,7 +15,7 @@ export function drawHorizon(canvas: HTMLCanvasElement) {
 export function setupHorizonScroll(scene: HTMLElement) {
   const atTop = () => scrollY <= 0 && innerHeight >= 320 && scene.offsetHeight <= innerHeight + 1 &&
     (window.visualViewport?.scale ?? 1) === 1;
-  const showCredits = () => document.getElementById("logo-credit")?.scrollIntoView();
+  const showPersonal = () => document.getElementById("personal")?.scrollIntoView();
 
   let distance = 0;
   let lastWheel = 0;
@@ -34,7 +34,7 @@ export function setupHorizonScroll(scene: HTMLElement) {
     distance += event.deltaY * unit;
     if (distance >= Math.min(320, Math.max(240, innerHeight * .32))) {
       distance = 0;
-      showCredits();
+      showPersonal();
     }
   }, { passive: false });
 
@@ -54,7 +54,7 @@ export function setupHorizonScroll(scene: HTMLElement) {
   }, { passive: false });
   scene.addEventListener("touchend", event => {
     if (start && start.clientY - event.changedTouches[0].clientY >= Math.min(160, innerHeight * .2)) {
-      showCredits();
+      showPersonal();
     }
     start = undefined;
   }, { passive: true });

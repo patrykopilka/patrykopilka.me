@@ -104,6 +104,19 @@ test('a short swipe between the two screens settles even without a fling', async
   assert.equal(await page.locator('#starfall').isVisible(), false);
 });
 
+for (const [width, height] of [[320, 568], [568, 320], [1920, 540]]) {
+  test(`hero text fits between the artwork and motion control at ${width}×${height}`, async t => {
+    const page = await openHome(t, width, height);
+    const link = page.locator('.caustic-scroll');
+    assert.equal(await link.innerText(), 'BARE-METAL ARCHITECT & KERNEL HACKER\nComputer engineer · NJIT · IBM');
+    const box = await link.boundingBox();
+    const knot = await page.locator('.glass-knot').boundingBox();
+    const motion = await page.locator('[data-caustic-motion]').boundingBox();
+    assert.ok(box.y >= knot.y + knot.height && box.y + box.height <= height);
+    assert.ok(box.x >= 0 && box.x + box.width <= motion.x);
+  });
+}
+
 test('Page Down and Page Up land on the two screens without scripting', async t => {
   const page = await openHome(t, 1440, 900, { javaScriptEnabled: false });
   await page.keyboard.press('PageDown');

@@ -21,11 +21,14 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version-file: apps/web/.node-version
+      - name: Start Safari while the sites build
+        run: |
+          sudo /usr/bin/safaridriver --enable
+          open -a Safari about:blank
       - run: npm ci
       - run: TRANSITION_PREVIEW=1 npm run build:web
       - name: Navigate between two local origins in Safari
         run: |
-          sudo /usr/bin/safaridriver --enable
           /usr/bin/safaridriver --port 4444 &
           driver=$!
           node apps/web/test/transition-server.mjs &

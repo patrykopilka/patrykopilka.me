@@ -17,6 +17,7 @@ import VisitTitle from "./VisitTitle.astro";
   </div>
   <div class="horizon-footer">
     <a href="/" aria-label="Return home to Earth">← Home</a>
+    <a href="#personal">More about me ↓</a>
     <a class="credit" href="/licenses/solar-orbits.txt">Planet credits</a>
   </div>
 </section>
@@ -38,7 +39,8 @@ import VisitTitle from "./VisitTitle.astro";
     overflow: hidden;
     min-height: var(--scene-height);
     display: grid;
-    grid-template-rows: minmax(min-content, 1fr) calc(var(--scene-height) * .33);
+    /* Reserve space for the lower links when enlarged text wraps. */
+    grid-template-rows: minmax(min-content, 1fr) max(6.5rem, var(--scene-height) * .33);
     background: #02050b;
     color: #f7f9ff;
     font: 400 1rem/1.6 "IBM Plex Sans", Arial, sans-serif;
@@ -122,15 +124,16 @@ import VisitTitle from "./VisitTitle.astro";
     position: absolute;
     inset-inline: clamp(1.3rem, 3vw, 4rem);
     bottom: 1rem;
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    column-gap: 1rem;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    column-gap: .25rem;
     font-size: .8125rem;
   }
   .horizon-footer a { color: #d0d8e3; }
   .horizon-footer a:hover { color: #a4c5ec; }
-  .credit { margin-left: auto; }
+  .horizon-footer a:first-child { justify-self: start; }
+  .credit { justify-self: end; }
   @media (max-width: 650px) {
     h1 {
       font-size: clamp(min(2.25rem, 15vw), 11.5vw, 4rem);

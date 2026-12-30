@@ -11,12 +11,24 @@ import AboutContent from "../components/AboutContent.astro";
 >
   <link slot="head" rel="stylesheet" href="/fonts/fonts.css" />
   <AboutContent />
+  <section id="personal" aria-labelledby="personal-title" tabindex="-1">
+    <h2 id="personal-title">Silesian-born, now in the USA.</h2>
+    <p>Runs on sci-fi and epic dark fantasy.</p>
+    <dl>
+      <dt>Films</dt>
+      <dd>2001: A Space Odyssey, The Lord of the Rings</dd>
+      <dt>Series</dt>
+      <dd>Fringe, The X-Files</dd>
+      <dt>Books</dt>
+      <dd>The Expanse</dd>
+      <dt>Games</dt>
+      <dd>Bloodborne, Monster Hunter: World</dd>
+    </dl>
+  </section>
   <p class="logo-credit" id="logo-credit">
-    Header artwork:
-    <a href="https://commons.wikimedia.org/wiki/File:Trefoil_knot_conways_game_of_life.gif">Trefoil knot Conway’s Game of Life</a>
-    by Raphaelaugusto, cropped by Bürgerentscheid, licensed under
-    <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.
-    Resized, sampled, made transparent and encoded as animated WebP for the header.
+    Header artwork: <a href="https://commons.wikimedia.org/wiki/File:Trefoil_knot_conways_game_of_life.gif">Trefoil knot Conway’s Game of Life</a> by
+    Raphaelaugusto, cropped by Bürgerentscheid, licensed under <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.
+    Resized, sampled, made transparent and encoded as animated WebP for the header.{" "}
     <a href="/fonts/LICENSES.txt">Font licenses</a>
   </p>
 </BaseLayout>
@@ -26,15 +38,62 @@ import AboutContent from "../components/AboutContent.astro";
     :global(html:has(.horizon)) { scroll-snap-type: y mandatory; }
   }
   :global(.site-footer) { scroll-snap-align: end; }
+  #personal {
+    container-type: inline-size;
+    scroll-snap-align: start;
+    padding: clamp(2rem, 6svh, 4rem) var(--pad);
+    background: linear-gradient(#00040d, var(--bg));
+    color: #f7f9ff;
+    font: 400 clamp(1rem, 1.3vw, 1.25rem)/1.5 "IBM Plex Sans", Arial, sans-serif;
+    text-align: center;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+    outline-offset: -2px;
+  }
+  h2 {
+    margin-bottom: .5rem;
+    font-size: clamp(1.375rem, 2.4vw, 2.25rem);
+    font-weight: 400;
+    letter-spacing: 0;
+  }
+  #personal p { margin: 0; color: #ccd9ec; }
+  dl {
+    display: grid;
+    align-items: baseline;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: .65em 1.5em;
+    width: fit-content;
+    margin: 1.75em auto 0;
+    text-align: left;
+  }
+  dt {
+    font-family: "IBM Plex Mono", monospace;
+    font-size: .875em;
+    color: #a4c5ec;
+  }
+  dd { margin: 0; }
+  @container (max-width: 17rem) {
+    dl { grid-template-columns: 1fr; row-gap: 0; }
+    dd + dt { margin-top: .75em; }
+  }
   .logo-credit {
     /* At large text sizes, the credits need a stop of their own above the footer. */
     scroll-snap-align: start;
     scroll-margin-top: 2rem;
-    max-width: var(--maxw);
+    max-width: 56rem;
     margin: 2rem auto 0;
     padding-inline: var(--pad);
     font-size: .875rem;
     color: var(--muted);
+    text-align: center;
+    text-wrap: balance;
   }
   .logo-credit a { color: inherit; text-decoration: underline; }
+  @media (max-height: 550px) {
+    #personal { padding-block: .75rem .5rem; font-size: .875rem; line-height: 1.3; }
+    h2 { font-size: 1.125rem; margin-bottom: .25rem; }
+    dl { gap: .125rem .5rem; margin-top: .5rem; }
+    .logo-credit { margin-top: .5rem; scroll-margin-top: .5rem; font-size: .75rem; line-height: 1.3; }
+    :global(.site-footer) { margin-top: .75rem; padding-block: .75rem; }
+  }
 </style>

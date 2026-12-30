@@ -31,9 +31,11 @@ trigger.addEventListener("click",()=>{
  trigger.setAttribute("aria-disabled","true");
  journeyStatus.textContent="Opening a surprise page on patrykopilka.me.";
  refresh();
- navTimer=setTimeout(()=>{
-  journey.transfer();
-  window.location.assign(url);
+ navTimer=setTimeout(async()=>{
+  const current=journey;
+  const pending=current.transfer();
+  if(pending)await pending;
+  if(current===journey)window.location.assign(url);
  },journey.delay);
 });
 function cancelJourney(leaving=false){

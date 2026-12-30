@@ -11,7 +11,7 @@ import {
 
 const dist = fileURLToPath(new URL("../dist/", import.meta.url));
 const files = readdirSync(dist, { recursive: true }).filter((p) =>
-  p.endsWith(".html"),
+  p.endsWith(".html") && p !== "handoff/index.html",
 );
 const read = (p) => readFileSync(resolve(dist, p), "utf8");
 
@@ -1291,4 +1291,17 @@ test("only the Journal landing page marks the Journal index link as current", ()
     const currentPageLinks = [...nav.matchAll(/<a\b[^>]*\baria-current="page"[^>]*>/g)].map((match) => match[0]);
     assert.deepEqual(currentPageLinks, path === "blog/index.html" ? [link] : [], path);
   }
+});
+
+test("the hidden receiver contains only the handoff and stays out of search", () => {
+  const html = read("handoff/index.html");
+  assert.match(html, /<meta name="robots" content="noindex">/);
+  assert.doesNotMatch(html, /<main|<a |<h1|rel="canonical"/);
+  assert.doesNotMatch(read("sitemap.xml"), /\/handoff\//);
+  const script = /<script type="module" src="\/([^"]+)"/.exec(html);
+  assert.ok(script);
+  const entry = read(script[1]);
+  // Astro can split the transport into a shared chunk with the departing page.
+  const chunks = [...entry.matchAll(/from\s*["']\.\/([^"']+\.js)["']/g)].map(([, name]) => read("_astro/" + name));
+  assert.ok([entry, ...chunks].some(source => source.includes("orbit/1")));
 });

@@ -37,7 +37,8 @@ async function arrive(canvas) {
   const { signal } = controller;
   const root = document.documentElement;
   const stage = document.getElementById("stage");
-  const link = [...stage.querySelectorAll(".planet-link")].find(a => a.pathname === trip.path);
+  const link = [...stage.querySelectorAll(".planet-link")].find(a =>
+    trip.from ? a.dataset.planet === "neptune" && a.href === trip.from : a.pathname === trip.path);
   if (!link || (window.visualViewport?.scale ?? 1) !== 1) return controller.abort();
 
   // History can restore a partial scroll after the document has loaded.

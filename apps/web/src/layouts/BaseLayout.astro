@@ -1,5 +1,6 @@
 ---
 import "../styles/global.scss";
+import { origins, paired } from "../scripts/transition-sites.mjs";
 import Wormhole from "../components/Wormhole.astro";
 import Signature from "../components/Signature.astro";
 import ShareMetadata from "../components/seo/ShareMetadata.astro";
@@ -25,7 +26,7 @@ const links = [
 ---
 
 <!doctype html>
-<html lang="en">
+<html lang="en" {...(homeLanding && paired ? origins : {})}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />

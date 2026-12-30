@@ -1,8 +1,10 @@
+import { canSend, isPeer, prepare, send } from "./handoff.mjs";
 import { colors } from "./planet-flight.mjs";
 
 // Keep the anchors native. Send the visible orbital layers through this tab
 // just once, so the actual destination can lay out its own type and play it.
 export function setupDeparture(stage) {
+  prepare();
   const still = matchMedia("(prefers-reduced-motion: reduce), (forced-colors: active)");
 
   // Hold the captured positions while the browser opens the next document.
@@ -16,7 +18,9 @@ export function setupDeparture(stage) {
 
   stage.addEventListener("click", (event) => {
     const link = event.target.closest("a[data-planet]");
-    if (!link || link.origin !== location.origin || link.target || link.hasAttribute("download") ||
+    const away = link && link.origin !== location.origin;
+    if (!link || (away && (link.dataset.planet !== "neptune" || !isPeer(link) || !canSend())) ||
+        link.target || link.hasAttribute("download") ||
         event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey ||
         still.matches || stage.dataset.motion !== "running" || !stage.hasAttribute("data-core-rendered") ||
         !stage.hasAttribute("data-stardust") || stage.dataset.journey || document.documentElement.hasAttribute("data-starfall") ||
@@ -30,7 +34,13 @@ export function setupDeparture(stage) {
         w: innerWidth, h: innerHeight, x: x + width / 2, y: y + width / 2, size: width,
         globe: sprite.toDataURL(), scene: backdrop(sprite),
       };
-      sessionStorage.setItem("planet-signature", JSON.stringify(departure));
+      if (away) {
+        const href = link.href;
+        event.preventDefault();
+        send("planet-signature", departure).then(() => location.assign(href));
+      } else {
+        sessionStorage.setItem("planet-signature", JSON.stringify(departure));
+      }
       clearTimeout(timer);
       stage.dataset.departing = "";
       timer = setTimeout(release, 1600);

@@ -17,6 +17,26 @@ const {
 const Screen = homeLanding ? "div" : Fragment;
 const path = Astro.url.pathname;
 const canonical = new URL(path, Astro.site);
+// Preview cards can load the new artwork before it reaches the canonical site.
+const { CF_PAGES_BRANCH, CF_PAGES_URL } = process.env;
+const preview = CF_PAGES_BRANCH && CF_PAGES_BRANCH !== "main" && CF_PAGES_URL;
+const image = {
+  url: new URL("/images/patryk-opilka.png", preview || canonical),
+  alt: "Patryk Opilka, computer engineer · NJIT · IBM, with a green glass trefoil knot.",
+  type: "image/png",
+  width: 1200,
+  height: 630,
+};
+const person = homeLanding || path === "/about/" ? JSON.stringify({
+  "@context": "https://schema.org",
+  "@type": "Person",
+  "@id": new URL("/#person", canonical).href,
+  name: "Patryk Opilka",
+  url: new URL("/", canonical).href,
+  sameAs: ["https://github.com/patrykopilka"],
+  worksFor: { "@type": "Organization", name: "IBM" },
+  affiliation: { "@type": "CollegeOrUniversity", name: "NJIT" },
+}).replace(/</g, "\\u003c") : undefined;
 const links = [
   { url: "/blog/", label: "Journal" },
   { url: "/projects/", label: "Projects" },
@@ -33,7 +53,8 @@ const links = [
     <meta name="color-scheme" content={homeLanding ? "light dark" : "dark"} />
     <title>{title}</title>
     <meta name="description" content={description} />
-    {!notFound && <ShareMetadata {title} {description} {canonical} />}
+    {!notFound && <ShareMetadata {title} {description} {canonical} {image} />}
+    {person && <script type="application/ld+json" set:html={person} />}
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <slot name="head" />
     {notFound ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={canonical} />}

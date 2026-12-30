@@ -6,7 +6,7 @@ Start with the repository [README](../README.md) for setup, architecture, comman
 
 - [Content](content.md): page locations, images, blog publishing, and content-sensitive tests.
 - [Validation](validation.md): check coverage, browser checklist, and common failures.
-- [Deployment](publication.md): Pages releases, rollback, and the separate Worker.
+- [Deployment](publication.md) covers Cloudflare Pages releases and rollback.
 - [Matrix waves](matrix-waves.md): interaction behavior and third-party attribution.
 
 ## Reference and history

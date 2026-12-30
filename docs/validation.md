@@ -8,9 +8,8 @@ Run the ordered commands in the [README](../README.md#check-a-change). The [CI w
 - `web run check:orbit`: strict TypeScript checks for the interaction scripts and experience data. This is **not** a full Astro project check.
 - `build:web`: private-content preparation, content schema validation, Astro compilation, static routes, and processed assets.
 - `web run test:build`: generated route list, headings/IDs, internal page links/assets, canonical URLs, selected content, planet artwork, and the bundled wave license.
-- `api test`: TypeScript compilation and Hono route tests. The Durable Object binding is mocked; these tests do not verify real Cloudflare persistence, concurrency, or deployment.
 
-CI runs simulated gesture tests. The optional Chrome checks below cover browser behavior. A physical phone still helps verify touch input and scrolling.
+CI runs simulated gesture tests and the Chrome checks below. A physical phone still helps verify touch input and scrolling.
 
 In an article build, `test:build` checks the contents in both directions. Each section collected by Astro needs a matching link, and each link must resolve to a rendered section or the Byte lab widget. A rehype plugin marks the collected headings with `data-article-section` so raw HTML and component headings can appear without a contents entry.
 
@@ -72,4 +71,4 @@ Report the commit, commands, and browser/device coverage actually tested. Keep r
 
 ## Dependency upgrades
 
-Run `npm audit` after a clean install to check both workspaces, including build tools. The root `package.json` overrides the selector dependencies of SVGO 4.1.0 because its version ranges exclude the patched releases. Recheck those ranges when upgrading Astro or SVGO and remove the overrides when upstream includes the fixes.
+Run `npm audit` after a clean install to check the web workspace and its build tools. The root `package.json` overrides the selector dependencies of SVGO 4.1.0 because its version ranges exclude the patched releases. Recheck those ranges when upgrading Astro or SVGO and remove the overrides when upstream includes the fixes.

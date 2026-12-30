@@ -485,6 +485,13 @@ test("planet interactions glow on the circular artwork and Saturn rings, not the
   assert.match(css, /\.sphere[^{}]*\.saturn[^{}]*:before\{border-color:var\(--lit-rim\)/);
 });
 
+test("Cloudflare email obfuscation is disabled for static contact links", () => {
+  for (const path of ["about/index.html", "resume/index.html"]) {
+    const outside = read(path).replace(/<!--email_off-->[\s\S]*?<!--\/email_off-->/g, "");
+    assert.doesNotMatch(outside, /mailto:/, path);
+  }
+});
+
 test("Longhand keeps the résumé content and contact links without JavaScript", () => {
   for (const { document } of parseHtmlDocuments(read("resume/index.html"))) {
     const main = [...elements(document)].find(node => node.tagName === "main");
@@ -517,6 +524,7 @@ test("Longhand keeps the résumé content and contact links without JavaScript",
     assert.doesNotMatch(headingText(main), /in\s+progress/i);
     const links = nodes.filter(node => node.tagName === "a");
     assert.deepEqual(links.map(link => [headingText(link), attr(link, "href")]), [
+      ["patryk@patrykopilka.me", "mailto:patryk@patrykopilka.me"],
       ["po63@njit.edu", "mailto:po63@njit.edu"],
       ["patryk.opilka@ibm.com", "mailto:patryk.opilka@ibm.com"],
       ["About me", "/about/"],
@@ -538,7 +546,9 @@ test("Horizon keeps the approved introduction and links in the static About page
     const nav = nodes.find(node => node.tagName === "nav");
     const links = [...elements(nav)].filter(node => node.tagName === "a");
     assert.deepEqual(links.map(link => [headingText(link), attr(link, "href")]), [
-      ["Projects", "/projects/"], ["Journal", "/blog/"], ["Email", "mailto:po63@njit.edu"],
+      ["patryk@patrykopilka.me", "mailto:patryk@patrykopilka.me"],
+      ["NJIT email", "mailto:po63@njit.edu"],
+      ["Projects", "/projects/"], ["Journal", "/blog/"],
     ]);
     assert.ok(nodes.some(node => attr(node, "href") === "/licenses/solar-orbits.txt"));
     assert.ok(nodes.some(node => attr(node, "href") === "/fonts/LICENSES.txt"));

@@ -57,8 +57,13 @@ import { ibmExperience } from "../data/experience";
         </svg>
       </h1>
       <address>
-        <a href="mailto:po63@njit.edu">po63@njit.edu</a>
-        <a href="mailto:patryk.opilka@ibm.com">patryk.opilka@ibm.com</a>
+        <!--email_off-->
+        <a href="mailto:patryk@patrykopilka.me">patryk@patrykopilka.me</a>
+        <div>
+          <a href="mailto:po63@njit.edu">po63@njit.edu</a>
+          <a href="mailto:patryk.opilka@ibm.com">patryk.opilka@ibm.com</a>
+        </div>
+        <!--/email_off-->
       </address>
       <section aria-labelledby="njit-title">
         <div class="entry-heading">
@@ -201,6 +206,7 @@ import { ibmExperience } from "../data/experience";
     column-gap: clamp(1.2rem, 3.4vw, 2.8rem);
     row-gap: var(--spacing);
   }
+  address > div { display: flex; flex-wrap: wrap; gap: inherit; }
   nav { color: var(--navy); }
   a {
     max-width: 100%;

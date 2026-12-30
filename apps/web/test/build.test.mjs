@@ -306,6 +306,10 @@ test("Caustic links straight to the Orbital canvas with or without JavaScript", 
     assert.equal(attr(items[2], "alt"), "");
     const arrow = opening.find(n => n.tagName === "a" && attr(n, "href") === "#orbital");
     assert.ok(arrow);
+    const title = "BARE-METAL ARCHITECT & KERNEL HACKER";
+    const subtitle = "Computer engineer · NJIT · IBM";
+    assert.equal(headingText(arrow).trim(), `${title} ${subtitle}`);
+    assert.equal(attr(arrow, "aria-label"), `${title}. ${subtitle}. Scroll to Orbital`);
     assert.ok([...elements(arrow)].some(n => n.tagName === "svg"));
     assert.ok(opening.some(n => attr(n, "src") === "/images/caustic/trefoil.webp"));
     assert.ok(opening.some(n => attr(n, "data-caustic-motion") !== undefined));

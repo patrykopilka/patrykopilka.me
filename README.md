@@ -55,7 +55,7 @@ npm --workspace web run test:build
 npm --workspace api test
 ```
 
-Run the build before `test:build`. CI sets `ASTRO_TELEMETRY_DISABLED=1`; this is optional locally. There is no root `npm test`, full Astro diagnostic, or lint script. See [validation](docs/validation.md) for coverage and browser checks.
+CI also runs the Chrome tests, described in [validation](docs/validation.md#chrome-interaction-tests). Run the build before `test:build`. CI sets `ASTRO_TELEMETRY_DISABLED=1`; this is optional locally. There is no root `npm test`, full Astro diagnostic, or lint script. See [validation](docs/validation.md) for coverage and browser checks.
 
 ## Configuration and optional API
 

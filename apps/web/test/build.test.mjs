@@ -1103,7 +1103,7 @@ test("Signal pairs the Projects carousel with a readable no-script project list"
   assert.match(cards[0], /aria-controls="project-workbench" aria-pressed="false"/);
   assert.match(cards[1], /aria-controls="project-simplejim" aria-pressed="true"/);
   assert.match(cards[2], /aria-controls="project-tools" aria-pressed="false"/);
-  for (const [index, label] of ["LAB NOTES", "PROTOTYPE", "LIVE SITE"].entries())
+  for (const [index, label] of ["IN PROGRESS", "PROTOTYPE", "LIVE SITE"].entries())
     assert.ok(cards[index].includes(label));
   assert.doesNotMatch(gallery, /RESERVED|Being prepared/);
   assert.ok(cards.every(card => card.includes('viewBox="0 0 300 400"')));
@@ -1111,12 +1111,12 @@ test("Signal pairs the Projects carousel with a readable no-script project list"
   assert.equal(articles.length, 3);
   for (const [index, item] of articles.entries()) {
     assert.doesNotMatch(item.match(/^<article[^>]*>/)?.[0], /\shidden(?:\s|=|>)/);
-    const label = ["Linux / Systems · LAB NOTES", "Android / Offline · PROTOTYPE", "Web / Reference · LIVE SITE"][index];
+    const label = ["Linux / Hardware · IN PROGRESS", "Android / Offline · PROTOTYPE", "Web / Reference · LIVE SITE"][index];
     assert.ok(item.includes(label), `Missing project label without JavaScript: ${label}`);
   }
-  assert.match(articles[0], /s390x Kernel Lab/);
-  assert.match(articles[0], /QEMU/);
-  assert.match(articles[0], /href="https:\/\/patrykopilka\.me\/blog\/s390-linux-kernel\/"/);
+  assert.match(articles[0], /Journal/);
+  assert.match(articles[0], /PCIe and DMA/);
+  assert.match(articles[0], /href="https:\/\/patrykopilka\.me\/blog\/"/);
   assert.match(articles[1], /Record sets, reps and weight in pounds\.[\s\S]*local draft\.[\s\S]*each exercise\./);
   assert.match(articles[2], /WADAFUK!\?/);
   assert.match(articles[2], /Independent research prototype/);

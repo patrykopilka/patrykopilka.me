@@ -1158,23 +1158,25 @@ test("Signal pairs the Projects carousel with a readable no-script project list"
   assert.match(gallery, /<h1[^>]*id="projects-title"[^>]*>Projects/);
   const cards = [...gallery.matchAll(/<button[^>]*data-carousel-card[^>]*>[\s\S]*?<\/button>/g)].map(([html]) => html);
   assert.equal(cards.length, 3);
-  assert.match(cards[0], /aria-controls="project-workbench" aria-pressed="false"/);
+  assert.match(cards[0], /aria-controls="project-journal" aria-pressed="false"/);
+  assert.match(cards[0], /<strong\b[^>]*>Journal<\/strong>/);
   assert.match(cards[1], /aria-controls="project-simplejim" aria-pressed="true"/);
   assert.match(cards[2], /aria-controls="project-tools" aria-pressed="false"/);
-  for (const [index, label] of ["IN PROGRESS", "PROTOTYPE", "LIVE SITE"].entries())
+  for (const [index, label] of ["LIVE SITE", "PROTOTYPE", "LIVE SITE"].entries())
     assert.ok(cards[index].includes(label));
-  assert.doesNotMatch(gallery, /RESERVED|Being prepared/);
+  assert.doesNotMatch(gallery, /RESERVED|Being prepared|IN PROGRESS|s390x Kernel Lab|on the way/);
   assert.ok(cards.every(card => card.includes('viewBox="0 0 300 400"')));
   const articles = [...gallery.matchAll(/<article[^>]*data-carousel-panel[^>]*>[\s\S]*?<\/article>/g)].map(([html]) => html);
   assert.equal(articles.length, 3);
   for (const [index, item] of articles.entries()) {
     assert.doesNotMatch(item.match(/^<article[^>]*>/)?.[0], /\shidden(?:\s|=|>)/);
-    const label = ["Linux / Hardware · IN PROGRESS", "Android / Offline · PROTOTYPE", "Web / Reference · LIVE SITE"][index];
+    const label = ["Hardware / Software · LIVE SITE", "Android / Offline · PROTOTYPE", "Web / Reference · LIVE SITE"][index];
     assert.ok(item.includes(label), `Missing project label without JavaScript: ${label}`);
   }
-  assert.match(articles[0], /Journal/);
-  assert.match(articles[0], /PCIe and DMA/);
-  assert.match(articles[0], /href="https:\/\/patrykopilka\.me\/blog\/"/);
+  assert.match(articles[0], /id="project-journal"/);
+  assert.match(articles[0], /<h2\b[^>]*>Journal<\/h2>/);
+  assert.match(articles[0], /Compare byte orders side by side\.[\s\S]*C examples[\s\S]*Browse articles by topic\./);
+  assert.match(articles[0], /href="\/blog\/"[^>]*>Open the Journal<\/a>/);
   assert.match(articles[1], /Record sets, reps and weight in pounds\.[\s\S]*local draft\.[\s\S]*each exercise\./);
   assert.match(articles[2], /WADAFUK!\?/);
   assert.match(articles[2], /Independent research prototype/);

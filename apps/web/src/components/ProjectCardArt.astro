@@ -1,6 +1,6 @@
 ---
 interface Props {
-  project: "workbench" | "simplejim" | "tools";
+  project: "journal" | "simplejim" | "tools";
 }
 const { project } = Astro.props;
 const grid = Array.from({ length: 13 }, (_, i) => i * 20);
@@ -13,15 +13,27 @@ const grid = Array.from({ length: 13 }, (_, i) => i * 20);
   <circle cx="150" cy="170" r="108" stroke-dasharray="1 5" opacity=".6" />
   <path d="M150 50v8m0 224v8M30 170h8m224 0h8M42 69v12m-6 -6h12M258 265v12m-6 -6h12" opacity=".75" />
 
-  {project === "workbench" && (
-    <g>
-      {[96, 64, 32, 0].map(y => (
-        <g transform={`translate(0 ${y})`}>
-          <path d="M64 115v17l86 43 86-43v-17l-86-43z M64 115l86 43 86-43 M150 158v17" fill="#071c23" />
-          <path d="M73 126l36 18 M202 140l25-12" stroke-width="4" stroke-dasharray="1 3" />
-        </g>
+  {project === "journal" && (
+    <g fill="#071c23" stroke-width="1.3">
+      <path d="M48 110Q98 91 150 120Q202 91 252 110V243Q200 226 158 254H142Q100 226 48 243Z" />
+      {[8, 4, 0].map(y => (
+        <path transform={`translate(0 ${y})`} d="M150 111Q110 82 57 96V226Q110 212 150 241Q190 212 243 226V96Q190 82 150 111Z" />
       ))}
-      {Array.from({ length: 9 }, (_, i) => <path d={`M${91 + i * 5} ${115 + i * 2.5}l59 -29`} />)}
+      <path d="M150 111V241 M155 110V235" />
+      <path d="M76 223V259L84 251L92 259V222" />
+      <path d="M72 111Q94 107 114 113" stroke-width="3" />
+      {[123, 132, 141, 150, 180, 189, 198].map(y => (
+        <path d={`M72 ${y}q34 -6 61 8`} stroke-width="1" />
+      ))}
+      <path d="M72 159Q93 155 108 159" />
+      <g transform="translate(199 158) skewY(-8)">
+        <rect x="-18" y="-18" width="36" height="36" rx="2" />
+        <rect x="-11" y="-11" width="22" height="22" />
+        {[0, 90, 180, 270].map(angle => (
+          <path transform={`rotate(${angle})`} d="M-10 -18V-26M0 -18V-32M10 -18V-26" />
+        ))}
+      </g>
+      <path d="M169 205Q197 191 228 196M169 214Q193 202 212 204" />
     </g>
   )}
 

@@ -4,15 +4,15 @@ import ProjectCardArt from "../components/ProjectCardArt.astro";
 
 const projects = [
   {
-    id: 'workbench', name: 'Journal', label: 'Linux / Hardware',
-    eyebrow: 'Technical articles', status: 'IN PROGRESS',
-    copy: 'New interactive articles are on the way. Each one will explain how a piece of hardware or software works.',
+    id: 'journal', name: 'Journal', label: 'Hardware / Software',
+    eyebrow: 'Technical articles', status: 'LIVE SITE',
+    copy: 'The Journal explains how computers work through diagrams, code and interactive experiments.',
     bullets: [
-      'Follow data through the Linux kernel.',
-      'See how devices use PCIe and DMA.',
-      'Explore AI hardware and the open-source software that runs on it.',
+      'Compare byte orders side by side.',
+      'Try the C examples on your own machine.',
+      'Browse articles by topic.',
     ],
-    href: 'https://patrykopilka.me/blog/', linkText: 'Open the Journal',
+    href: '/blog/', linkText: 'Open the Journal',
   },
   {
     id: 'simplejim', name: 'SimpleJim', label: 'Android / Offline',
@@ -247,7 +247,7 @@ const formatNumber = (value: number) => String(value).padStart(2, '0');
     user-select: none;
     -webkit-user-select: none;
   }
-  .gallery-card--workbench {
+  .gallery-card--journal {
     --art: #8cdfed;
     background: linear-gradient(160deg, #112c36, #041316);
     color: #ceeffa;
@@ -320,6 +320,7 @@ const formatNumber = (value: number) => String(value).padStart(2, '0');
   .brief-features li::marker { color: var(--accent); }
   .brief-source { margin-top: .8rem; color: var(--accent); font: 1rem/1.45 var(--mono); gap: 1rem; }
   .brief-source::after { content: "↗" / ""; font-size: 1.3rem; }
+  .brief-source[href^="/"]::after { content: "→" / ""; }
   .projects-end { font: .85rem/1.45 var(--sans); color: var(--dim); border-top: 1px solid var(--rule); padding-top: .9rem; }
 
   @media (min-width: 1000px) {

@@ -232,11 +232,31 @@ for (const drag of [false, true]) {
     await page.keyboard.press('Home');
     if (drag) await page.keyboard.press('Enter');
     await page.mouse.up();
-    assert.equal(await selected(), 'project-workbench');
-    await waitForSettledCard(page, 'project-workbench');
+    assert.equal(await selected(), 'project-journal');
+    await waitForSettledCard(page, 'project-journal');
     assert.equal(await page.locator('[data-dragging]').count(), 0);
   });
 }
+
+test('the first card opens the Journal on the same site', async t => {
+  const { page, selected } = await openCarousel(t);
+  const journal = new URL('/blog/', page.url()).href;
+  await page.locator('[data-carousel-prev]').tap();
+  assert.equal(await selected(), 'project-journal');
+  assert.equal(await page.locator('[data-carousel-selection]').textContent(), 'Journal, project 1 of 3');
+  await page.locator('#project-journal').getByRole('link', { name: 'Open the Journal' }).tap();
+  await page.waitForURL(journal);
+});
+
+test('the Journal link works in the project list without JavaScript', async t => {
+  const page = await browser.newPage({ javaScriptEnabled: false });
+  t.after(() => page.close());
+  const site = process.env.TEST_SITE || 'http://localhost:4321';
+  await page.goto(new URL('/projects/', site).href);
+  assert.equal(await page.locator('[data-carousel-panel]:visible').count(), 3);
+  await page.locator('#project-journal').getByRole('link', { name: 'Open the Journal' }).click();
+  await page.waitForURL(new URL('/blog/', site).href);
+});
 
 test('a fast swipe leaves the next tap available to the visible neighbor', async t => {
   const { page, touch, x, y, left, selected } = await openCarousel(t);

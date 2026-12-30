@@ -156,9 +156,21 @@ export function setupProjectCarousel(root: HTMLElement) {
       window.scrollBy({ top: top - visibleTop, behavior: 'instant' });
     });
   };
+  const cancelPointer = () => {
+    const p = pointer;
+    if (!p) return;
+    pointer = undefined; // clear first, so lostpointercapture finds nothing to finish
+    // A held press can still click the old card, even before a drag starts.
+    suppressClick = true;
+    if (!p.dragging) return;
+    delete root.dataset.dragging;
+    if (stage.hasPointerCapture(p.id)) stage.releasePointerCapture(p.id);
+  };
   const pick = (index: number, event?: KeyboardEvent | MouseEvent) => {
     cancelReveal();
     cancelWheel();
+    // A pending wheel timer may finish after a newer press has started.
+    if (event) cancelPointer();
     const shortcut = event?.type === 'keydown';
     updateSelected(index, shortcut);
     wheelTarget = selected;
@@ -181,9 +193,12 @@ export function setupProjectCarousel(root: HTMLElement) {
   });
 
   cards.forEach((card, index) => card.addEventListener('click', (event) => {
-    // Ignore the compatibility click from a drag or pinch, never a keyboard activation
-    // or a new tap that arrives before a debounce timeout would have expired.
-    if (!suppressClick || event.detail === 0) pick(index, event);
+    // A keyboard activation (detail 0) can arrive before the canceled pointer's click.
+    if (suppressClick && event.detail !== 0) {
+      suppressClick = false;
+      return;
+    }
+    pick(index, event);
   }));
   previous.addEventListener('click', event => pick(selected - 1, event));
   next.addEventListener('click', event => pick(selected + 1, event));

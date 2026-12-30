@@ -366,6 +366,27 @@ test("only the selected card is in the tab order and project changes are announc
   assert.equal(sandbox.document.activeElement, f.cards[0]);
 });
 
+test("a new selection cancels the old pointer and ignores only its trailing click", () => {
+  for (const dragging of [false, true]) {
+    const f = gestureFixture();
+    f.event('pointerdown', 170, 100, f.cards[1]);
+    if (dragging) f.event('pointermove', 90, 100);
+    f.nodes['[data-carousel-prev]'].emit('click', { detail: 0 });
+    assert.equal(f.stage.captured, null);
+    assert.equal('dragging' in f.root.dataset, false);
+    // Keyboard activation must still work while the pointer is held.
+    f.cards[2].emit('click', { detail: 0 });
+    assert.equal(f.count.textContent, '03 / 03');
+    f.event('pointerup', 90, 100);
+    f.cards[1].emit('click', { detail: 1 });
+    assert.equal(f.count.textContent, '03 / 03');
+    f.event('pointerdown', 70, 100, f.cards[1]);
+    f.event('pointerup', 70, 100, f.cards[1]);
+    f.cards[1].emit('click', { detail: 1 });
+    assert.equal(f.count.textContent, '02 / 03');
+  }
+});
+
 test("drag suppression ends on a new tap and never suppresses keyboard activation", () => {
   for (const keyboard of [true, false]) {
     const f = gestureFixture();

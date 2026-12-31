@@ -188,8 +188,14 @@ export async function verifyPrivateBlog(env = process.env) {
   if (files.size) throw new Error('Unexpected blog output.');
 
   const sitemap = await readFile(resolve(dist, 'sitemap.xml'), 'utf8');
-  verifyBlogLinks(sitemapLocations(sitemap), routes);
-  console.log(`Verified ${slugs.length} selected article(s) in the build, Journal and sitemap.`);
+  // Keep validating the rollback pages above, but never advertise redirected
+  // URLs in the portfolio sitemap. Compare full strings to reject aliases.
+  const missing = new Set(['/', '/about/', '/projects/', '/resume/'].map(path => site + path));
+  for (const url of sitemapLocations(sitemap)) {
+    if (!missing.delete(url)) throw new Error('Unexpected or duplicate portfolio sitemap URL.');
+  }
+  if (missing.size) throw new Error('Missing portfolio sitemap URL.');
+  console.log(`Verified ${slugs.length} selected article(s) in the legacy Journal and checked the portfolio sitemap.`);
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

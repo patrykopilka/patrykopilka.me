@@ -31,7 +31,7 @@ The Signature checks follow all four moving planets to their destination pages o
 
 The Reprise checks follow the home links on all four pages back to their respective planets on desktop and emulated mobile. They check particle rendering, visible and clickable planets after landing, Back from a scrolled résumé, a stale hero fragment, reload, Escape, reduced motion, forced colors, paused orbits, unavailable storage and opening a new tab.
 
-The Wormhole checks click the black hole, sample the green tunnel on the destination and verify that the page becomes usable. They cover a random pick, all four portfolio routes, an article, a topic, taps on an emulated phone, keyboard activation, Escape, Back and Forward, reduced motion, forced colors, a paused orbit and unavailable tab storage.
+The Wormhole checks click the black hole, sample the green tunnel on the destination and verify that the page becomes usable. They cover a random pick, About, Projects, Résumé, the Journal homepage, taps on an emulated phone, keyboard activation, Escape, Back and Forward, reduced motion, forced colors, a paused orbit and unavailable tab storage.
 
 The About checks cover the full-screen intro, short and sustained scroll gestures, keyboard scrolling and credit links at 200% text size.
 
@@ -41,7 +41,7 @@ Keyboard tests cover landscape phones and portrait tablets, including a page wit
 
 At high zoom, Shift+Tab from a card should reveal the full background motion button and its focus ring. Toggle it with Space and tab forward to confirm that the selected project is still readable.
 
-For the Journal checks, use a [local article build](private-articles.md#local-development) that includes both published articles, Endianness and The s390x Linux Kernel. Run the following against that preview using the same Chrome setup. The public theme build alone omits those pages.
+The archived-site tests require a [local article build](private-articles.md#local-development) with Endianness and the kernel fixture. Run the following against that preview using the same Chrome setup. The public theme build alone omits those pages.
 
 ```sh
 node --test apps/web/test/article-navigation.browser.cjs
@@ -75,9 +75,13 @@ Run `npm audit` after a clean install to check the web workspace and its build t
 
 ### Cross-site transitions
 
-Normal builds keep the current Journal links. An opt-in build sends Neptune and one of the black hole's four choices to the Journal front page. Each site loads the other's hidden `/handoff/` page. It accepts only the paired origin and parent window, and stores a single animation in that tab. A missing frame, blocked storage or a 150 ms timeout leaves the link usable. Back stays native. The Portfolio link flies back to Neptune.
+Neptune and one of the black hole's four choices lead to [the Journal](https://journal.patrykopilka.me/). Each site loads the other's hidden `/handoff/` page. It accepts only the paired origin and parent window, and stores a single animation in that tab. A missing frame, blocked storage or a 150 ms timeout leaves the link usable. Back stays native. The Portfolio link flies back to Neptune.
 
-Run from the repository root. Use the same two origins for both builds. Never publish a loopback build.
+On a Pages preview, follow the menu, Neptune and Projects card to the public Journal. Expect ordinary links because the preview hostname is outside the trusted pair. Check that `/blog`, `/blog/endianness/#byte-lab`, a topic and a withdrawn article redirect permanently, with the article fragment intact. Astro preview alone does not apply Pages redirects.
+
+The Chrome animation tests use the built-in Journal as a second origin during local checks. To exercise the proposed portfolio with the public Journal, set `TEST_SITE` to the Pages preview URL. Playwright serves the preview at the portfolio origin inside the test browser. Neither site's settings change.
+
+To test on loopback, run from the repository root. Use the same two origins for both builds. Never publish a loopback build.
 
 ```sh
 TRANSITION_PREVIEW=1 npm run build:web

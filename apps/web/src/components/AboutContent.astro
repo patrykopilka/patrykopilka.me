@@ -1,4 +1,5 @@
 ---
+import { journalHome } from "../scripts/transition-sites.mjs";
 import VisitTitle from "./VisitTitle.astro";
 ---
 <section class="horizon" aria-labelledby="about-title">
@@ -15,7 +16,7 @@ import VisitTitle from "./VisitTitle.astro";
       <a href="mailto:po63@njit.edu">NJIT email</a>
       <!--/email_off-->
       <a href="/projects/">Projects</a>
-      <a href="/blog/">Journal</a>
+      <a href={journalHome}>Journal</a>
     </nav>
   </div>
   <div class="horizon-footer">

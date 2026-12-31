@@ -2,6 +2,7 @@
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright-core');
+const { site, journal, servePair, waitForPeer } = require('./journal-fixture.cjs');
 
 let browser;
 before(async () => { browser = await chromium.launch({ channel: 'chrome' }); });
@@ -9,11 +10,11 @@ after(async () => { await browser?.close(); });
 
 const desktop = { width: 1280, height: 800 };
 const phone = { width: 390, height: 844 };
-const site = process.env.TEST_SITE || 'http://localhost:4321';
 
 async function orbit(t, viewport = desktop, colorScheme = 'dark', reducedMotion = 'no-preference') {
   const mobile = viewport.width < 1000;
   const page = await browser.newPage({ viewport, colorScheme, reducedMotion, isMobile: mobile, hasTouch: mobile });
+  await servePair(page);
   page.setDefaultTimeout(6000);
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
@@ -30,6 +31,7 @@ async function orbit(t, viewport = desktop, colorScheme = 'dark', reducedMotion 
 async function open(page, planet, path, keyboard = false) {
   const link = page.locator(`[data-planet="${planet}"]`);
   assert.equal(await link.getAttribute('href'), path);
+  if (path === journal) await waitForPeer(page);
   if (keyboard) {
     await link.focus();
     await page.keyboard.press('Enter');
@@ -57,7 +59,7 @@ async function settled(page) {
 }
 
 for (const [planet, path] of [
-  ['earth', '/about/'], ['neptune', '/blog/'], ['jupiter', '/projects/'], ['saturn', '/resume/'],
+  ['earth', '/about/'], ['neptune', journal], ['jupiter', '/projects/'], ['saturn', '/resume/'],
 ]) {
   for (const [viewport, scheme] of [[desktop, 'dark'], [phone, 'light']]) {
     test(`Signature paints from ${planet} to ${path} in ${scheme} at ${viewport.width}px`, async t => {
@@ -96,13 +98,13 @@ for (const [planet, path] of [
 
 test('Back during Signature returns to Orbital and Forward does not replay it', async t => {
   const page = await orbit(t);
-  await open(page, 'neptune', '/blog/', true);
+  await open(page, 'neptune', journal, true);
   await page.locator('html[data-signature] canvas#signature').waitFor();
   await page.goBack();
   await page.waitForURL('**/#orbital');
   await page.waitForFunction(() => document.querySelector('#orbital').getBoundingClientRect().top === 0);
   await page.goForward();
-  await page.waitForURL('**/blog/');
+  await page.waitForURL(journal);
   await settled(page);
 });
 

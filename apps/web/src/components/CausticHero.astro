@@ -1,4 +1,5 @@
 ---
+import { journalHome } from "../scripts/transition-sites.mjs";
 import MatrixWaves from "./MatrixWaves.astro";
 import ScrollArrow from "./ScrollArrow.astro";
 
@@ -13,7 +14,7 @@ const subtitle = "Computer engineer · NJIT · IBM";
     <a href="/about/">About</a>
     <img class="emblem" src="/images/trefoil-knot.png" width="96" height="85" alt="" decoding="async" />
     <a href="/resume/">Résumé</a>
-    <a href="/blog/">Journal</a>
+    <a href={journalHome}>Journal</a>
   </nav>
 
   <div class="caustic-art">

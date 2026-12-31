@@ -252,7 +252,7 @@ function syntheticBuild(t, env = production, slugs = [entry.slug]) {
   writeFileSync(sitemap, [
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
-    ...['/', ...routes].map(route => sitemapEntry(site + route)),
+    ...['/', '/about/', '/projects/', '/resume/'].map(route => sitemapEntry(site + route)),
     '</urlset>',
   ].join('\n'));
 
@@ -336,7 +336,7 @@ test('postbuild rejects hidden article destinations without rejecting unrelated 
   ]);
 });
 
-test('the pinned selection must render as articles linked by the Journal and sitemap', (t) => {
+test('the pinned selection must render as articles linked by the legacy Journal', (t) => {
   const { verify, page, index, sitemap, selection } = syntheticBuild(t);
   verify(0);
   for (const [file, from, to] of [
@@ -346,7 +346,7 @@ test('the pinned selection must render as articles linked by the Journal and sit
     [page, '/blog/example/', '/blog/other/'],
     [page, '/blog/example/', '/blog/example/?query'],
     [index, 'href="/blog/example/"', 'href="/"'],
-    [sitemap, sitemapEntry(site + '/blog/example/'), ''],
+    [sitemap, '</urlset>', sitemapEntry(site + '/blog/example/') + '</urlset>'],
     [selection, '["example"]', 'Synthetic manuscript sentinel'],
   ]) {
     const original = readFileSync(file, 'utf8');
@@ -363,7 +363,7 @@ test('verification requires live links, unambiguous head metadata and real sitem
   const link = linkTo('/blog/example/');
   const canonical = `<link rel="canonical" href="${site}/blog/example/">`;
   const type = '<meta property="og:type" content="article">';
-  const entry = sitemapEntry(site + '/blog/example/');
+  const entry = sitemapEntry(site + '/about/');
   await expectRejections([
     ['foreign Journal base', index, '</head>', '<base href="https://foreign.invalid/">$&'],
     ['different scheme on the same host', index, '</head>', '<base href="http://patrykopilka.me/">$&'],
@@ -383,8 +383,8 @@ test('verification requires live links, unambiguous head metadata and real sitem
     ['conflicting og:type', page, type, type + '<meta content="website" property="og:type">'],
     ['duplicate og:type content', page, type, '<meta property="og:type" content="article" content="website">'],
     ['commented sitemap entry', sitemap, entry, '<!--$&-->'],
-    ['missing live loc', sitemap, entry, `<url><!--<loc>${site}/blog/example/</loc>--></url>`],
-    ['misplaced loc', sitemap, entry, `<loc>${site}/blog/example/</loc>`],
+    ['missing live loc', sitemap, entry, `<url><!--<loc>${site}/about/</loc>--></url>`],
+    ['misplaced loc', sitemap, entry, `<loc>${site}/about/</loc>`],
     ['duplicate sitemap entry', sitemap, entry, entry + entry],
     ['wrong sitemap namespace', sitemap, 'www.sitemaps.org', 'foreign.invalid'],
     ['malformed XML comment', sitemap, '</urlset>', '<!--sentinel -- invalid--></urlset>'],
@@ -412,7 +412,7 @@ test('article prose may use relative links while generated routes stay canonical
     ['encoded stale Journal link', index, '</main>', linkTo(site + '/%62log/stale/') + '$&'],
     ['encoded published topic listing link', topic, '</main>', linkTo('/bl%6Fg/example/') + '$&'],
     ['encoded extra sitemap entry', sitemap, '</urlset>', sitemapEntry(site + '/%62log/stale/') + '$&'],
-    ['noncanonical sitemap entry', sitemap, sitemapEntry(site + '/blog/example/'), sitemapEntry(site + '/blog/example')],
+    ['noncanonical sitemap entry', sitemap, sitemapEntry(site + '/about/'), sitemapEntry(site + '/about')],
   ]);
   writeFileSync(page, article.replace('</article>',
     `<noscript>${linkTo('../hello-world/index.html#main')}</noscript>${linkTo('https://other.example/blog/reference/')}</article>`));
@@ -604,12 +604,20 @@ test('valid markup tolerates attribute order, HTML casing and inert decoys', (t)
   verify(0);
 });
 
-test('matching article canonical and sitemap URLs on another HTTPS domain fail verification', (t) => {
-  const { verify, page, sitemap } = syntheticBuild(t);
-  for (const file of [page, sitemap]) {
-    writeFileSync(file, readFileSync(file, 'utf8').replace(`${site}/blog/example/`, 'https://foreign.invalid/blog/example/'));
-  }
-  verify(1);
+test('the portfolio sitemap contains only the four canonical portfolio URLs', async (t) => {
+  const { verify, expectRejections, sitemap, page } = syntheticBuild(t);
+  verify(0);
+  await expectRejections([
+    ...['/', '/about/', '/projects/', '/resume/'].map(path =>
+      [`missing ${path}`, sitemap, sitemapEntry(site + path), '']),
+    ...['/blog', '/blog/', '/blog/topics/intro/', '/blog/hello-world/', '/%62log/example/',
+      '/blog%2Fexample/', '/handoff/', '/404/', '/stale/'].map(path =>
+      [`extra ${path}`, sitemap, '</urlset>', sitemapEntry(site + path) + '$&']),
+    ...['/about/', site + '/%61bout/', site + '/about/?q=1', site + '/about/#main',
+      'https://foreign.invalid/about/', 'https://journal.patrykopilka.me/'].map(url =>
+      [`substitute ${url}`, sitemap, sitemapEntry(site + '/about/'), sitemapEntry(url)]),
+    ['foreign article canonical', page, site + '/blog/example/', 'https://foreign.invalid/blog/example/'],
+  ]);
 });
 
 test('extra files and stale or foreign links fail even when all selected articles are present', (t) => {
@@ -648,9 +656,9 @@ test('a sibling topic needs a valid filter and a tag outside the article body', 
   writeFileSync(join(dist, route, 'index.html'), readFileSync(topic, 'utf8')
     .replace(site + '/blog/topics/intro/', site + route).replace('<h1>Intro</h1>', '<h1>Other</h1>')
     .replace(row('/blog/hello-world/'), ''));
-  writeFileSync(sitemap, readFileSync(sitemap, 'utf8').replace('</urlset>', sitemapEntry(site + route) + '</urlset>'));
   verify(0);
   await expectRejections([
+    ['valid topic is still a redirect', sitemap, '</urlset>', sitemapEntry(site + route) + '$&'],
     ['aria-labelledby overrides a sibling filter', topic, sibling, overrideLabel(sibling)],
   ]);
   writeFileSync(page, readFileSync(page, 'utf8').replace(extra, '').replace('</article>', extra + '</article>'));

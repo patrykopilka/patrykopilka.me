@@ -1,6 +1,6 @@
 # patrykopilka.me
 
-Astro builds [Patryk Opilka’s portfolio and Journal](https://patrykopilka.me/) as a static site. Cloudflare Pages hosts it.
+Astro builds [Patryk Opilka’s portfolio](https://patrykopilka.me/) as a static site. Cloudflare Pages hosts it and redirects old article links to [the Journal](https://journal.patrykopilka.me/).
 
 ## Run locally
 

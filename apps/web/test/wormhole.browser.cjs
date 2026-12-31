@@ -2,12 +2,12 @@
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright-core');
+const { site, journal, servePair, waitForPeer } = require('./journal-fixture.cjs');
 
 let browser;
 before(async () => { browser = await chromium.launch({ channel: 'chrome' }); });
 after(async () => { await browser?.close(); });
 
-const site = process.env.TEST_SITE || 'http://localhost:4321';
 const home = new URL('/#orbital', site).href;
 const trigger = '#black-hole-trigger';
 const canvas = 'canvas#wormhole';
@@ -18,6 +18,7 @@ async function newPage(t, mobile = false, media = {}) {
     isMobile: mobile, hasTouch: mobile, colorScheme: mobile ? 'light' : 'dark',
     reducedMotion: 'no-preference', ...media,
   });
+  await servePair(page);
   page.setDefaultTimeout(7000);
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
@@ -39,6 +40,8 @@ async function orbit(t, mobile, media) {
 async function destinations(page, pin) {
   const stage = page.locator('#stage');
   const routes = JSON.parse(await stage.getAttribute('data-destinations'));
+  assert.deepEqual(routes.toSorted(), ['/about/', '/projects/', '/resume/', journal]);
+  if (!pin || pin === journal) await waitForPeer(page);
   if (pin) {
     // Limit the real picker to one published page. Keep the click handler,
     // renderer, native navigation and arrival code unchanged.
@@ -91,7 +94,7 @@ for (const fault of ['early progress', 'late progress', 'future time', 'string w
 
 for (const [path, action] of [
   ['/about/', 'click'], ['/projects/', 'tap'], ['/resume/', 'Enter'],
-  ['/blog/', 'tap'], ['/blog/hello-world/', 'click'], ['/blog/topics/astro/', 'tap'],
+  [journal, 'tap'], [journal, 'click'], [journal, 'Enter'],
 ]) {
   test(`Wormhole carries one ${action} through the black hole to ${path}`, async t => {
     const page = await orbit(t, action === 'tap');
@@ -126,7 +129,7 @@ for (const [path, action] of [
     }, null, { polling: 60 });
     await page.locator(canvas).waitFor({ state: 'detached' });
     await settled(page);
-    if (path === '/blog/hello-world/') {
+    if (path === journal && action === 'click') {
       await page.goBack();
       await page.waitForURL(home);
       await page.waitForFunction(() => document.querySelector('#orbital').getBoundingClientRect().top === 0);
@@ -153,7 +156,7 @@ test('Escape cancels departure and the next surprise belongs to the published po
   await page.waitForTimeout(1000);
   assert.equal(page.url(), home);
   await hole.click();
-  await page.waitForURL(url => url.pathname !== '/');
+  await page.waitForURL(url => url.href !== home);
   assert.ok(routes.some(path => new URL(path, site).href === page.url()));
   await page.locator(canvas).waitFor({ state: 'detached' });
   await settled(page);

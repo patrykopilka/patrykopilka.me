@@ -1,14 +1,6 @@
 ---
-import { paired, journal } from "../scripts/transition-sites.mjs";
-import { getCollection } from "astro:content";
-import { topicLinks } from "../scripts/blog-topics";
-const published = await getCollection("blog", ({ data }) => !data.draft);
-const journalHome = paired ? journal + "/" : "/blog/";
-const destinations = paired ? ["/about/", journalHome, "/projects/", "/resume/"] : Array.from(new Set([
-  "/about/", "/blog/", "/projects/", "/resume/",
-  ...published.map(({ id }) => `/blog/${id}/`),
-  ...topicLinks(published.flatMap(({ data }) => data.tags)).map(({ href }) => href),
-])).sort();
+import { journalHome } from "../scripts/transition-sites.mjs";
+const destinations = ["/about/", journalHome, "/projects/", "/resume/"];
 ---
 <section id="stage" aria-label="Planets orbiting a black hole" data-orbit-scene data-motion="paused" data-liquid-orbit data-destinations={JSON.stringify(destinations)}>
 <canvas id="paths" aria-hidden="true"></canvas>
@@ -21,7 +13,7 @@ const destinations = paired ? ["/about/", journalHome, "/projects/", "/resume/"]
 <div class="chamber">
 <div class="core-fallback" aria-hidden="true"></div>
 <canvas id="core" width="620" height="530" aria-hidden="true"></canvas>
-<button type="button" id="black-hole-trigger" hidden aria-label="Surprise me with a page on patrykopilka.me"></button>
+<button type="button" id="black-hole-trigger" hidden aria-label="Surprise me with a portfolio page or the Journal"></button>
 <span id="journey-status" class="sr-only" role="status"></span>
 </div></section>
 

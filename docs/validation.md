@@ -4,16 +4,12 @@ Run the ordered commands in the [README](../README.md#check-a-change). The [CI w
 
 ## What the checks cover
 
-- `web test`: approved content, selected page designs, orbit controls, focus/reduced-motion behavior, wave interaction simulations, byte-lab parsing, and private-content boundary checks.
+- `web test`: approved content, selected page designs, orbit controls, focus/reduced-motion behavior, and wave interaction simulations.
 - `web run check:orbit`: strict TypeScript checks for the interaction scripts and experience data. This is **not** a full Astro project check.
-- `build:web`: private-content preparation, content schema validation, Astro compilation, static routes, and processed assets.
+- `build:web`: Astro compilation, static routes, and processed assets.
 - `web run test:build`: generated route list, headings/IDs, internal page links/assets, canonical URLs, selected content, planet artwork, and the bundled wave license.
 
 CI runs simulated gesture tests and the Chrome checks below. A physical phone still helps verify touch input and scrolling.
-
-In an article build, `test:build` checks the contents in both directions. Each section collected by Astro needs a matching link, and each link must resolve to a rendered section or the Byte lab widget. A rehype plugin marks the collected headings with `data-article-section` so raw HTML and component headings can appear without a contents entry.
-
-Postbuild and `test:build` reject marked headings and Byte lab widgets hidden by markup on the destination or an ancestor. The checks cover `hidden`, `inert`, `aria-hidden` and explicit inline display and visibility rules. The browser also checks computed visibility when highlighting the current section.
 
 ## Chrome interaction tests
 
@@ -41,21 +37,12 @@ Keyboard tests cover landscape phones and portrait tablets, including a page wit
 
 At high zoom, Shift+Tab from a card should reveal the full background motion button and its focus ring. Toggle it with Space and tab forward to confirm that the selected project is still readable.
 
-The archived-site tests require a [local article build](private-articles.md#local-development) with Endianness and the kernel fixture. Run the following against that preview using the same Chrome setup. The public theme build alone omits those pages.
-
-```sh
-node --test apps/web/test/article-navigation.browser.cjs
-```
-
-These tests hold back font requests during fragment navigation. They check the landing position, the visible and accessible current link, and scrolling away before fonts arrive. The contents panel should follow the article without moving the page or stealing keyboard focus.
-
 ## Browser checklist
 
 Use `npm --workspace web run preview` after a fresh build, then repeat the relevant checks on the Pages preview:
 
-- Open Home, About, Projects, Résumé, the Journal, and an article. Check navigation, Back/Forward, and narrow-screen overflow.
+- Open Home, About, Projects, Résumé and the Journal. Check navigation, Back/Forward, and narrow-screen overflow.
 - Tab through links and the motion control; confirm visible focus and usable targets.
-- In a local article build, check that each contents link matches its heading. Unnumbered headings, including titles like “4.2 limits”, should keep the full title with an empty number. Jump to the Byte lab, scroll past its title, then visit the next chapter and go back. Repeat with the lab before and after the second heading in a test article. The underline and `aria-current="location"` should follow the same link in article order.
 - Pause and resume animation. Check the initial reduced-motion setting and background-tab behavior after interaction changes.
 - For gesture changes, check a real touch device: swipe response, scrolling, pinch zoom, link taps, and cancellation.
 - Confirm `/licenses/wodniack-waves.txt` is available and `/explore/` does not show a review interface.
@@ -65,9 +52,7 @@ Report the commit, commands, and browser/device coverage actually tested. Keep r
 ## Common failures
 
 - **`test:build` cannot find `dist/` or sees old content:** run `npm run build:web` first.
-- **A new post fails the route/latest-post tests:** set `BLOG_EXPECT_ARTICLES` as described in [private article publishing](private-articles.md).
 - **Canonical URL assertion fails:** check the `site` value in `apps/web/astro.config.mjs` and the expected domain in `test/build.test.mjs`. The current config does not load `PUBLIC_SITE_URL` overrides from shell or `.env`.
-- **An article route changes after a content update:** the glob loader in `apps/web/src/content.config.ts` uses each entry ID as its route. Keep the explicit frontmatter slug on nested articles.
 
 ## Dependency upgrades
 
@@ -79,7 +64,7 @@ Neptune and one of the black hole's four choices lead to [the Journal](https://j
 
 On a Pages preview, follow the menu, Neptune and Projects card to the public Journal. Expect ordinary links because the preview hostname is outside the trusted pair. Check that `/blog`, `/blog/endianness/#byte-lab`, a topic and a withdrawn article redirect permanently, with the article fragment intact. Astro preview alone does not apply Pages redirects.
 
-The Chrome animation tests use the built-in Journal as a second origin during local checks. To exercise the proposed portfolio with the public Journal, set `TEST_SITE` to the Pages preview URL. Playwright serves the preview at the portfolio origin inside the test browser. Neither site's settings change.
+The Chrome animation tests use a small stand-in for the Journal, built from this site's transition scripts, as a second origin. To exercise the proposed portfolio with the public Journal, set `TEST_SITE` to the Pages preview URL. Playwright serves the preview at the portfolio origin inside the test browser. Neither site's settings change.
 
 To test on loopback, run from the repository root. Use the same two origins for both builds. Never publish a loopback build.
 
@@ -92,6 +77,6 @@ npx --no-install playwright-core install firefox
 BROWSER=firefox node --test apps/web/test/transition.browser.cjs
 ```
 
-The server binds only to 127.0.0.1. By default it serves the existing public Journal page on port 4174 with its Portfolio link pointing back to port 4173. To use a separate Journal build instead, pass its dist directory as the server's first argument. The PR workflow also checks both trips and the black hole with Apple's SafariDriver.
+The server binds only to 127.0.0.1. By default it serves the stand-in on port 4174 with its Portfolio link pointing back to port 4173. To use a real Journal build instead, pass its dist directory as the server's first argument. The PR workflow also checks both trips and the black hole with Apple's SafariDriver.
 
 For a hosted review, build both sites with `TRANSITION_PREVIEW=1` and set `TRANSITION_PORTFOLIO` and `TRANSITION_JOURNAL` to the exact HTTPS origins without a trailing slash. Use sibling addresses on the same site to avoid third-party storage restrictions. Keep review addresses out of source control.

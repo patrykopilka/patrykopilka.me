@@ -163,11 +163,11 @@ test('a full orbit keeps planet links clear of each other and the black hole', (
 
 test('the center accepts internal routes and skips the homepage and external targets', () => {
   const destinations = JSON.stringify([
-    '/', '/about/', '/blog/topics/ibm-z/', '/blog/hello-world/', 'https://example.com/',
+    '/', '/about/', '/projects/topics/web/', '/projects/example/', 'https://example.com/',
     '//example.com/', '/../../', '/about/?redirect=elsewhere', null,
   ]);
   assert.deepEqual(destinationsFor({ dataset: { destinations } }), [
-    '/about/', '/blog/topics/ibm-z/', '/blog/hello-world/',
+    '/about/', '/projects/topics/web/', '/projects/example/',
   ]);
   assert.deepEqual(destinationsFor({ dataset: { destinations: 'not-json' } }), []);
 });

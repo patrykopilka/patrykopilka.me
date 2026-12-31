@@ -56,6 +56,12 @@ const links = [
     {!notFound && <ShareMetadata {title} {description} {canonical} {image} />}
     {person && <script type="application/ld+json" set:html={person} />}
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <!-- Keep this inline. Chrome can cancel the transition while it waits for a stylesheet. -->
+    <style is:inline>
+      @media (prefers-reduced-motion: no-preference) and (forced-colors: none) and (scripting: enabled) {
+        @view-transition { navigation: auto; }
+      }
+    </style>
     <slot name="head" />
     {notFound ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={canonical} />}
   </head>

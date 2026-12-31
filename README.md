@@ -11,7 +11,7 @@ npm ci
 npm run dev:web
 ```
 
-Open the URL Astro prints. Local builds and PR previews use public content by default. Keep drafts, private article sources and credentials out of this repository.
+Open the URL Astro prints. Journal articles live in a separate private repository. Keep drafts and credentials out of this one.
 
 ## Check a change
 
@@ -24,4 +24,4 @@ npm --workspace web run test:build
 
 Preview the build with `npm --workspace web run preview`. With Chrome installed and the preview running, run `npm --workspace web run test:browser` in a second terminal.
 
-See the [maintainer guides](docs/README.md) for editing, [article publishing](docs/private-articles.md), [validation](docs/validation.md) and [deployment and rollback](docs/publication.md).
+See the [maintainer guides](docs/README.md) for editing, [validation](docs/validation.md) and [deployment and rollback](docs/publication.md).

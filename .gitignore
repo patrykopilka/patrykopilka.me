@@ -27,5 +27,5 @@ Thumbs.db
 review/
 .openai/
 
-# Private articles are fetched only during an authorized build.
+# Older checkouts can still hold articles fetched by the previous Journal build.
 apps/web/src/content/blog/private/

@@ -3,12 +3,11 @@ interface Props {
   title: string;
   description: string;
   canonical: URL;
-  published?: string;
   image?: { url: URL; alt: string; type: string; width: number; height: number };
 }
-const { title, description, canonical, published, image } = Astro.props;
+const { title, description, canonical, image } = Astro.props;
 ---
-<meta property="og:type" content={published ? "article" : "website"} />
+<meta property="og:type" content="website" />
 <meta property="og:site_name" content="Patryk Opilka" />
 <meta property="og:title" content={title} />
 <meta property="og:description" content={description} />
@@ -24,7 +23,6 @@ const { title, description, canonical, published, image } = Astro.props;
     <meta name="twitter:image:alt" content={image.alt} />
   </>
 )}
-{published && <meta property="article:published_time" content={published} />}
 <meta name="twitter:card" content={image ? "summary_large_image" : "summary"} />
 <meta name="twitter:title" content={title} />
 <meta name="twitter:description" content={description} />

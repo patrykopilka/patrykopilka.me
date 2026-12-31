@@ -54,9 +54,6 @@
   import "../scripts/reprise.mjs";
 </script>
 <style is:global>
-  @media (prefers-reduced-motion: no-preference) and (forced-colors: none) and (scripting: enabled) {
-    @view-transition { navigation: auto; }
-  }
   ::view-transition-group(root), ::view-transition-new(root) { animation: none; }
   ::view-transition-new(root), ::view-transition-old(root) { mix-blend-mode: normal; }
   ::view-transition-old(root) {

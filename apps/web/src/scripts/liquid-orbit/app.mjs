@@ -29,7 +29,7 @@ trigger.addEventListener("click",()=>{
  if(!journey){window.location.assign(url);return;}
  stage.dataset.journey="wormhole";
  trigger.setAttribute("aria-disabled","true");
- journeyStatus.textContent="Opening a surprise page on patrykopilka.me.";
+ journeyStatus.textContent="Opening a surprise page.";
  refresh();
  navTimer=setTimeout(async()=>{
   const current=journey;

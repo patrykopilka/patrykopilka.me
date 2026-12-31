@@ -1,22 +1,15 @@
 import type { APIRoute } from "astro";
-import { getCollection } from "astro:content";
-import { topicLinks } from "../scripts/blog-topics";
 
 export const prerender = true;
 
-const mainRoutes = ["/", "/about/", "/blog/", "/projects/", "/resume/"];
+// The Journal has its own sitemap. The old /blog/ pages are redirects.
+const routes = ["/", "/about/", "/projects/", "/resume/"];
 const xmlEscape = (text: string) =>
   text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;").replace(/'/g, "&apos;");
 
-export const GET: APIRoute = async ({ site }) => {
+export const GET: APIRoute = ({ site }) => {
   if (!site) throw new Error("The Astro site URL is required for canonical sitemap links");
-  const published = await getCollection("blog", ({ data }) => !data.draft);
-  const articleRoutes = published.map(({ id }) => `/blog/${id}/`);
-  const topicRoutes = topicLinks(published.flatMap(({ data }) => data.tags)).map(({ href }) => href);
-  // Same trailing-slash routes and canonical origin as the page layouts.
-  // Export only URLs, never titles, frontmatter, source files or guessed lastmod values.
-  const routes = Array.from(new Set([...mainRoutes, ...articleRoutes, ...topicRoutes])).sort();
   const entries = routes.map(path => `  <url><loc>${xmlEscape(new URL(path, site).href)}</loc></url>`);
   const body = [
     '<?xml version="1.0" encoding="UTF-8"?>',

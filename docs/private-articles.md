@@ -1,6 +1,6 @@
-# Publishing the Journal from private sources
+# The previous Journal build
 
-The portfolio/theme repository stays public. Article manuscripts and drafts belong in a separate **private** GitHub repository. Only rendered, explicitly published articles are served on patrykopilka.me. Public HTML and the code examples it contains remain readable and copyable.
+The portfolio/theme repository stays public. Article manuscripts and drafts belong in a separate **private** GitHub repository. Pages redirects `/blog/` and its subpaths to [the Journal](https://journal.patrykopilka.me/). Keep the previous build available for rollback. Public HTML and the code examples it contains remain readable and copyable.
 
 ## Content boundary
 
@@ -9,7 +9,7 @@ The portfolio/theme repository stays public. Article manuscripts and drafts belo
 - The fetched set is pinned to one commit. The build verifies that its source repository is private.
 - Production rejects an empty manifest, a missing file or a response with an incorrect byte count. The manifest remains the sole publication list.
 - Preparation saves just the selected slugs to ignored `apps/web/.astro/published-slugs.json`. The workspace `postbuild` uses the same selection without fetching again. CI, previews and public-only local builds always expect zero private articles, even if a stale selection exists.
-- Every build checks that `dist/blog/` contains only the Journal, Hello World, the selected articles and the topic pages listed in their tag navigation. Each page must declare its exact canonical URL under `https://patrykopilka.me` and the correct Open Graph type. The Journal and sitemap must cover the same Journal routes. Each topic page must link to exactly the articles tagged with that topic. Missing pages, extra files, stale links and foreign Journal URLs fail the build.
+- Every build checks that `dist/blog/` contains only the Journal, Hello World, the selected articles and the topic pages listed in their tag navigation. Each page must declare its exact canonical URL under `https://patrykopilka.me` and the correct Open Graph type. The portfolio sitemap must list only Home, About, Projects and Résumé. The Journal has its own sitemap. Each topic page must link to exactly the articles tagged with that topic. Missing pages, extra files, stale links and foreign Journal URLs fail the build.
 - Verification reads HTML elements and the generated XML sitemap. Each page needs one canonical link and one Open Graph type in its head. Only the topic navigation outside the article body defines tags. Links in prose, comments, scripts or templates cannot add tags. The sitemap requires one `loc` per `url` in the sitemap namespace.
 - A live `<base href>` must resolve to the same document, including inside `<noscript>`. Pointing it at another page on the same site can redirect skip links and the table of contents.
 - For inline SVG, the verifier uses `href` whenever it is present, even if empty. It checks `xlink:href` only when `href` is absent. Attribute order has no effect.
@@ -60,6 +60,6 @@ Remove an article from the private `published.json`, then rebuild production. It
 
 Run the existing checks from `validation.md`. `test/private-blog.test.mjs` uses synthetic fixtures to check published-file allowlisting, draft rejection, CI/preview isolation, production configuration, Git ignore rules and postbuild verification.
 
-If verification fails, compare the generated Journal pages, links and sitemap against the selection and check the canonical origin in `apps/web/astro.config.mjs`. Fix the build and rerun it without editing the generated selection.
+If verification fails, compare the generated Journal pages and links against the selection, check the four portfolio sitemap entries and check the canonical origin in `apps/web/astro.config.mjs`. Fix the build and rerun it without editing the generated selection.
 
 For an integration build, set `BLOG_EXPECT_ARTICLES` to the comma-separated slugs selected by the private manifest. Do not put real article text into public test fixtures or uploaded public CI artifacts.

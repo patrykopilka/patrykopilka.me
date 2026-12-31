@@ -2,6 +2,7 @@
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright-core');
+const { journal, servePair } = require('./journal-fixture.cjs');
 
 let browser;
 before(async () => { browser = await chromium.launch({ channel: 'chrome' }); });
@@ -154,10 +155,21 @@ test('Page Down and Page Up land on the two screens without scripting', async t 
   await atScreen(page, 0);
 });
 
+test('the Journal menu link works without JavaScript', async t => {
+  const page = await openHome(t, 390, 844, { javaScriptEnabled: false });
+  await servePair(page);
+  const link = page.getByRole('navigation', { name: 'Explore' }).getByRole('link', { name: 'Journal' });
+  assert.equal(await link.getAttribute('href'), journal);
+  await link.tap();
+  await page.waitForURL(journal);
+});
+
 for (const [width, height] of [[1440, 900], [390, 844], [844, 390], [568, 320]]) {
   test(`Tab from Caustic focuses the Journal planet and Enter opens it at ${width}×${height}`, async t => {
     const page = await openHome(t, width, height);
+    await servePair(page);
     const planet = page.locator('[data-planet="neptune"]');
+    assert.equal(await planet.getAttribute('href'), journal);
     for (let step = 0; step < 20; step++) {
       await page.keyboard.press('Tab');
       if (await planet.evaluate(node => node === document.activeElement)) break;
@@ -167,16 +179,17 @@ for (const [width, height] of [[1440, 900], [390, 844], [844, 390], [568, 320]])
     assert.ok(box && box.y >= 0 && box.y + box.height <= height, JSON.stringify(box));
     assert.equal(await page.locator('#reveal-card, .planet-link[aria-expanded]').count(), 0);
     await page.keyboard.press('Enter');
-    await page.waitForURL('**/blog/');
+    await page.waitForURL(journal);
   });
 }
 
 for (const [name, path, width, height] of [
-  ['Journal', '/blog/', 1440, 900], ['Résumé', '/resume/', 390, 844],
+  ['Journal', journal, 1440, 900], ['Résumé', '/resume/', 390, 844],
   ['About', '/about/', 1440, 900], ['Projects', '/projects/', 568, 320],
 ]) {
   test(`${name} opens ${path} with one ${width < 1000 ? 'tap' : 'click'}`, async t => {
     const page = await openHome(t, width, height, { path: '/#orbital' });
+    if (path === journal) await servePair(page);
     const planet = page.locator('#planet-group').getByRole('link', { name, exact: true });
     if (width < 1000) {
       await planet.tap();
@@ -185,7 +198,7 @@ for (const [name, path, width, height] of [
       assert.equal(await page.locator('#reveal-card, .planet-link[aria-controls]').count(), 0);
       await planet.click();
     }
-    await page.waitForURL(`**${path}`);
+    await page.waitForURL(new URL(path, page.url()).href);
   });
 }
 

@@ -2,6 +2,7 @@
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright-core');
+const { journal, servePair } = require('./journal-fixture.cjs');
 
 let browser;
 before(async () => { browser = await chromium.launch({ channel: 'chrome' }); });
@@ -238,9 +239,9 @@ for (const drag of [false, true]) {
   });
 }
 
-test('the first card opens the Journal on the same site', async t => {
+test('the first card opens the Journal in the same tab', async t => {
   const { page, selected } = await openCarousel(t);
-  const journal = new URL('/blog/', page.url()).href;
+  await servePair(page);
   await page.locator('[data-carousel-prev]').tap();
   assert.equal(await selected(), 'project-journal');
   assert.equal(await page.locator('[data-carousel-selection]').textContent(), 'Journal, project 1 of 3');
@@ -254,8 +255,9 @@ test('the Journal link works in the project list without JavaScript', async t =>
   const site = process.env.TEST_SITE || 'http://localhost:4321';
   await page.goto(new URL('/projects/', site).href);
   assert.equal(await page.locator('[data-carousel-panel]:visible').count(), 3);
+  await servePair(page);
   await page.locator('#project-journal').getByRole('link', { name: 'Open the Journal' }).click();
-  await page.waitForURL(new URL('/blog/', site).href);
+  await page.waitForURL(journal);
 });
 
 test('a fast swipe leaves the next tap available to the visible neighbor', async t => {

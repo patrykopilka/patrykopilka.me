@@ -364,21 +364,17 @@ export function verifyArticleLinks(linksByMode, article, routes) {
 }
 
 // A listing must cover its expected routes and cannot include stale ones.
-// Sitemap entries must also be absolute and unique.
 export function verifyBlogLinks(links, routes, page) {
-  const sitemap = page === undefined;
   const missing = new Set(routes);
   for (const href of links) {
-    if (!sitemap && href.startsWith('#')) continue;
-    const { pathname, origin } = new URL(href, sitemap ? undefined : site + page);
-    if (sitemap && origin !== site) throw new Error('Unexpected sitemap origin.');
+    if (href.startsWith('#')) continue;
+    const { pathname } = new URL(href, site + page);
     // Decode only to identify blog links. The original URL must still match
     // the exact published route, even when an encoded alias would resolve.
     if (!isBlogPath(pathname)) continue;
-    const relativeLink = !sitemap && href === pathname;
-    if (!routes.has(pathname) || (!relativeLink && href !== site + pathname))
+    if (!routes.has(pathname) || (href !== pathname && href !== site + pathname))
       throw new Error('Unexpected blog link.');
-    if (!missing.delete(pathname) && sitemap) throw new Error('Duplicate blog sitemap entry.');
+    missing.delete(pathname);
   }
   if (missing.size) throw new Error('Missing blog link.');
 }

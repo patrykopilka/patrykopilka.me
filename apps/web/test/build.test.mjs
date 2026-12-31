@@ -9,6 +9,7 @@ import {
   parseHtmlDocuments, verifyArticleLinks, verifyBlogLinks, verifyHeadingsAndIds,
 } from "../../../scripts/blog-markup.mjs";
 
+const journalHome = "https://journal.patrykopilka.me/";
 const dist = fileURLToPath(new URL("../dist/", import.meta.url));
 const files = readdirSync(dist, { recursive: true }).filter((p) =>
   p.endsWith(".html") && p !== "handoff/index.html",
@@ -321,7 +322,7 @@ test("Caustic links straight to the Orbital canvas with or without JavaScript", 
     assert.ok(nav);
     const items = [...elements(nav)].filter(n => n.tagName === "a" || hasClass(n, "emblem"));
     assert.deepEqual(items.map(n => attr(n, "href") ?? attr(n, "src")),
-      ["/projects/", "/about/", "/images/trefoil-knot.png", "/resume/", "/blog/"]);
+      ["/projects/", "/about/", "/images/trefoil-knot.png", "/resume/", journalHome]);
     assert.equal(items[2].tagName, "img");
     assert.equal(attr(items[2], "alt"), "");
     const arrow = opening.find(n => n.tagName === "a" && attr(n, "href") === "#orbital");
@@ -408,7 +409,7 @@ test("Green Console appears on Projects, Résumé and the 404 page only", () => 
     assert.match(html, /<footer[^>]*>[\s\S]*?<button[^>]*data-header-motion[^>]*>[\s\S]*?Pause header motion[\s\S]*?<\/footer>/, path);
     assert.equal((header.match(/class="console-wordmark"/g) || []).length, 1);
     const current = path.match(/^(projects|resume)\/index\.html$/)?.[1];
-    for (const href of ["/blog/", "/projects/", "/resume/", "/about/"]) {
+    for (const href of [journalHome, "/projects/", "/resume/", "/about/"]) {
       const link = [...header.matchAll(/<a [^>]*>/g)].map(([tag]) => tag).find(tag => tag.includes(`href="${href}"`));
       assert.ok(link, `${path}: ${href}`);
       assert.equal(link.includes('aria-current="page"'), href === `/${current}/`, path);
@@ -447,7 +448,7 @@ test("the header trefoil has local animated and reduced-motion artwork with attr
 
 test("homepage uses four distinct locally hosted solar planets and the same links", () => {
   const home = read("index.html");
-  const links = [["neptune", "/blog/", "Journal"], ["saturn", "/resume/", "Résumé"], ["earth", "/about/", "About"], ["jupiter", "/projects/", "Projects"]];
+  const links = [["neptune", journalHome, "Journal"], ["saturn", "/resume/", "Résumé"], ["earth", "/about/", "About"], ["jupiter", "/projects/", "Projects"]];
   let assetBytes = 0;
   for (const [name, href, label] of links) {
     assert.equal((home.match(new RegExp(`data-planet="${name}"`, "g")) || []).length, 1);
@@ -463,7 +464,12 @@ test("homepage uses four distinct locally hosted solar planets and the same link
   }
   assert.ok(assetBytes < 140_000);
   assert.match(home, /class="sphere saturn"/);
-  assert.match(home, /data-liquid-orbit/);
+  const nodes = [...renderedElements(home)];
+  const root = nodes.find(n => n.tagName === "html");
+  assert.equal(attr(root, "data-portfolio"), "https://patrykopilka.me");
+  assert.equal(attr(root, "data-journal") + "/", journalHome);
+  const stage = nodes.find(n => attr(n, "data-liquid-orbit") !== undefined);
+  assert.deepEqual(JSON.parse(attr(stage, "data-destinations")), ["/about/", journalHome, "/projects/", "/resume/"]);
   assert.match(home, /id="black-hole-trigger"[^>]*Surprise me/);
   assert.doesNotMatch(home, /cube-trigger|liquid Core/);
   assert.doesNotMatch(home, /id="(?:reveal-card|preview-slot)"|data-card-ready|data-reveal=/);
@@ -548,7 +554,7 @@ test("Horizon keeps the approved introduction and links in the static About page
     assert.deepEqual(links.map(link => [headingText(link), attr(link, "href")]), [
       ["patryk@patrykopilka.me", "mailto:patryk@patrykopilka.me"],
       ["NJIT email", "mailto:po63@njit.edu"],
-      ["Projects", "/projects/"], ["Journal", "/blog/"],
+      ["Projects", "/projects/"], ["Journal", journalHome],
     ]);
     assert.ok(nodes.some(node => attr(node, "href") === "/licenses/solar-orbits.txt"));
     assert.ok(nodes.some(node => attr(node, "href") === "/fonts/LICENSES.txt"));
@@ -837,7 +843,8 @@ test("each page names the Journal in navigation and uses the correct footer", ()
     const nodes = [...renderedElements(read(path))];
     const nav = nodes.find(node => node.tagName === "nav");
     assert.ok(nav, path);
-    const link = [...elements(nav)].find(node => attr(node, "href") === "/blog/");
+    const target = path.startsWith("blog/") ? "/blog/" : journalHome;
+    const link = [...elements(nav)].find(node => attr(node, "href") === target);
     assert.ok(link, path);
     assert.equal(headingText(link).trim(), "Journal", path);
 
@@ -854,7 +861,12 @@ test("each page names the Journal in navigation and uses the correct footer", ()
 });
 
 test("rendered portfolio and Journal navigation use direct directory URLs", () => {
-  for (const path of files) assertNavigationUrls(read(path), path);
+  for (const path of files) {
+    assertNavigationUrls(read(path), path);
+    if (!path.startsWith("blog/")) {
+      for (const links of parseBlogPage(read(path)).linksByMode) verifyBlogLinks(links, new Set(), "/");
+    }
+  }
   for (const section of ["projects", "resume", "blog"]) {
     assert.match(read(`${section}/index.html`), new RegExp(`href="/${section}/" aria-current="page"`));
   }
@@ -1099,7 +1111,8 @@ test("the homepage ends with the Orbital footer and omits project and article ca
   assert.match(home, /<body(?: [^>]*)? class="home-landing"/);
   assert.doesNotMatch(home, /data-home-landing-tail|data-systems-notes|Beyond the orbit|Projects in progress|Latest field note/);
   for (const links of parseBlogPage(home).linksByMode) {
-    verifyBlogLinks(links, new Set(["/blog/"]), "/");
+    verifyBlogLinks(links, new Set(), "/");
+    assert.equal(links.filter(href => href === journalHome).length, 2, "hero and planet only");
     assert.equal(links.filter(href => href === "/projects/").length, 2, "hero and planet only");
   }
   const footer = home.match(/<footer[^>]*class="site-footer site-footer--home"[^>]*>[\s\S]*?<\/footer>/)?.[0];
@@ -1113,7 +1126,31 @@ test("the homepage ends with the Orbital footer and omits project and article ca
   }
 });
 
-test("sitemap is URL-only XML listing exactly the exported canonical indexable HTML", () => {
+test("Pages redirects bookmarks to the Journal before the general path rule", () => {
+  const rules = read("_redirects").split(/\r?\n/).map(line => line.trim())
+    .filter(line => line && !line.startsWith("#")).map(line => line.split(/\s+/));
+  function check(path, expected) {
+    const rule = rules.find(([from]) => from.endsWith("*") ? path.startsWith(from.slice(0, -1)) : path === from);
+    assert.ok(rule, path);
+    const [from, to, code] = rule;
+    assert.equal(code, "301", path);
+    assert.equal(to.replace(":splat", path.slice(from.length - 1)), expected, path);
+  }
+  for (const slug of ["", "endianness", "topics/endianness", "topics/linux", "topics/s390x", "topics/systems"]) {
+    const old = slug ? "/blog/" + slug : "/blog";
+    const target = slug ? journalHome + slug + "/" : journalHome;
+    for (const suffix of ["", "/", "/index.html"]) check(old + suffix, target);
+  }
+  const withdrawn = ["hello-world", "ibm-z-mvc", "s390-linux-kernel", "s390x-strlen", "running-linux-on-ibm-z",
+    ...["astro", "cics", "db2", "dfsort", "ebcdic", "edge", "intro", "jcl", "qsam", "vsam", "zos"].map(t => "topics/" + t)];
+  for (const slug of withdrawn) {
+    for (const suffix of ["", "/", "/index.html"]) check("/blog/" + slug + suffix, journalHome);
+  }
+  check("/blog/another/path/", journalHome + "another/path/");
+  check("/blog-assets/fonts/fonts.css", "/fonts/fonts.css");
+});
+
+test("sitemap lists only the canonical portfolio pages that do not redirect", () => {
   const body = read("sitemap.xml");
   const lines = body.trimEnd().split("\n");
   assert.equal(lines[0], '<?xml version="1.0" encoding="UTF-8"?>');
@@ -1131,7 +1168,7 @@ test("sitemap is URL-only XML listing exactly the exported canonical indexable H
     return url.href;
   });
   assert.equal(actual.length, new Set(actual).size);
-  const expected = files.filter(path => !/<meta\b[^>]*name=["']robots["'][^>]*content=["'][^"']*noindex/i.test(read(path)))
+  const expected = files.filter(path => !path.startsWith("blog/") && !/<meta\b[^>]*name=["']robots["'][^>]*content=["'][^"']*noindex/i.test(read(path)))
     .map(path => {
       const match = read(path).match(/rel="canonical" href="(https:\/\/patrykopilka\.me\/[^"]*)"/);
       assert.ok(match, `missing canonical: ${path}`);
@@ -1157,7 +1194,7 @@ test("the top-level 404 has useful links, no canonical, and cannot enter the sit
   const main = html.match(/<main[^>]+>[\s\S]*?<\/main>/)?.[0];
   assert.ok(main);
   assert.match(main, /<span lang="pl"[^>]*>U mnie działa\.<\/span>/);
-  for (const href of ["/", "/blog/"]) assert.ok(main.includes(`href="${href}"`), href);
+  for (const href of ["/", journalHome]) assert.ok(main.includes(`href="${href}"`), href);
   assert.doesNotMatch(read("sitemap.xml"), /\/404(?:\.html|\/)<\/loc>/);
 });
 
@@ -1187,7 +1224,8 @@ test("Signal pairs the Projects carousel with a readable no-script project list"
   assert.match(articles[0], /id="project-journal"/);
   assert.match(articles[0], /<h2\b[^>]*>Journal<\/h2>/);
   assert.match(articles[0], /Compare byte orders side by side\.[\s\S]*C examples[\s\S]*Browse articles by topic\./);
-  assert.match(articles[0], /href="\/blog\/"[^>]*>Open the Journal<\/a>/);
+  const journal = [...renderedElements(articles[0])].find(n => n.tagName === "a" && headingText(n) === "Open the Journal");
+  assert.equal(attr(journal, "href"), journalHome);
   assert.match(articles[1], /Record sets, reps and weight in pounds\.[\s\S]*local draft\.[\s\S]*each exercise\./);
   assert.match(articles[2], /WADAFUK!\?/);
   assert.match(articles[2], /Independent research prototype/);

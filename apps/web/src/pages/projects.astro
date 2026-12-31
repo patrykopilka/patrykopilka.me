@@ -1,4 +1,5 @@
 ---
+import { journalHome } from "../scripts/transition-sites.mjs";
 import BaseLayout from "../layouts/BaseLayout.astro";
 import ProjectCardArt from "../components/ProjectCardArt.astro";
 
@@ -12,7 +13,7 @@ const projects = [
       'Try the C examples on your own machine.',
       'Browse articles by topic.',
     ],
-    href: '/blog/', linkText: 'Open the Journal',
+    href: journalHome, linkText: 'Open the Journal',
   },
   {
     id: 'simplejim', name: 'SimpleJim', label: 'Android / Offline',

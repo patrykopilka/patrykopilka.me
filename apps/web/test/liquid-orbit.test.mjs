@@ -51,8 +51,8 @@ test('infall stops drawing a square and its echoes when it reaches the horizon',
   assert.equal(falling.length, 0);
 });
 
-test('Wormhole draws a single destination from every published route', () => {
-  const paths = ['/about/', '/blog/', '/blog/topics/dma/', '/projects/', '/resume/'];
+test('Wormhole draws once from the portfolio sections and the Journal', () => {
+  const paths = ['/about/', 'https://journal.patrykopilka.me/', '/projects/', '/resume/'];
   for (const [i, path] of paths.entries()) {
     let calls = 0;
     assert.equal(chooseJourney(() => { calls++; return (i + .5) / paths.length; }, paths), path);
@@ -77,7 +77,7 @@ class Element {
 }
 const el=id=>{if(!ids.has(id))ids.set(id,new Element);return ids.get(id);};
 const planets=Array.from({length:4},()=>new Element),stage=el('stage'),trigger=el('black-hole-trigger'),pref=new Element;pref.matches=false;
-const vmCtx={document:{getElementById:el,querySelectorAll:k=>k==='[data-planet]'?planets:[],addEventListener(){}},window:{matchMedia:()=>pref,addEventListener(){},location:{assign:x=>navigation=x}},devicePixelRatio:1,ResizeObserver:class{observe(){}},IntersectionObserver:class{constructor(cb){intersection=cb}observe(){}},requestAnimationFrame:f=>(raf=f,++timer),cancelAnimationFrame:()=>raf=null,setTimeout:(f,d)=>(queue.set(++timer,f),timer),clearTimeout:id=>queue.delete(id),stepMass,chooseJourney:()=>'/blog/',enterWormhole:()=>({delay:827,transfer(){},stop(){}}),orbitBounds,orbitClearance:(t)=>(layout=t,{centers:planets.map(()=>({x:0,y:0})),clearance:80}),setupStardust:()=>()=>{},setupOrbitalLife:()=>()=>{},initBlackHole:()=>(_c,_w,_h,_s,_t,o)=>observed=o};
+const vmCtx={document:{getElementById:el,querySelectorAll:k=>k==='[data-planet]'?planets:[],addEventListener(){}},window:{matchMedia:()=>pref,addEventListener(){},location:{assign:x=>navigation=x}},devicePixelRatio:1,ResizeObserver:class{observe(){}},IntersectionObserver:class{constructor(cb){intersection=cb}observe(){}},requestAnimationFrame:f=>(raf=f,++timer),cancelAnimationFrame:()=>raf=null,setTimeout:(f,d)=>(queue.set(++timer,f),timer),clearTimeout:id=>queue.delete(id),stepMass,chooseJourney:()=>'https://journal.patrykopilka.me/',enterWormhole:()=>({delay:827,transfer(){},stop(){}}),orbitBounds,orbitClearance:(t)=>(layout=t,{centers:planets.map(()=>({x:0,y:0})),clearance:80}),setupStardust:()=>()=>{},setupOrbitalLife:()=>()=>{},initBlackHole:()=>(_c,_w,_h,_s,_t,o)=>observed=o};
 vmCtx.setupDeparture = root => assert.equal(root, stage);
 vm.runInNewContext(fs.readFileSync(new URL('../src/scripts/liquid-orbit/app.mjs',import.meta.url),'utf8').split('\n').filter(x=>!x.startsWith('import')).join('\n'),vmCtx);
 const tick=(n)=>{for(let i=0;i<n;i++){const f=raf;raf=null;now+=16.667;f?.(now);}};
@@ -123,7 +123,7 @@ stage.emit('keydown',{key:'Escape'});
 assert.equal(stage.dataset.journey,undefined);
 assert.equal(queue.size,0);
 assert.equal(navigation,undefined);
-trigger.emit('click');assert.equal(stage.dataset.journey,'wormhole');tick(36);assert(observed<.00001);for(const f of queue.values())f();assert.equal(navigation,'/blog/');
+trigger.emit('click');assert.equal(stage.dataset.journey,'wormhole');tick(36);assert(observed<.00001);for(const f of queue.values())f();assert.equal(navigation,'https://journal.patrykopilka.me/');
 
 
 });
@@ -170,4 +170,15 @@ test('the center accepts internal routes and skips the homepage and external tar
     '/about/', '/blog/topics/ibm-z/', '/blog/hello-world/',
   ]);
   assert.deepEqual(destinationsFor({ dataset: { destinations: 'not-json' } }), []);
+});
+
+test('the only external surprise is the configured Journal root, even on previews', () => {
+  const journal = 'https://journal.patrykopilka.me';
+  const destinations = JSON.stringify([
+    '/about/', journal + '/', journal, journal + '/endianness/', journal + '/?q=1',
+    journal + '/#main', journal + '.example.org/', 'https://example.org/',
+  ]);
+  const ownerDocument = { documentElement: { dataset: { journal } } };
+  assert.deepEqual(destinationsFor({ ownerDocument, dataset: { destinations } }), ['/about/', journal + '/']);
+  assert.deepEqual(destinationsFor({ dataset: { destinations } }), ['/about/']);
 });

@@ -1,17 +1,53 @@
+# Send old bookmarks directly to the canonical Journal URLs.
+/blog https://journal.patrykopilka.me/ 301
+/blog/ https://journal.patrykopilka.me/ 301
+/blog/index.html https://journal.patrykopilka.me/ 301
+/blog/endianness https://journal.patrykopilka.me/endianness/ 301
+/blog/endianness/index.html https://journal.patrykopilka.me/endianness/ 301
+/blog/topics/endianness https://journal.patrykopilka.me/topics/endianness/ 301
+/blog/topics/endianness/index.html https://journal.patrykopilka.me/topics/endianness/ 301
+/blog/topics/linux https://journal.patrykopilka.me/topics/linux/ 301
+/blog/topics/linux/index.html https://journal.patrykopilka.me/topics/linux/ 301
+/blog/topics/s390x https://journal.patrykopilka.me/topics/s390x/ 301
+/blog/topics/s390x/index.html https://journal.patrykopilka.me/topics/s390x/ 301
+/blog/topics/systems https://journal.patrykopilka.me/topics/systems/ 301
+/blog/topics/systems/index.html https://journal.patrykopilka.me/topics/systems/ 301
+
+# Withdrawn articles and topics go to the front page, with or without a slash.
+/blog/hello-world https://journal.patrykopilka.me/ 301
+/blog/s390-linux-kernel https://journal.patrykopilka.me/ 301
+/blog/s390x-strlen https://journal.patrykopilka.me/ 301
+/blog/running-linux-on-ibm-z https://journal.patrykopilka.me/ 301
+/blog/topics/astro https://journal.patrykopilka.me/ 301
+/blog/topics/cics https://journal.patrykopilka.me/ 301
+/blog/topics/db2 https://journal.patrykopilka.me/ 301
+/blog/topics/dfsort https://journal.patrykopilka.me/ 301
+/blog/topics/ebcdic https://journal.patrykopilka.me/ 301
+/blog/topics/edge https://journal.patrykopilka.me/ 301
+/blog/topics/intro https://journal.patrykopilka.me/ 301
+/blog/topics/jcl https://journal.patrykopilka.me/ 301
+/blog/topics/qsam https://journal.patrykopilka.me/ 301
+/blog/topics/vsam https://journal.patrykopilka.me/ 301
+/blog/topics/zos https://journal.patrykopilka.me/ 301
+/blog/hello-world/* https://journal.patrykopilka.me/ 301
+/blog/s390-linux-kernel/* https://journal.patrykopilka.me/ 301
+/blog/s390x-strlen/* https://journal.patrykopilka.me/ 301
+/blog/running-linux-on-ibm-z/* https://journal.patrykopilka.me/ 301
+/blog/topics/astro/* https://journal.patrykopilka.me/ 301
+/blog/topics/cics/* https://journal.patrykopilka.me/ 301
+/blog/topics/db2/* https://journal.patrykopilka.me/ 301
+/blog/topics/dfsort/* https://journal.patrykopilka.me/ 301
+/blog/topics/ebcdic/* https://journal.patrykopilka.me/ 301
+/blog/topics/edge/* https://journal.patrykopilka.me/ 301
+/blog/topics/intro/* https://journal.patrykopilka.me/ 301
+/blog/topics/jcl/* https://journal.patrykopilka.me/ 301
+/blog/topics/qsam/* https://journal.patrykopilka.me/ 301
+/blog/topics/vsam/* https://journal.patrykopilka.me/ 301
+/blog/topics/zos/* https://journal.patrykopilka.me/ 301
+/blog/ibm-z-* https://journal.patrykopilka.me/ 301
+
+# Keep this after the exceptions. Preserve the rest of each path.
+/blog/* https://journal.patrykopilka.me/:splat 301
+
 # Keep old stylesheets, cached font requests and license links working.
 /blog-assets/fonts/* /fonts/:splat 301
-
-# Withdrawn articles and their topic pages. Cloudflare can keep serving
-# deleted pages for up to a week, so send these addresses to the Journal.
-/blog/ibm-z-* /blog/ 302
-/blog/s390-linux-kernel/* /blog/ 302
-/blog/s390x-strlen/* /blog/ 302
-/blog/running-linux-on-ibm-z/* /blog/ 302
-/blog/topics/cics/* /blog/ 302
-/blog/topics/db2/* /blog/ 302
-/blog/topics/dfsort/* /blog/ 302
-/blog/topics/ebcdic/* /blog/ 302
-/blog/topics/jcl/* /blog/ 302
-/blog/topics/qsam/* /blog/ 302
-/blog/topics/vsam/* /blog/ 302
-/blog/topics/zos/* /blog/ 302

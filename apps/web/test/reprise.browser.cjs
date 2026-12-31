@@ -2,12 +2,12 @@
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright-core');
+const { site, journal, servePair, waitForPeer } = require('./journal-fixture.cjs');
 
 let browser;
 before(async () => { browser = await chromium.launch({ channel: 'chrome' }); });
 after(async () => { await browser?.close(); });
 
-const site = process.env.TEST_SITE || 'http://localhost:4321';
 const desktop = { width: 1280, height: 800 };
 const phone = { width: 390, height: 844 };
 const active = 'html[data-reprise], canvas#reprise';
@@ -18,6 +18,7 @@ async function visit(t, path, viewport = desktop, media = {}) {
     viewport, isMobile: mobile, hasTouch: mobile, colorScheme: mobile ? 'light' : 'dark',
     reducedMotion: 'no-preference', ...media,
   });
+  await servePair(page);
   page.setDefaultTimeout(6000);
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
@@ -27,11 +28,12 @@ async function visit(t, path, viewport = desktop, media = {}) {
   });
   await page.goto(new URL(path, site).href);
   await page.evaluate(() => document.fonts.ready);
+  if (path === journal) await waitForPeer(page);
   return page;
 }
 
 async function flight(page, planet) {
-  await page.waitForURL(url => url.pathname === '/', { waitUntil: 'commit' });
+  await page.waitForURL(url => url.origin === site && url.pathname === '/', { waitUntil: 'commit' });
   await page.locator(`html[data-reprise="${planet}"] canvas#reprise`).waitFor();
   // Look for the glowing grains between the departing title and the landing.
   await page.waitForFunction(start => {
@@ -64,13 +66,13 @@ async function landed(page, planet) {
 
 for (const [path, planet, selector] of [
   ['/about/', 'earth', '.horizon a[href="/"]'], ['/projects/', 'jupiter', '.console-brand'],
-  ['/blog/', 'neptune', 'nav a[href="/"]'], ['/resume/', 'saturn', '.console-brand'],
+  [journal, 'neptune', `nav a[href="${site}/"]`], ['/resume/', 'saturn', '.console-brand'],
 ]) {
   for (const viewport of [desktop, phone]) {
     test(`Reprise flies from ${path} to ${planet} at ${viewport.width}px`, async t => {
       const page = await visit(t, path, viewport);
       const home = page.locator(selector);
-      assert.equal(await home.getAttribute('href'), '/');
+      assert.equal(await home.getAttribute('href'), path === journal ? site + '/' : '/');
       if (viewport === phone) await home.tap();
       else await home.click();
       await flight(page, planet);
@@ -93,8 +95,8 @@ test('Back from a scrolled résumé returns to Saturn once', async t => {
 });
 
 test('Escape dismisses Reprise and leaves the destination available', async t => {
-  const page = await visit(t, '/blog/');
-  await page.locator('nav a[href="/"]').press('Enter');
+  const page = await visit(t, journal);
+  await page.locator(`nav a[href="${site}/"]`).press('Enter');
   await page.locator('html[data-reprise] canvas#reprise').waitFor();
   await page.keyboard.press('Escape');
   await page.locator('#reprise').waitFor({ state: 'detached', timeout: 800 });
@@ -145,12 +147,13 @@ test('Returning to the planets after a manual scroll works with #hero still in h
 });
 
 test('Unavailable tab storage leaves the Home link usable', async t => {
-  const page = await visit(t, '/blog/');
-  await page.evaluate(() => {
+  const page = await visit(t, journal);
+  // The receiving portfolio frame owns the arrival storage.
+  await page.frame({ url: site + '/handoff/' }).evaluate(() => {
     Storage.prototype.setItem = () => { throw new DOMException('Unavailable', 'QuotaExceededError'); };
   });
-  await page.locator('.site-footer [href="/"]').click();
-  await page.waitForURL(url => url.pathname === '/');
+  await page.locator(`.site-footer [href="${site}/"]`).click();
+  await page.waitForURL(site + '/');
   assert.equal(await page.locator(active).count(), 0);
   assert.ok(await page.locator('#hero').isVisible());
 });
